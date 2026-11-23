@@ -69,7 +69,7 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
         <div class="chat-controls">
           ${mobile ? '<button type="button" data-command="mobile-connect">Live chat setup</button>'
             : '<input type="file" multiple hidden><button type="button" data-attach title="Attach up to eight files totaling 20 MiB">＋ Attach files</button>'}
-          <small class="muted" id="chat-hint">${mobile ? 'Offline workspace help' : 'Enter to send · Shift+Enter for a new line'}</small>
+          <small class="muted" id="chat-hint">${mobile ? 'Offline workspace help' : 'Enter to send · Ask about a command or describe what it should do'}</small>
           <button type="submit" class="primary" disabled>Send</button>
         </div>
         <p class="chat-error" role="alert" hidden></p>

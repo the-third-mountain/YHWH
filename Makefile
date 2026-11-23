@@ -3,10 +3,22 @@ WORKSPACE ?= $(CURDIR)
 REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 APP_DIR := $(REPO_DIR)/yhwh
 SHADDAI_DIR := $(APP_DIR)/shaddai
-TARGETS := yhwh deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell mobile-build mobile-sync mobile-check android android-apk android-run ios
+TARGETS := yhwh deps build run develop uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell mobile-build mobile-sync mobile-check android android-apk android-run ios
 .PHONY: $(TARGETS) help tty tty-deps tty-build tty-check world chroot
 $(TARGETS):
 	$(MAKE) -C "$(APP_DIR)" WORKSPACE="$(WORKSPACE)" $@
+
+.PHONY: install
+ifeq ($(PORT_INSTALL),1)
+install:
+	+$(MAKE) -C "$(APP_DIR)" install PREFIX="$(DESTDIR)$(PREFIX)/lib/hello/YHWH"
+	install -d "$(DESTDIR)$(PREFIX)/bin"
+	@test "$$(readlink "$(DESTDIR)$(PREFIX)/bin/yhwh-el")" = '../lib/hello/YHWH/bin/yhwh-default' || \
+	    ln -sT ../lib/hello/YHWH/bin/yhwh-default "$(DESTDIR)$(PREFIX)/bin/yhwh-el"
+else
+install:
+	+$(MAKE) -C "$(APP_DIR)" WORKSPACE="$(WORKSPACE)" install
+endif
 
 help:
 	@$(MAKE) --no-print-directory -C "$(APP_DIR)" help

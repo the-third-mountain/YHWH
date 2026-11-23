@@ -31,6 +31,10 @@ Shared source changes are automatically included when building each app. They
 do **not** update already installed apps: rebuild, sync, compile and distribute
 a new native release. There is no over-the-air code updater or file-sync service.
 
+The desktop chat relay starts an installed Unix executable. Android and iOS
+keep the shared chat view and offline conversation history. A connected
+desktop supplies live agent work.
+
 ## Build and run
 
 Run these from the vault root or `yhwh/`:

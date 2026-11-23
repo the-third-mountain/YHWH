@@ -1,4 +1,5 @@
 const fs = require('node:fs/promises');
+const { X_OK } = require('node:fs').constants;
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
@@ -70,6 +71,14 @@ async function stageAttachments(temp, attachments) {
   }));
 }
 
+async function unixCommand(environment) {
+  if (environment.YHWH_UNIX) return environment.YHWH_UNIX;
+  for (const directory of (environment.PATH || '').split(path.delimiter).filter(Boolean)) {
+    const executable = path.join(directory, 'yhwh-unix');
+    if (await fs.access(executable, X_OK).then(() => true, () => false)) return executable;
+  }
+}
+
 async function chat({ directory, energy, messages, attachments = [], app }, options = {}) {
   validate(messages, attachments);
   const prompt = await characterPrompt(energy);
@@ -91,14 +100,34 @@ async function chat({ directory, energy, messages, attachments = [], app }, opti
       YHWH_APP_ROOT: applicationRoot, YHWH_CONFIG_HOME: app?.configDirectory,
       ELECTRON_RUN_AS_NODE: undefined,
     };
+    const unix = await unixCommand(env);
+    if (unix && !env.GEN_AGENT && !env.GEN_URL) {
+      env.GEN_AGENT = path.join(applicationRoot, 'bin/default/chat-agent');
+      env.YHWH_CHAT_ARGS = JSON.stringify(args);
+    }
     const context = { directory, app: applicationRoot, config: app?.configDirectory };
     const input = `${prompt}\nWORKING CONTEXT (JSON)\n${JSON.stringify(context)}\nCONVERSATION (JSON)\n${JSON.stringify(messages)}\nATTACHMENTS (JSON, turn is the zero-based message index)\n${JSON.stringify(staged)}`;
+    let stdout = '';
     await new Promise((resolve, reject) => {
-      const child = (options.spawn || spawn)(process.env.YHWH_CODEX || 'codex', args, {
-        cwd: directory, env, signal: options.signal, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true,
+      const grouped = Boolean(unix) && process.platform !== 'win32';
+      const child = (options.spawn || spawn)(unix || env.YHWH_CODEX || 'codex', unix ? ['relay'] : args, {
+        cwd: directory, env, signal: options.signal, detached: grouped,
+        stdio: ['pipe', unix ? 'pipe' : 'ignore', 'ignore'], windowsHide: true,
       });
+      if (unix) child.stdout.setEncoding('utf8').on('data', text => {
+        if (stdout.length < limits.maxMessageLength) {
+          stdout += text.slice(0, limits.maxMessageLength - stdout.length);
+        }
+      });
+      const stop = () => {
+        if (!grouped || !child.pid) { child.kill('SIGKILL'); return; }
+        try { process.kill(-child.pid, 'SIGKILL'); } catch (error) {
+          if (error.code !== 'ESRCH') throw error;
+        }
+      };
       let timedOut = false;
-      const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 300000);
+      const timer = setTimeout(() => { timedOut = true; stop(); }, 300000);
+      options.signal?.addEventListener('abort', stop, { once: true });
       child.once('error', error => {
         clearTimeout(timer);
         reject(new Error(error.code === 'ENOENT' ? 'YHWH’s agent runner is missing. See the desktop chat setup in doc/presence.md.'
@@ -106,6 +135,7 @@ async function chat({ directory, energy, messages, attachments = [], app }, opti
       });
       child.once('close', code => {
         clearTimeout(timer);
+        options.signal?.removeEventListener('abort', stop);
         if (code === 0 && !timedOut) resolve();
         else reject(new Error(timedOut ? 'YHWH ran out of time. Your draft is kept. Check for any changes before retrying.'
           : 'YHWH could not finish this turn. Check the agent setup and any changes before retrying.'));
@@ -113,12 +143,13 @@ async function chat({ directory, energy, messages, attachments = [], app }, opti
       child.stdin.on('error', () => {});
       child.stdin.end(input);
     });
-    const answer = (await fs.readFile(output, 'utf8').catch(error => {
+    const answer = (unix ? stdout : await fs.readFile(output, 'utf8').catch(error => {
       if (error.code === 'ENOENT') return '';
       throw error;
     })).trim();
     if (!answer) throw new Error('YHWH did not return an answer. Your draft is kept.');
-    return answer.slice(0, limits.maxMessageLength);
+    if (answer.startsWith('@fail\n')) throw new Error(answer.slice(6));
+    return (answer.startsWith('@ask\n') ? answer.slice(5) : answer).slice(0, limits.maxMessageLength);
   } finally {
     await mailbox?.close();
     await fs.rm(temp, { recursive: true, force: true });

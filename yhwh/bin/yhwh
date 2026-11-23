@@ -1,2 +1,10 @@
 #!/usr/bin/env node
-require('../lib/cli.cjs').main().then(code=>{process.exitCode=code||0;}).catch(error=>{console.error('yhwh: '+error.message);process.exitCode=1;});
+if (process.argv[2] === '--unix') {
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.env.YHWH_UNIX || 'yhwh-unix', process.argv.slice(3), { stdio: 'inherit' });
+  child.once('error', () => { console.error('Install doubleunix/yhwh or set YHWH_UNIX.'); process.exitCode = 127; });
+  child.once('close', code => { process.exitCode ??= code ?? 1; });
+} else {
+  require('../lib/cli.cjs').main().then(code => { process.exitCode = code || 0; })
+    .catch(error => { console.error('yhwh: ' + error.message); process.exitCode = 1; });
+}

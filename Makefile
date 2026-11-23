@@ -3,6 +3,8 @@ WORKSPACE ?= $(CURDIR)
 REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 APP_DIR := $(REPO_DIR)/yhwh
 SHADDAI_DIR := $(APP_DIR)/shaddai
+ROOT_HOME := $(abspath $(REPO_DIR)/../../..)
+IX_HOME ?= $(if $(wildcard $(ROOT_HOME)/ports.mk),$(ROOT_HOME),$(HOME)/src/doubleunix/root)
 TARGETS := yhwh deps build run develop uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell mobile-build mobile-sync mobile-check android android-apk android-run ios
 .PHONY: $(TARGETS) help tty tty-deps tty-build tty-check world chroot
 $(TARGETS):
@@ -30,7 +32,7 @@ help:
 	    'make chroot          Enter Sinai'
 
 world chroot:
-	@exec sinai $@
+	+$(MAKE) -C "$(IX_HOME)" $@
 
 tty-deps:
 	$(MAKE) -C "$(SHADDAI_DIR)" deps

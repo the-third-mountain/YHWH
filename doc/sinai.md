@@ -1,39 +1,28 @@
 # Sinai
 
-Run these commands from YHWH, `~/src/exec`, or `~/src/@`.
+Sinai is the ix root filesystem at **/mnt/sinai**. The YHWH Makefile
+delegates to the [root home](https://github.com/doubleunix/root). Set
+**IX_HOME** to the root checkout if it lives outside **~/src/doubleunix/root**.
 
-```sh
-make world
-make chroot
-```
+~~~sh
+sudo make world
+sudo make chroot
+~~~
 
-At the `sinai#` prompt, try a pipe and a prayer.
+At the prompt, try a pipe and a prayer.
 
-```sh
+~~~sh
 echo 'hello from sinai' | tr a-z A-Z
-printf 'hello from sinai\n' | lord 'Uppercase this line and return it as plain text.'
-lord 'Create /bin/hello as a Toybox sh script that says Hello from Sinai. Test it.'
-```
+printf 'hello from sinai\n' | lord 'Uppercase this line.'
+yhwh shell
+~~~
 
-Type `exit` to return to the host. Run `sinai chroot COMMAND` for a single
-command. All three Makefiles use `exec/bin/sinai` through PATH.
+Set **GEN_URL**, **GEN_MODEL** and optionally **GEN_KEY** to use a model
+endpoint from Sinai. The chroot passes those settings to gen. **make -C /**
+lists the guest's commands. **make enterprise** fetches the Git repositories
+into the current user's source tree.
 
-`make world` downloads and verifies pinned source archives and builds Toybox
-and musl using the host GCC and Linux headers. It installs the applets in
-`/bin`, the musl loader and library in `/lib`, and the C headers in
-`/usr/include`. Build tools and sources stay on the host. Running it again
-preserves files in the existing world.
-
-To start from the seed again, exit Sinai, move `/mnt/sinai` aside on the host,
-and run `make world`.
-
-The launcher uses Bubblewrap to give the shell its own root, processes and
-devices while sharing the host kernel and network. Guest root maps to the host
-account that owns the world when launched by that account or by host root.
-
-`lord` passes argv and the three standard streams through a temporary Unix
-socket. The host runs `exec/bin/lord` with the `@` prose program and the host
-account's existing Codex login. The default runner works in the corresponding
-directory under `/mnt/sinai`, with write access scoped to Sinai. Set
-`SINAI_LORD` on the host to select another runner and use its permissions.
-The socket closes when the shell exits.
+The original **exec/bin/sinai** built Toybox and musl from source and
+connected lord to its host agent with a session-local Unix socket. That
+prototype is the starting point for ix. See the [ix manual](https://github.com/doubleunix/ix)
+for the bootable and container builds.

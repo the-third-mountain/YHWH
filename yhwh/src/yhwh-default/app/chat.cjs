@@ -143,10 +143,11 @@ async function chat({ directory, energy, messages, attachments = [], app }, opti
       child.stdin.on('error', () => {});
       child.stdin.end(input);
     });
-    const answer = (unix ? stdout : await fs.readFile(output, 'utf8').catch(error => {
+    const saved = await fs.readFile(output, 'utf8').catch(error => {
       if (error.code === 'ENOENT') return '';
       throw error;
-    })).trim();
+    });
+    const answer = (saved || stdout).trim();
     if (!answer) throw new Error('YHWH did not return an answer. Your draft is kept.');
     if (answer.startsWith('@fail\n')) throw new Error(answer.slice(6));
     return (answer.startsWith('@ask\n') ? answer.slice(5) : answer).slice(0, limits.maxMessageLength);

@@ -98,6 +98,9 @@ class Services:
             if level["energy"] == selected:
                 return level
         values = self.config.yhwh.values
+        for level in choices:
+            if "offer" not in level and level["id"] == values.get("mode"):
+                return level
         amount = self.energy(values)
         theme = values.get("theme")
         theme = {"pro": "exodus", "yhwh": "genesis"}.get(theme, theme)

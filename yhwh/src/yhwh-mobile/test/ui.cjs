@@ -135,6 +135,10 @@ async function main() {
       await page.waitForFunction(() => window.YHWH.active().cwd === '/Empty folder');
       await rootButton.tap();
       await page.waitForFunction(() => window.YHWH.active().cwd === '/' && window.YHWH.active().anchor === '/Empty folder');
+      await page.locator('#file-list').press('@');
+      await page.waitForFunction(() => window.YHWH.active().cwd === '/Empty folder');
+      await rootButton.tap();
+      await page.waitForFunction(() => window.YHWH.active().cwd === '/');
       await page.locator('#file-list [data-path="/notes.md"]').tap();
       await page.waitForFunction(() => window.YHWH.active()?.file?.name === 'notes.md');
       assert.equal(await page.locator('#navigation-area').isVisible(), false);

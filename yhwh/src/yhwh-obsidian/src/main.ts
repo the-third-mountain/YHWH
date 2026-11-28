@@ -122,7 +122,7 @@ export default class YHWH extends Plugin {
   changed() {
     const level = this.level();
     if (level.id !== 'nietzsche') this.clearCircus();
-    this.status?.setText(`${level.energy ? '𐤉𐤄𐤅𐤄 · ' : ''}/${this.folder} · ${level.label}`);
+    this.status?.setText(`𐤉𐤄𐤅𐤄 · /${this.folder} · ${level.label}`);
     this.listeners.forEach(callback => callback());
   }
   async save() {
@@ -370,15 +370,14 @@ export default class YHWH extends Plugin {
   }
   heading(el: HTMLElement, title: string) {
     this.decorate(el);
-    const isDawkins = this.level().id === 'dawkins';
     const head = el.createDiv('yhwh-heading');
-    if (!isDawkins) head.createEl('bdi', { text: '𐤉𐤄𐤅𐤄', cls: 'yhwh-wordmark', attr: { dir: 'ltr' } });
+    head.createEl('bdi', { text: '𐤉𐤄𐤅𐤄', cls: 'yhwh-wordmark', attr: { dir: 'ltr' } });
     head.createEl('span', { text: this.current.title || title, cls: 'yhwh-title' });
     button(head, '?', ui("help-and-about"), () => this.help());
     button(head, '', 'Upgrade YHWH', () => this.upgrades()).addClass('yhwh-upgrade');
     const controls = el.createDiv('yhwh-mode-controls');
     const label = controls.createEl('label', { cls: 'yhwh-energy' });
-    const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
+    const modeLabel = 'YHWH-ness';
     label.createSpan({ text: modeLabel });
     const slider = label.createEl('input', { type: 'range', attr: { min: '0', step: '1', 'aria-label': modeLabel } });
     label.createSpan({ cls: 'yhwh-level-name' });
@@ -387,6 +386,7 @@ export default class YHWH extends Plugin {
     setIcon(play.createSpan({ attr: { 'aria-hidden': 'true' } }), 'play');
     this.updateLevelControls(el);
     if (this.configErrors.length) button(el, ui("configuration-issue-s-", this.configErrors.length), ui("show-configuration-errors"), () => this.help());
+    return controls;
   }
   levelCopy(el: HTMLElement) {
     const level = this.level();

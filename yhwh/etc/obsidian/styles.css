@@ -16,12 +16,14 @@
 .yhwh-wordmark { font: 25px YHWH-Phoenician, sans-serif; color: var(--yhwh-accent); letter-spacing: 2px; white-space: nowrap; }
 .yhwh-title { flex: 1; font-weight: 600; }
 .yhwh-heading > button { border: 0; box-shadow: none; background: transparent; }
-.yhwh-mode-controls { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
+.yhwh-mode-controls { position: relative; display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
 .yhwh-energy { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .yhwh-energy input { flex: 1; min-width: 0; margin: 0; accent-color: var(--yhwh-accent); }
-.yhwh-mode-song:not([hidden]) { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-muted); }
+.yhwh-mode-song { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-muted); }
+.yhwh-mode-song[hidden], .yhwh-circus-toggle[hidden] { display: inline-grid !important; visibility: hidden; }
 .yhwh-mode-song:hover { color: var(--text-normal); }
 .yhwh-upgrade, .yhwh-level-name, .yhwh-level-copy { font-family: var(--font-interface), "YHWH Han", sans-serif; }
+.yhwh-level-name { flex: 0 0 6em; text-align: center; }
 .yhwh-level-copy h2 { margin: 0 0 4px; font-size: var(--font-ui-large); font-weight: 600; }
 .yhwh-level-copy p { margin: .25em 0; }
 .yhwh-welcome-link .yhwh-link { color: var(--text-muted); }
@@ -76,11 +78,12 @@
 .yhwh-file-name { overflow: hidden; text-overflow: ellipsis; }
 .yhwh-extension { color: var(--text-faint); font: 9px var(--font-monospace); max-width: 35px; overflow: hidden; }
 .yhwh-footer { margin-top: 22px; border-top: 1px solid var(--background-modifier-border); padding-top: 12px; }
+.yhwh-footer-copy { block-size: 12em; overflow: auto; scrollbar-gutter: stable; }
 .yhwh-copy { display: flex; gap: 10px; align-items: flex-start; color: var(--text-muted); }
 .yhwh-copy p { flex: 1; line-height: 1.6; white-space: pre-wrap; margin: 0 0 12px; }
 .yhwh-copy button { flex: none; font-size: 10px; color: var(--text-faint); background: transparent; box-shadow: none; border: 0; padding: 3px; height: auto; }
 .yhwh-copy-editor { display: block; width: 100%; min-height: 180px; margin-bottom: 15px; }
-.yhwh-circus-card { width: min(100%, 19rem); margin: 4px 0 8px auto; padding: 4px 0; border-bottom: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+.yhwh-circus-card { position: absolute; z-index: 2; inset-block-start: 100%; inset-inline-end: 0; width: min(100%, 19rem); padding: 8px; border: 1px solid var(--background-modifier-border); border-radius: 6px; background: var(--background-primary); font-size: var(--font-ui-small); }
 .yhwh-circus-pairing { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
 .yhwh-circus-image { display: block; width: 56px; height: 56px; object-fit: contain; }
 .yhwh-circus-quote { margin: 0; max-height: 64px; overflow: auto; overflow-wrap: anywhere; font: .875rem/1.35 Georgia, serif; }
@@ -91,7 +94,6 @@
 .yhwh-errors { color: var(--text-error); white-space: pre-wrap; overflow-wrap: anywhere; }
 .yhwh-status { cursor: pointer; }
 .yhwh-prompt { display: block; width: 100%; margin: 10px 0 20px; }
-.yhwh[data-mode=nietzsche] .yhwh-wordmark { color: var(--text-muted); }
 .yhwh-console-output { min-height: 90px; max-height: 55vh; overflow: auto; user-select: text; font: 12px/1.6 var(--font-monospace); }
 .yhwh-console-output pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
 .yhwh-console-prompt { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--background-modifier-border); padding-top: 12px; }

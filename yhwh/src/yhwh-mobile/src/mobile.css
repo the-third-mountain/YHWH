@@ -15,23 +15,15 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .is-mobile .developer-mode { min-width: 44px; min-height: 44px; }
 .is-mobile .personality label { font-size: .75rem; white-space: nowrap; }
 .is-mobile .personality input { width: clamp(52px, 18vw, 152px); }
-.is-mobile #mode-name { min-width: 0; }
 .is-mobile .edition-glyph { min-width: 44px; }
-@media (max-width: 650px) {
+@media (max-width: 700px) {
+  .is-mobile .titlebar { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: 0; }
   .is-mobile .titlebar .brand { --shan-san-width: 34px; }
-  .is-mobile .titlebar .brand .separate-mark { display: none; }
+  .is-mobile .titlebar .personality { order: 1; width: 100%; justify-content: center; }
+  .is-mobile .personality input { width: clamp(65px, 25vw, 152px); }
 }
 @media (max-width: 480px) {
-  .is-mobile .titlebar { gap: 5px; padding-inline: 8px; }
-  .is-mobile .titlebar .brand { min-width: 44px; }
-  .is-mobile .titlebar .personality label { display: none; }
-}
-@media (max-width: 400px) {
-  .is-mobile:not([data-level='dawkins']) .titlebar .brand-name { display: none; }
-}
-@media (max-width: 365px) {
-  .is-mobile .titlebar { gap: 3px; padding-inline: 7px; }
-  .is-mobile .titlebar .brand { gap: 0; }
+  .is-mobile .titlebar { column-gap: 5px; padding-inline: 8px; }
 }
 .is-mobile .ribbon, .is-mobile .statusbar, .is-mobile .resize-handle, .is-mobile .terminal-panel { display: none !important; }
 .is-mobile .tab-strip { padding-left: 8px; }
@@ -68,7 +60,8 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .is-mobile #toast { bottom: calc(125px + env(safe-area-inset-bottom)); max-width: calc(var(--mobile-layout-width) - 24px); overflow-wrap: anywhere; }
 .is-mobile .document-title { padding: 16px 16px 8px; }
 .is-mobile #file-title { font-size: 24px; }
-.is-mobile .document-toolbar { height: auto; min-height: 44px; padding: 0 8px; }
+.is-mobile .document { --document-toolbar-height: 44px; }
+.is-mobile .document-toolbar { padding: 0 8px; }
 .is-mobile .document-toolbar > div { gap: 0; }
 .is-mobile #mode-song { width: 44px; }
 .is-mobile .cm-scroller { overscroll-behavior: contain; }

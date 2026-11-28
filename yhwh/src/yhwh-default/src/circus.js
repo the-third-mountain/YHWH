@@ -22,7 +22,7 @@ export function createCircus(fetchPair) {
   const source = panel.querySelector('a');
   const next = panel.querySelector('button');
   let enabled = false, view, pending, prepared, failure;
-  let collapsed = localStorage.getItem('yhwh:circus:collapsed') === 'true';
+  let collapsed = localStorage.getItem('yhwh:circus:collapsed') !== 'false';
 
   function updateVisibility() {
     const full = enabled && view === 'margins';

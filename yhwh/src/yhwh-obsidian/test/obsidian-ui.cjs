@@ -189,8 +189,11 @@ const { spawnSync } = require('node:child_process');
     await page.waitForFunction(() => app.plugins.plugins.yhwh.settings.copy.welcome.includes('apparently'));
     await evaluate(async () => { const p = app.plugins.plugins.yhwh; p.settings.energy = 0; await p.save(); await p.go(''); });
     assert.equal(await page.locator('[data-type="yhwh-navigator"] .yhwh-copy').count(), 0);
+    assert.equal(await explorer.locator('.yhwh-wordmark').isVisible(), true);
+    assert.equal(await explorer.getByRole('slider', { name: 'YHWH-ness' }).isVisible(), true);
     await evaluate(async () => { const p = app.plugins.plugins.yhwh; p.settings.energy = 50; await p.save(); await p.go(''); });
     assert.match(await page.locator('[data-type="yhwh-navigator"] .yhwh-footer').innerText(), /God is dead/);
+    await explorer.getByRole('button', { name: 'Nietzsche Family Circus', exact: true }).click();
     await explorer.getByRole('region', { name: 'Nietzsche Family Circus' }).waitFor();
     await page.screenshot({ path: path.join(screenshots, '04-nietzsche.png') });
     if (process.env.YHWH_TEST_NETWORK) {

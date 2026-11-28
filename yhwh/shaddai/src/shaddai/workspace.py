@@ -1485,9 +1485,8 @@ class Workspace:
             "Appearance": lambda: self.pick("Appearance", {
                 "Console fonts": self.font_settings,
                 "TTY colors": lambda: self.pick("TTY colors", {theme: partial(set_theme, theme) for theme in THEMES}),
-                "YHWH mode": partial(self.shared_setting, "theme", "YHWH mode", "yhwh",
-                                     ("yhwh", "nietzsche", "dawkins")),
             }),
+            "YHWH-ness": self.levels,
             "Files and editor": lambda: self.pick("Files and editor", {
                 "Default directory": self.default_directory,
                 "Confirm cwat": partial(self.shared_setting, "ask_at", "Confirm cwat", "false", booleans),
@@ -1700,8 +1699,7 @@ class Workspace:
             commands[f"{target.get('glyph', target['label'])} · {target['offer']['title']}"] = partial(self.upgrade, target)
         if "offer" in options[-1]:
             commands["Unsteal Upgrade"] = partial(self.unsteal_upgrade, options[-1])
-        mode = "Mode" if current["id"] == "dawkins" else "YHWH-ness"
-        self.pick(f"{mode} · {current['label']}", commands)
+        self.pick(f"YHWH-ness · {current['label']}", commands)
 
     def choose_level(self, level, *, unlock=False):
         self.services.select_level(level, unlock=unlock)
@@ -2063,6 +2061,10 @@ class Workspace:
         @keys.add("escape", filter=answering, eager=True)
         def cancel(event):
             self.finish_answer()
+
+        @keys.add("@", filter=~answering & Condition(lambda: self.pane == "files"))
+        def go_to_anchor(event):
+            self.attempt(self.browser.navigate, self.tab.anchor)
 
         @keys.add("escape", filter=~answering & reading)
         @keys.add("q", filter=~answering & reading)

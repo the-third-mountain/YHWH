@@ -14,8 +14,10 @@ function themeEnergy(theme) {
   return levels.find(level => level.id === theme && !level.offer)?.energy;
 }
 
-function freeEnergy({ theme, energy }) {
+function freeEnergy({ mode, theme, energy }) {
+  const modeEnergy = themeEnergy(mode);
   const amount = Number(energy ?? genesis.energy);
+  if (modeEnergy !== undefined) return amount >= 0 && amount <= freeMaximum && levelAt(amount).id === levelAt(modeEnergy).id ? amount : modeEnergy;
   if (theme === 'dawkins') return 0;
   // Older settings used Nietzsche for the entire range below 100.
   if (theme === 'nietzsche') return amount > 0 && amount < samuel.energy ? amount : nietzsche.energy;

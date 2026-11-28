@@ -21,7 +21,9 @@
 
 The location field shows `.` (the working directory). Below it, `~` visits
 home, `@` visits the tab’s current prefix, and `/` visits the root. Their
-directory names appear in muted text beneath the symbols. Path labels and
+directory names appear in muted text beneath the symbols. Press `@` while
+browsing to return to the active tab’s current prefix. It remains a printable
+character in editors, text fields, and terminals. Path labels and
 tooltips use `~` and `@` wherever they apply. A guest’s `~` uses `/root` inside the guest. The God view uses
 YHWH’s `/home/yhwh`. A folder view whose home is outside its root uses the
 view’s root as home. The Obsidian navigator uses the vault root as home.

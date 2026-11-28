@@ -34,16 +34,16 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .brand { display: flex; align-items: center; gap: 8px; padding: 0; font-size: .8125rem; letter-spacing: .18em; color: var(--muted); --ld-size: 26px; --shan-san-width: 36px; }
 .brand .edition-mark { color: var(--text); opacity: .85; }
 .paleo { font-family: Phoenician, serif; font-size: 30px; letter-spacing: 4px; color: var(--gold); direction: rtl; display: inline-block; }
-.window-title { flex: 1; font-size: .875rem; color: var(--faint); padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.window-title { flex: 1; font-size: .875rem; block-size: 1.5em; color: var(--faint); padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .personality { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: .875rem; }
 .personality input { width: clamp(112px, 19vw, 264px); padding: 0; height: 4px; accent-color: var(--purple); }
-#mode-name { font-size: .8125rem; padding: 3px 6px; min-width: 65px; color: var(--purple); }
+#mode-name { font: .8125rem/1.5 "YHWH Han", Inter, 'Segoe UI', system-ui, sans-serif; padding: 3px 6px; inline-size: 6.5em; color: var(--purple); }
 #mode-song { display: grid; place-items: center; width: 28px; height: 30px; padding: 0; color: var(--muted); font-size: .8125rem; }
 #mode-song:is(:hover, :focus-visible) { color: var(--text); }
-body[data-level='exodus'] .personality input { accent-color: var(--gold); }
-body[data-level='exodus'] #mode-name { color: var(--gold); }
-.edition-glyph, body:is([data-level='exodus'], [data-level='elite']) #mode-name { font-family: "YHWH Han", system-ui, sans-serif; }
-.edition-glyph { min-width: 32px; padding: 3px 6px; color: var(--purple); }
+.edition-glyph { min-width: 32px; padding: 3px 6px; color: var(--purple); font-family: "YHWH Han", system-ui, sans-serif; }
+#inbox-count { display: inline-block; inline-size: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+#mode-song[hidden] { display: grid !important; visibility: hidden; }
+#upgrade-button[hidden] { display: inline-block !important; visibility: hidden; }
 .tab-strip { height: 39px; min-height: 39px; display: flex; align-items: center; background: var(--sidebar); border-bottom: 1px solid var(--line); padding: 0 8px 0 48px; gap: 6px; }
 #tabs { display: flex; min-width: 0; overflow: auto; scrollbar-width: none; gap: 3px; }
 .tab { display: flex; align-items: center; gap: 12px; border: 1px solid transparent; padding: 4px 8px 4px 12px; min-width: 130px; max-width: 230px; border-radius: 6px 6px 0 0; color: var(--muted); }
@@ -54,10 +54,11 @@ body[data-level='exodus'] #mode-name { color: var(--gold); }
 .workspace { min-height: 0; flex: 1; display: flex; background-size: cover; background-position: center; }
 .ribbon { width: 44px; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; background: var(--rail); border-right: 1px solid var(--line); }
 .ribbon button { font-size: 18px; color: var(--muted); width: 34px; height: 34px; padding: 2px; }
+.ribbon button[data-command='chat'][hidden] { display: block !important; visibility: hidden; }
 .ribbon-spacer { flex: 1; }
 .navigation-area { display: flex; width: var(--sidebar-width); flex-shrink: 0; min-width: 180px; position: relative; }
-.file-manager { display: flex; flex-direction: column; width: 100%; min-height: 0; background: var(--sidebar); }
-body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
+.file-manager {
+  display: flex; flex-direction: column; width: 100%; min-height: 0; background: var(--sidebar);
   --sidebar: var(--write-toolbar); --line: var(--write-line);
   --text: var(--write-ink); --muted: var(--write-muted); --faint: var(--write-muted);
   --purple: var(--write-link); --purple-bg: var(--write-match);
@@ -170,8 +171,8 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .mode-song-player > div { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .mode-song-player button { color: var(--muted); font-size: .875rem; }
 .mode-song-player iframe { display: block; width: 100%; min-height: 200px; aspect-ratio: 16 / 9; border: 0; background: #000; }
-.document { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.document-toolbar { height: 39px; min-height: 39px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; color: var(--faint); font-size: .875rem; border-bottom: 1px solid #ffffff03; gap: 10px; }
+.document { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; --document-toolbar-height: 39px; }
+.document-toolbar { flex: 0 0 var(--document-toolbar-height); display: flex; align-items: center; justify-content: space-between; padding: 0 17px; color: var(--faint); font-size: .875rem; border-bottom: 1px solid #ffffff03; gap: 10px; }
 .document-toolbar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .document-toolbar > div { display: flex; flex-shrink: 0; gap: 6px; align-items: center; }
 .document-title { display: flex; align-items: center; max-width: 820px; width: 100%; padding: 30px 28px 10px; align-self: center; gap: 8px; }
@@ -183,23 +184,24 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .editor-host { height: 100%; }
 .image-view, .binary-view { height: 100%; overflow: auto; text-align: center; padding: 40px; }
 .image-view img { max-width: 100%; max-height: 90%; object-fit: contain; }
-.welcome { max-width: 620px; margin: auto; padding: 55px 35px 30px; overflow: auto; height: 100%; }
+.welcome { display: flex; flex-direction: column; max-width: 620px; margin: auto; padding: 55px 35px 30px; overflow: auto; height: 100%; scrollbar-gutter: stable both-edges; }
+.welcome > * { flex-shrink: 0; }
 .logo-signature { display: flex; align-items: center; gap: clamp(10px, 3.5vw, 24px); --ld-size: 56px; --shan-san-width: clamp(50px, 14vw, 74px); }
 .logo-signature .edition-mark { color: var(--text); opacity: .85; }
 .logo-signature .paleo { font-size: 36px; opacity: .8; }
 .logo-signature .separate-mark { margin-inline-start: clamp(10px, 4vw, 28px); color: var(--muted); }
 .welcome .logo-signature { margin: 10px 0 5px; }
 .about-signature { padding: 6px 0 20px; }
+.about-copy { block-size: 12em; overflow: auto; scrollbar-gutter: stable; }
 .publisher-signature { display: flex; align-items: center; gap: 18px; padding: 4px 0 24px; }
 .publisher-signature .ld-mark { --ld-size: 42px; }
 .publisher-signature strong { font-size: 18px; font-weight: 550; }
 .eyebrow { color: var(--purple); font-size: .8125rem; letter-spacing: .16em; text-transform: uppercase; margin-top: 22px; }
 .welcome h1 { font-size: clamp(2rem, 2.8vw, 2.75rem); font-weight: 580; line-height: 1.12; letter-spacing: -.04em; margin: 18px 0 8px; }
 .welcome p { color: var(--muted); max-width: 450px; line-height: 1.85; }
+.welcome-intro { block-size: 3.7em; overflow: auto; }
 .welcome-intro p { margin: 0; color: var(--text); font-weight: 500; }
-body:is([data-level='exodus'], [data-level='yue']) .welcome-intro,
-body[data-level='elite'] :is(.window-title, #file-filter) { font-family: "YHWH Han", Inter, 'Segoe UI', system-ui, sans-serif; }
-.level-copy { min-width: 0; }
+.level-copy { flex: 1 0 9rem; min-width: 0; overflow: auto; scrollbar-gutter: stable; }
 .level-copy p { margin: .25em 0; }
 .level-copy .welcome-link { color: var(--muted); font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
 .level-copy .welcome-link:hover { color: var(--text); }
@@ -213,7 +215,6 @@ body[data-level='elite'] :is(.window-title, #file-filter) { font-family: "YHWH H
   unicode-bidi: isolate;
 }
 .level-poem code { font: inherit; }
-body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-family: "YHWH Han", Phoenician, system-ui, sans-serif; }
 .inline-edit { opacity: .3; font-size: .8125rem; padding: 2px 5px; color: var(--muted); vertical-align: middle; }
 .inline-edit:hover { opacity: 1; }
 .welcome-actions { display: flex; gap: 10px; margin: 26px 0 32px; }
@@ -221,6 +222,7 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 .shortcut-list { border-top: 1px solid var(--line); padding: 15px 0; }
 .shortcut-list div { display: flex; justify-content: space-between; padding: 5px 0; color: var(--faint); font-size: .9375rem; }
 .welcome-bottom { display: flex; gap: 10px; align-items: center; color: var(--faint); font-size: .8125rem; margin-top: 25px; }
+.welcome-bottom[hidden] { display: flex !important; visibility: hidden; }
 .terminal-panel { height: var(--terminal-height); max-height: calc(100% - 90px); min-height: 90px; min-width: 0; overflow: hidden; background: var(--rail); border-top: 1px solid var(--line); display: flex; flex-direction: column; flex-shrink: 0; }
 .terminal-resize { height: 3px; margin-top: -2px; cursor: row-resize; }
 .terminal-panel .pane-header { min-height: 32px; height: 32px; font-size: .875rem; }
@@ -289,6 +291,8 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 .edition-menu button[aria-pressed='true'] { background: var(--purple-bg); color: var(--purple); }
 .edition-menu button { font-family: "YHWH Han", system-ui, sans-serif; }
 .edition-actions { flex-wrap: wrap; }
+.edition-summary { block-size: 5.4em; overflow: auto; }
+.edition-actions button[hidden] { display: inline-block !important; visibility: hidden; }
 .edition-offer p { margin: 0 0 8px; }
 .edition-offer .offer-lead { color: var(--text); font-size: 1.35rem; }
 .edition-offer .primary { margin: 12px 0 6px; }
@@ -313,9 +317,6 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 .merch-check { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 [data-merch-status]:not(:empty) { display: block; margin-top: 8px; }
 .warning { color: var(--gold) !important; }
-body[data-level='dawkins'] .titlebar .brand { letter-spacing: normal; }
-body[data-level='dawkins'] .brand :is(.edition-mark, .separate-mark) { display: none; }
-body[data-theme='nietzsche'] { --purple: #c9b192; --purple-bg: #3e342c; --gold: #ceaa71; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: #ffffff15; border-radius: 8px; }
 @media (max-width: 1000px) { .window-title { display: none; } .brand { flex: 1; } .navigation-area { width: 220px; } .welcome { padding-top: 30px; } .right-panels { max-width: 220px; } }
@@ -392,12 +393,11 @@ body[data-theme='nietzsche'] { --purple: #c9b192; --purple-bg: #3e342c; --gold: 
 .seed-proclamation p { color: inherit; }
 .divine-aside { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; }
 .divine-aside summary { color: var(--muted); cursor: pointer; }
-body[data-theme='dawkins'] .divine-aside { display: none; }
 
 /* Edited character passages are plain text, with the author's line breaks. */
 .character-copy, #divine-footnote, .dialog-header h2 { white-space: pre-wrap; overflow-wrap: anywhere; }
 .statusbar { height: auto; }
-#divine-footnote { text-align: left; max-height: 15vh; overflow: auto; }
+#divine-footnote { flex: none; inline-size: min(26rem, 42%); block-size: 3.5em; overflow: auto; scrollbar-gutter: stable; text-align: left; }
 
 /* The book's reference between rules, English left, original right. */
 .verse-block { min-width: 0; margin: 18px 0; }
@@ -461,10 +461,11 @@ body[data-theme='dawkins'] .divine-aside { display: none; }
 #margin-box .verse-compact .verse-english { font-size: 1.1rem; }
 #margin-box .verse-compact .verse-original { font-size: 1.5rem; }
 #circus-toggle[aria-expanded='true'] { color: var(--purple); }
+#circus-toggle[hidden] { display: inline-block !important; visibility: hidden; }
 #circus-panel { padding: 8px 14px 0; font-size: .75rem; }
 .document > #circus-panel {
-  align-self: end; width: min(100%, 19rem);
-  border-block-end: 1px solid var(--line);
+  position: absolute; z-index: 3; inset-block-start: var(--document-toolbar-height); inset-inline-end: 0;
+  width: min(100%, 19rem); background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 0 8px;
 }
 .circus-pairing { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
 .circus-art:empty { display: none; }

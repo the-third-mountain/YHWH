@@ -53,6 +53,7 @@ export class Navigator extends ItemView {
   private clickedFolder?: string;
   private expanded = new Set<string>();
   private icons = false;
+  private circusOpen = false;
   constructor(leaf: WorkspaceLeaf, private plugin: YHWH) {
     super(leaf);
     this.scope = new Scope(this.app.scope);
@@ -66,6 +67,13 @@ export class Navigator extends ItemView {
     this.unsubscribe = this.plugin.watch(() => this.render());
     this.registerDomEvent(this.contentEl, 'keydown', event => {
       const target = event.target as HTMLElement;
+      if (event.key === '@' && !event.isComposing && !event.metaKey &&
+        ((!event.ctrlKey && !event.altKey) || event.getModifierState('AltGraph')) &&
+        !target.closest('input, select, textarea, [contenteditable]')) {
+        event.preventDefault();
+        if (!event.repeat) this.plugin.run(() => this.plugin.go(this.plugin.anchor));
+        return;
+      }
       if (event.key === 'Enter' && target.closest('button:not([data-index])')) return;
       if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && target.tagName !== 'INPUT') ||
         (event.key === 'Backspace' && target.tagName !== 'INPUT')) {
@@ -128,11 +136,21 @@ export class Navigator extends ItemView {
     const focused = el.ownerDocument.activeElement;
     const hadFocus = el.contains(focused);
     const hadDeveloperFocus = hadFocus && focused?.classList.contains('yhwh-developer-checkbox');
-    el.empty(); p.heading(el, ui("files"));
+    el.empty();
+    const controls = p.heading(el, ui("files"));
     const isNietzsche = p.level().id === 'nietzsche';
+    const circusToggle = button(controls, 'Circus', 'Nietzsche Family Circus', () => {
+      this.circusOpen = !this.circusOpen;
+      circus.hidden = !this.circusOpen;
+      circusToggle.setAttribute('aria-expanded', String(this.circusOpen));
+    });
+    circusToggle.addClass('yhwh-circus-toggle');
+    circusToggle.hidden = !isNietzsche;
+    circusToggle.setAttribute('aria-expanded', String(isNietzsche && this.circusOpen));
+    const circus = controls.createEl('section', { cls: 'yhwh-circus-card', attr: { 'aria-label': 'Nietzsche Family Circus' } });
+    circus.hidden = !isNietzsche || !this.circusOpen;
     if (isNietzsche) {
       p.prepareCircus();
-      const circus = el.createEl('section', { cls: 'yhwh-circus-card', attr: { 'aria-label': 'Nietzsche Family Circus' } });
       if (p.circus) {
         const pairing = circus.createDiv('yhwh-circus-pairing');
         pairing.createEl('img', { cls: 'yhwh-circus-image', attr: { src: p.circus.image, alt: ui("family-circus-cartoon-paired-with-a-nietzsche-qu") } });
@@ -180,6 +198,7 @@ export class Navigator extends ItemView {
       const shortcut = button(shortcuts, '', title, () => p.run(() => p.go(directory)));
       shortcut.title = `${title} (${symbol})`;
       shortcut.setAttribute('aria-description', symbol);
+      if (symbol === '@') shortcut.setAttribute('aria-keyshortcuts', '@');
       shortcut.createSpan({ text: symbol, attr: { 'aria-hidden': 'true' } });
       shortcut.createEl('small', { text: directory.split('/').at(-1) || this.app.vault.getName(), attr: { dir: 'auto' } });
     }
@@ -281,9 +300,10 @@ export class Navigator extends ItemView {
     filter.addEventListener('keydown', event => { if (event.key === ui("arrowdown") || event.key === ui("enter")) { event.preventDefault(); this.focusRow(); } });
     fill();
     const footer = el.createDiv('yhwh-footer');
-    p.levelCopy(footer.createDiv('yhwh-level-copy'));
-    if (isNietzsche) p.copyBlock(footer, 'obituary');
-    else if (p.level().id !== 'dawkins') p.copyBlock(footer, this.visible.length > 1 ? 'welcome' : 'empty');
+    const copy = footer.createDiv('yhwh-footer-copy');
+    p.levelCopy(copy.createDiv('yhwh-level-copy'));
+    if (isNietzsche) p.copyBlock(copy, 'obituary');
+    else p.copyBlock(copy, this.visible.length > 1 ? 'welcome' : 'empty');
     button(footer, ui("offerings"), ui("open-offerings"), () => p.offerings());
     if (hadDeveloperFocus) checkbox.focus();
     else if (hadFocus) this.focusRow();

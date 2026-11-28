@@ -116,6 +116,21 @@ class YhwhTTYTests(unittest.TestCase):
         tty.wait_for(lambda _: self.opened.exists())
         self.assertEqual(self.opened.read_text().strip(), "https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s")
 
+    def test_at_returns_to_the_current_tab_prefix(self):
+        put(self.work / "prefix/prefix-marker.txt", "prefix\n")
+        put(self.work / "elsewhere/away-marker.txt", "away\n")
+        tty = self.launch()
+        tty.send(b":")
+        tty.shows("sh")
+        tty.send(b"cwat prefix\r")
+        tty.shows("prefix")
+        tty.send(b":")
+        tty.shows("sh")
+        tty.send(b"cd elsewhere\r")
+        tty.shows("away-marker.txt")
+        tty.send(b"@")
+        tty.shows("prefix-marker.txt")
+
     def test_poke_queues_one_letter_and_developer_mode_delivers_immediately(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
         library = self.data / "yhwh/etc/default"

@@ -24,8 +24,3 @@
   height: var(--ld-size);
   flex: none;
 }
-.edition-mark > * { grid-area: 1 / 1; }
-.edition-mark > .shan-san-mark,
-body[data-level='exodus'] .edition-mark > .ld-mark { visibility: hidden; }
-body[data-level='exodus'] .edition-mark > .shan-san-mark { visibility: visible; }
-body[data-level='exodus'] .separate-mark { visibility: hidden; }

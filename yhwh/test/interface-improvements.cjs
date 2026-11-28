@@ -122,6 +122,14 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   assert.equal(await page.locator('#location').inputValue(), '~');
   await anchorButton.click();
   await page.waitForFunction(anchor => window.YHWH.active().cwd === anchor, anchor);
+  await homeButton.click();
+  await page.waitForFunction(home => window.YHWH.active().cwd === home, home);
+  const filter = page.locator('#file-filter');
+  await filter.press('@');
+  assert.equal(await filter.inputValue(), '@');
+  assert.equal(await page.evaluate(() => window.YHWH.active().cwd), home);
+  await page.locator('#file-list').press('@');
+  await page.waitForFunction(anchor => window.YHWH.active().cwd === anchor, anchor);
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);
   await folder.click({ button: 'right' });
   await menu.getByRole('menuitem', { name: 'Hello world', exact: true }).click();

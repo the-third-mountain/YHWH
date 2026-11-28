@@ -112,6 +112,8 @@ Settings saves ordinary sections to user `rc`, preserving handwritten sections a
     file_manager=true
     terminal=false
     autosave=true
+    theme=light
+    mode=genesis
     pdf_open=ask
     line_width='820px'
     file_types='[{"extension":"note","language":"markdown"},{"filename":"^boop$","language":"python"}]'
@@ -149,7 +151,7 @@ Each module is loaded from a local source blob; bundle dependencies into that mo
 
 ## Personality, help, and Offerings
 
-The original Paleo-Hebrew font and purple/charcoal presentation remain. The title bar's YHWH-ness slider gives each unlocked level its own stop. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The refresh button chooses another verse or pairing; the minus/plus button collapses the box and remembers your choice. Circus fetches the original site's current cartoon/quote and credits the pairing. Network failure leaves the editor working.
+The title bar's YHWH-ness slider gives each unlocked level its own stop. Switching levels keeps the interface theme, branding, and layout in place. The `mode` setting selects the level and `theme` selects the palette. Older level names in `theme` still select the level if `mode` is unset. Settings → Presence also accepts a free YHWH-ness value through Exodus. **In the margins** starts hidden in Genesis. Its left-ribbon widget opens a focused reading surface showing a random Genesis verse, Nietzsche Family Circus in Nietzsche mode, and is hidden in Dawkins mode. The **Circus** button in the document toolbar also opens the pairing over the workspace. Circus fetches the original site's current cartoon and quote and credits the pairing. Network failure leaves the editor working.
 
 Click **曰** beside the slider, then **Steal Upgrade** to preview YHWH Pro in 曰 (Yue) mode. Click the current level beside the slider and choose **Unsteal Upgrade** to relock it. The app remembers the preview state in this profile. **Set up Stripe** covers sandbox Payment Links and verifying payments before granting an upgrade. The preview collects no payment.
 

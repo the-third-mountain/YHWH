@@ -322,8 +322,7 @@ function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
   tab.document.innerHTML = ui('welcome-screen', escape(heading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
-  if (isDawkins) tab.document.querySelector('.logo-signature')?.remove();
-  if (level.energy < 80) tab.document.querySelector('.welcome-bottom')?.remove();
+  tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
 }
 function activate(id) {
   const tab = tabs.find(item => item.id === id);
@@ -591,16 +590,8 @@ function applyConfig(config) {
   const energy = currentEnergy(config), level = levelAt(energy);
   const levelChanged = document.body.dataset.level !== level.id;
   document.body.dataset.level = level.id;
-  document.body.dataset.theme = ['dawkins', 'nietzsche'].includes(level.id) ? level.id : 'yhwh';
   const isDawkins = level.id === 'dawkins', isNietzsche = level.id === 'nietzsche';
   if (levelChanged) {
-    const brand = $('.titlebar .brand');
-    brand.title = isDawkins ? 'About' : 'About YHWH';
-    brand.setAttribute('aria-label', brand.title);
-    brand.querySelector('.brand-name').textContent = isDawkins ? 'About' : 'YHWH';
-    const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
-    $('.personality label').textContent = modeLabel;
-    $('#energy').setAttribute('aria-label', modeLabel);
     const songButton = $('#mode-song');
     songButton.hidden = !level.song;
     if (level.song) {
@@ -630,7 +621,7 @@ function applyConfig(config) {
   $('#mode-name').textContent = level.glyph || level.label;
   $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. Choose level`);
   const upgrade = nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
-  upgradeButton.hidden = !upgrade || isDawkins;
+  upgradeButton.hidden = !upgrade;
   if (upgrade) {
     upgradeButton.textContent = upgrade.glyph || upgrade.label;
     upgradeButton.title = upgrade.offer.title;
@@ -1252,7 +1243,7 @@ function settings() {
       if (!Number.isInteger(selectedEnergy) || selectedEnergy < 0 || selectedEnergy > freeMaximum)
         throw new Error(`YHWH-ness must be between 0 and ${freeMaximum}.`);
       const changedEnergy = selectedEnergy !== freeEnergy(values);
-      if (changedEnergy) data.theme = levelAt(selectedEnergy).id;
+      if (changedEnergy) data.mode = levelAt(selectedEnergy).id;
       else delete data.energy;
       if (data.plugins) { const parsed = JSON.parse(data.plugins); if (!Array.isArray(parsed)) throw new Error(ui("plugins-must-be-a-json-array-")); }
       if (data.layout) JSON.parse(data.layout);
@@ -1509,10 +1500,10 @@ function piece() {
 }
 function about() {
   const level = currentLevel();
-  if (level.id === 'dawkins') return aboutUs();
   const notes = (level.about || []).map(line => `<p class="muted">${escape(line)}</p>`).join('');
   const pitch = ['genesis', 'exodus'].includes(level.id) ? '<p><button type="button" data-ld-lm>LD / LM</button></p>' : '';
-  const dialog = modal(words.aboutTitle, ui("-about-us-genesis-by-the-nameless-", editButton('aboutTitle'), word('aboutBody') + notes + pitch + merch.links()));
+  const copy = `<div class="about-copy">${word('aboutBody')}${notes}${pitch}</div>`;
+  const dialog = modal(words.aboutTitle, ui("-about-us-genesis-by-the-nameless-", editButton('aboutTitle'), copy + merch.links()));
   if (pitch) dialog.querySelector('[data-ld-lm]').onclick = () => showLdLm(level);
 }
 function showLdLm(level) {
@@ -1578,9 +1569,9 @@ function modes() {
   const current = currentLevel(), upgrade = nextUpgrade(edition.unlocked);
   const canUnsteal = Boolean(unstealUpgrade(edition));
   const choices = unlockedLevels(edition.unlocked).map(level => `<button data-energy="${level.energy}" aria-pressed="${level === current}">${escape(level.label)} ${level.edition ? `<span>${escape(level.edition)}</span>` : ''}</button>`).join('');
-  const dialog = modal(current.id === 'dawkins' ? 'Mode' : ui("yhwh-ness"), `<div class="menu-list edition-menu">${choices}</div>
-    <p class="muted">${escape([current.welcome, ...(current.lines || [])].filter(Boolean).join(' ') || welcomeHeading)}</p>
-    <div class="dialog-actions edition-actions">${current.id === 'nietzsche' ? `<button data-command="circus">${escape(ui('nietzsche-family-circus'))} ↗</button>` : ''}
+  const dialog = modal(ui("yhwh-ness"), `<div class="menu-list edition-menu">${choices}</div>
+    <p class="edition-summary muted">${escape([current.welcome, ...(current.lines || [])].filter(Boolean).join(' ') || welcomeHeading)}</p>
+    <div class="dialog-actions edition-actions"><button data-command="circus" ${current.id === 'nietzsche' ? '' : 'hidden'}>${escape(ui('nietzsche-family-circus'))} ↗</button>
       ${upgrade ? `<button data-command="upgrade">${escape(upgrade.offer.title)}</button>` : ''}
       ${canUnsteal ? '<button type="button" data-unsteal-upgrade>Unsteal Upgrade</button>' : ''}</div>`);
   for (const button of dialog.querySelectorAll('[data-energy]')) button.onclick = () => {
@@ -1609,7 +1600,7 @@ async function setEnergy(value) {
   }
   temporaryEnergy = value; applyConfig(active().config);
   const saved = energySave.then(async () => {
-    await call('settings:save', { theme: level.id, energy: String(value) });
+    await call('settings:save', { mode: level.id, energy: String(value) });
     if (edition.selected && revision === energyRevision) saveEdition({ ...edition, selected: undefined });
     await Promise.all(tabs.map(tab => refresh(tab)));
   });
@@ -1844,7 +1835,7 @@ const definitions = [
   ['directory-actions', 'Shell directory actions', '', directoryActions],
   ['shell-directory-help', 'Shell directories (~ . @ /)', '', shellDirectoryHelp],
   ['cwd-directory', '. · Current directory', '', () => navigateFiles(active().cwd)],
-  ['anchor-directory', '@ · Go to prefix', '', () => goToAnchor(active())],
+  ['anchor-directory', '@ · Go to prefix', '@', () => goToAnchor(active())],
   ['cwd-set', 'cd · Enter selected directory', '', () => navigateFiles(universeTarget(active()))],
   ['anchor-set', 'cwat · Set @ to selected directory', '', () => setAnchor(active(), universeTarget(active()))],
   ['root-set', 'Set / · Open as root', '', setRoot],
@@ -2474,6 +2465,13 @@ document.addEventListener('keydown', event => {
   if (binding && binding.kind !== 'disabled') {
     event.preventDefault(); event.stopImmediatePropagation();
     if (!event.repeat) executeBinding(binding).catch(error => notice(error.message));
+    return;
+  }
+  if (!binding && active() && event.key === '@' && !event.metaKey &&
+    ((!event.ctrlKey && !event.altKey) || event.getModifierState('AltGraph')) &&
+    !event.target.closest('input, textarea, select, [contenteditable], #terminals, .initial-workbench')) {
+    event.preventDefault();
+    if (!event.repeat) run('anchor-directory');
     return;
   }
   if (event.key === 'Escape' && event.target.closest('#inbox-view')) {

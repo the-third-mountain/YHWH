@@ -125,9 +125,9 @@ class Config:
         }
         for key, (section, name, default) in options.items():
             data[section][name] = values.get(key, default) == "true"
-        theme = values.get("theme", "yhwh")
-        if theme in {"light", "dark", "mono", "yhwh", "dawkins", "nietzsche"}:
-            data["ui"]["theme"] = {"yhwh": "dark", "dawkins": "light", "nietzsche": "mono"}.get(theme, theme)
+        theme = values.get("theme")
+        if theme in {"light", "dark", "mono"}:
+            data["ui"]["theme"] = theme
         for key, name, scale, low, high in (("sidebar_width", "tree_width", 9, 12, 120),
                                              ("terminal_height", "terminal_height", 24, 3, 100)):
             try:

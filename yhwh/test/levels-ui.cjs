@@ -8,6 +8,21 @@ module.exports = async function checkLevels(page, screenshot) {
   const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
+  const layout = () => page.evaluate(() => {
+    const selectors = [
+      '.titlebar .brand', '.titlebar .edition-mark', '.titlebar .separate-mark', '.window-title', '.personality label',
+      '#mode-name', '#energy', '#mode-song', '#upgrade-button', '.titlebar [data-command="inbox"]',
+      '#files', '#file-filter', '.document-toolbar', '.document-toolbar > div', '#documents',
+      '.document-content:not([hidden]) .welcome .logo-signature', '.document-content:not([hidden]) .welcome h1',
+      '.document-content:not([hidden]) .welcome-intro', '.document-content:not([hidden]) .welcome-actions',
+      '.document-content:not([hidden]) .level-copy', '.document-content:not([hidden]) .welcome-bottom', '#divine-footnote',
+    ];
+    return Object.fromEntries(selectors.map(selector => {
+      const element = document.querySelector(selector), { x, y, width, height } = element.getBoundingClientRect();
+      const { backgroundColor, fontFamily } = getComputedStyle(element);
+      return [selector, { x, y, width, height, backgroundColor, fontFamily }];
+    }));
+  });
   const unsteal = dialog.getByRole('button', { name: 'Unsteal Upgrade' });
   const steal = dialog.getByRole('button', { name: 'Steal Upgrade' });
   const defaultWelcome = async () => {
@@ -23,6 +38,7 @@ module.exports = async function checkLevels(page, screenshot) {
   };
   const choose = async (energy, id) => {
     await page.locator('#mode-name').click();
+    await dialog.getByRole('heading', { name: 'YHWH-ness' }).waitFor();
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
     assert.equal(await heading.innerText(), id === 'dawkins' ? 'God is a meme.' : 'Welcome to We.');
@@ -39,33 +55,44 @@ module.exports = async function checkLevels(page, screenshot) {
   };
 
   await run('new-tab'); await run('focus-document');
+  const oldTheme = await page.evaluate(async () => {
+    const previous = window.YHWH.active().config.values.theme;
+    await window.yhwh.call('settings:save', { theme: 'light' }, '/');
+    await window.YHWH.refresh();
+    return previous;
+  });
   await choose(100, 'genesis');
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator('body').evaluate(body => body.classList.contains('theme-light')), true);
+  const originalLayout = await layout();
   const logo = welcome.locator('.logo-signature');
   const originalLogo = await logo.boundingBox();
   const originalHeading = await heading.boundingBox();
   const paleo = logo.locator('.paleo');
   const originalPaleo = await paleo.boundingBox();
   assert.equal(await logo.locator('.edition-mark .ld-mark').isVisible(), true);
-  assert.equal(await logo.locator('.edition-mark .shan-san-mark').isVisible(), false);
   assert.equal(await logo.locator('.separate-mark').isVisible(), true);
-  const originalFont = await welcome.evaluate(element => getComputedStyle(element).fontFamily);
   await choose(0, 'dawkins');
   assert.equal(await welcome.locator('h1').innerText(), 'God is a meme.');
   assert.equal(await welcome.locator('.level-copy > :last-child').innerText(), 'The old testament god is the most unpleasant character in all fiction.');
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
-  assert.equal(await logo.count(), 0);
-  assert.doesNotMatch(await welcome.innerText(), /YHWH|LD is a two letter/i);
-  assert.doesNotMatch(await page.locator('.titlebar').innerText(), /YHWH/i);
-  assert.equal(await welcome.evaluate(element => getComputedStyle(element).fontFamily), originalFont);
+  assert.equal(await logo.isVisible(), true);
+  assert.equal(await slider.getAttribute('aria-label'), 'YHWH-ness');
+  assert.match(await page.locator('.titlebar').innerText(), /YHWH-ness/);
+  assert.equal(await page.locator('.titlebar .separate-mark').isVisible(), true);
+  assert.deepEqual(await layout(), originalLayout);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('circus')), false);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('chat')), false);
   await choose(50, 'nietzsche');
+  assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /God is dead\.[\s\S]*It's Over Man\.™/);
   assert.doesNotMatch(await welcome.innerText(), /four letter word/);
   assert.ok(Math.abs((await logo.boundingBox()).x - originalLogo.x) < 1);
   await checkAbout(['Lord is a four letter word.']);
   const widget = page.getByRole('region', { name: 'Nietzsche Family Circus' });
+  await run('circus');
   await widget.waitFor();
+  assert.deepEqual(await layout(), originalLayout);
   assert.equal(await widget.locator('xpath=..').getAttribute('id'), 'document');
   const workspace = await page.locator('#document').boundingBox(), panel = await widget.boundingBox();
   assert.ok(Math.abs(panel.x + panel.width - workspace.x - workspace.width) < 1);
@@ -86,13 +113,14 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await dialog.locator('[data-palette-command="circus"]').count(), 1);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await choose(80, 'samuel');
+  assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Dave.*box/i);
   await choose(120, 'exodus');
+  assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);
   assert.doesNotMatch(await slider.getAttribute('aria-valuetext'), /Free/i);
-  assert.equal(await logo.locator('.edition-mark .ld-mark').isVisible(), false);
-  assert.equal(await logo.locator('.edition-mark .shan-san-mark').isVisible(), true);
-  assert.equal(await logo.locator('.separate-mark').isVisible(), false);
+  assert.equal(await logo.locator('.edition-mark .ld-mark').isVisible(), true);
+  assert.equal(await logo.locator('.separate-mark').isVisible(), true);
   assert.deepEqual(await paleo.boundingBox(), originalPaleo);
   await checkPitch('Mo');
   assert.equal(await upgrade.innerText(), '曰');
@@ -105,7 +133,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await page.locator('#mode-name').click();
   assert.equal((await dialog.locator('[data-energy="120"]').innerText()).trim(), 'Exodus');
   assert.equal(await dialog.locator('[data-energy="140"]').count(), 0);
-  assert.equal(await dialog.locator('[data-command="circus"]').count(), 0);
+  assert.equal(await dialog.locator('[data-command="circus"]').isVisible(), false);
   assert.equal(await unsteal.count(), 0);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await run('palette');
@@ -121,6 +149,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await dialog.getByRole('link', { name: /Create Payment Links/ }).isVisible(), true);
   await steal.click();
   await level('yue');
+  assert.deepEqual(await layout(), originalLayout);
   assert.equal(await upgrade.isVisible(), false);
   assert.equal(await page.locator('#mode-song').isVisible(), false);
   assert.match(await welcome.innerText(), /Welcome to We\.[\s\S]*Welcome to 山三[\s\S]*Hey Josh/i);
@@ -156,6 +185,10 @@ module.exports = async function checkLevels(page, screenshot) {
   await level('dawkins');
   await slider.press('End');
   await level('yue');
+  await page.evaluate(async theme => {
+    await window.yhwh.call('settings:save', { theme }, '/');
+    await window.YHWH.refresh();
+  }, oldTheme);
   await slider.press('ArrowLeft');
   await level('exodus');
   await slider.press('ArrowLeft');

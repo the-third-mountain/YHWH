@@ -136,10 +136,16 @@ function readMessages(input, operations) {
 function createWindow(args, cwd) {
   const data = new WebKit.WebsiteDataManager({ base_data_directory: profile + '/web-data', base_cache_directory: profile + '/web-cache' });
   const context = WebKit.WebContext.new_with_website_data_manager(data);
+  const songExtension = GLib.getenv('SINAMMON_SONG_EXTENSION');
+  if (songExtension) context.connect('initialize-web-extensions', () => {
+    const songs = JSON.parse(GLib.getenv('SINAMMON_SONG_URLS'));
+    context.set_web_extensions_directory(songExtension);
+    context.set_web_extensions_initialization_user_data(new GLib.Variant('(ssas)', [page, `https://${id.toLowerCase()}/`, songs]));
+  });
   const media = registerResources(context, ui);
   const manager = new WebKit.UserContentManager();
   const [, bytes] = GLib.file_get_contents(ui + '/bridge.js');
-  const script = `(() => {${decode.decode(bytes)}\nSinammonBridge.install(${JSON.stringify(token)}, ${JSON.stringify(page)});})()`;
+  const script = `(() => {${decode.decode(bytes)}\nSinammonBridge.install(${JSON.stringify(token)}, ${JSON.stringify(page)}, ${Boolean(songExtension)});})()`;
   manager.add_script(WebKit.UserScript.new(script, WebKit.UserContentInjectedFrames.TOP_FRAME,
     WebKit.UserScriptInjectionTime.START, [page], null));
   manager.register_script_message_handler_with_reply('sinammon', null);

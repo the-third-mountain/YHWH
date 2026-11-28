@@ -14,7 +14,8 @@ The desktop menu opens the configured default directory.
 
 async function main(argv = process.argv.slice(2)) {
   if (['--help', '-h', 'help'].includes(argv[0])) { process.stdout.write(help); return; }
-  const { cjs, env, version } = await require('./runtime.cjs').runtime();
+  const runtime = await require('./runtime.cjs').runtime();
+  const { cjs, env, version } = runtime;
   if (argv.length === 1 && argv[0] === '--check-runtime') { console.log(version); return; }
   try { require.resolve('esbuild'); } catch { throw new Error('Build dependencies are missing. Run make deps in the YHWH checkout.'); }
   const ui = await require('./build.cjs').build();
@@ -39,7 +40,15 @@ async function main(argv = process.argv.slice(2)) {
     }
   }
   if (!args.includes('--desktop-launch') && env.YHWH_TAB && !args.some(arg => arg.startsWith('--tab='))) args.push('--tab=' + env.YHWH_TAB);
+  const { buildSongExtension } = require('./song-embed.cjs');
+  const { unlockedLevels, songEmbedURL } = require('../../lib/levels.cjs');
+  const songs = unlockedLevels(Infinity).filter(level => level.song).map(level => songEmbedURL(level.song).href);
+  const songExtension = await buildSongExtension(runtime).catch(error => {
+    console.error('Sinammon will open songs in your browser. ' + error.message);
+    return '';
+  });
   Object.assign(env, { SINAMMON_ROOT: root, SINAMMON_UI: ui, SINAMMON_PROFILE: profile, SINAMMON_NODE: process.execPath,
+    SINAMMON_SONG_EXTENSION: songExtension, SINAMMON_SONG_URLS: JSON.stringify(songs),
     YHWH_NODE: process.execPath, YHWH_INTERFACE: 'sinammon' });
   delete env.ELECTRON_RUN_AS_NODE;
   process.exitCode = await execute(cjs, ['-m', path.join(root, 'src/yhwh-sinammon/app/main.js'), ...args], { env });

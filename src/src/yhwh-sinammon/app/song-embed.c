@@ -25,14 +25,21 @@ static gboolean add_song_referrer(WebKitWebPage *page, WebKitURIRequest *request
     return FALSE;
 }
 
-static void attach_to_page(WebKitWebExtension *extension, WebKitWebPage *page, gpointer user_data)
+static void unref_config(gpointer user_data, GClosure *closure G_GNUC_UNUSED)
 {
-    g_signal_connect(page, "send-request", G_CALLBACK(add_song_referrer), user_data);
+    g_variant_unref(user_data);
+}
+
+static void attach_to_page(WebKitWebExtension *extension G_GNUC_UNUSED, WebKitWebPage *page, gpointer user_data)
+{
+    g_signal_connect_data(page, "send-request", G_CALLBACK(add_song_referrer),
+                          g_variant_ref(user_data), unref_config, 0);
 }
 
 G_MODULE_EXPORT void webkit_web_extension_initialize_with_user_data(WebKitWebExtension *extension,
                                                                    const GVariant *user_data)
 {
     // Only the web process can change the headers on an iframe's request.
-    g_signal_connect(extension, "page-created", G_CALLBACK(attach_to_page), (gpointer)user_data);
+    g_signal_connect_data(extension, "page-created", G_CALLBACK(attach_to_page),
+                          g_variant_ref((GVariant *)user_data), unref_config, 0);
 }

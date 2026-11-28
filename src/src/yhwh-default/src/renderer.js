@@ -1664,7 +1664,7 @@ let openingSongTab;
 async function playModeSong() {
   const { song, label } = currentLevel();
   if (!song) return;
-  if (boot.interface === 'mobile') return call('external', song);
+  if (boot.interface === 'mobile' || bridge.embedModeSongs === false) return call('external', song);
   let tab = tabs.find(item => item.pluginView?.id === 'mode-song' && !item.closing);
   tab ||= await (openingSongTab ||= newTab().finally(() => { openingSongTab = undefined; }));
   if (active() !== tab) activate(tab.id);

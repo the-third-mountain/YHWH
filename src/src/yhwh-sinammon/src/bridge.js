@@ -1,6 +1,6 @@
 import { callChannels, eventChannels } from '../../../lib/bridge-contract.cjs';
 
-export function install(token, page) {
+export function install(token, page, embedModeSongs) {
   if (location.href !== page) return;
   const listeners = new Map(eventChannels.map(channel => [channel, new Set()]));
   const allowed = new Set(callChannels);
@@ -14,6 +14,7 @@ export function install(token, page) {
   function notify(type, ...args) { request(type, args).catch(error => console.error(error)); }
   Object.defineProperties(window, {
     yhwh: { value: Object.freeze({
+      embedModeSongs,
       call(channel, ...args) {
         if (!allowed.has(channel)) throw new Error('Unknown operation.');
         return request('call', [channel, ...args]);

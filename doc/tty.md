@@ -12,6 +12,8 @@ Ctrl+Up/Down for the terminal and Ctrl+Right/Left for the file manager to step
 between hidden, split and maximized. Add Alt+Shift for smaller moves. Set the
 key combinations and step in rows or columns under **Settings → Keys**. These
 shortcuts depend on the outer terminal sending the modified arrow keys.
+A mouse click opens a file or unfolds and selects a directory. A second click
+on the same directory or Enter enters it.
 
 The status line shows `.`, `@`, and `/`. The file bar groups shortcuts as
 `go . @ /` and `set . @ /`. `un` opens the same universe commands as the

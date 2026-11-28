@@ -10,6 +10,8 @@ import { ATLAS } from './atlas';
 import { seeds } from '../../../lib/universe-seeds.cjs';
 
 export const NAV = 'yhwh-navigator', CONSOLE = 'yhwh-console', TEXT = 'yhwh-text';
+const vaultPath = (path: string, anchor: string) =>
+  !path ? '/' : path === anchor ? '@' : anchor && path.startsWith(anchor + '/') ? '@' + path.slice(anchor.length) : '~/' + path;
 export function button(el: HTMLElement, text: string, title: string, click: () => unknown): HTMLButtonElement {
   const b = el.createEl('button', { text, attr: { title, 'aria-label': title } });
   b.addEventListener('click', () => click());
@@ -43,6 +45,10 @@ export class Navigator extends ItemView {
   private index = 1;
   private visible: Array<TFile | TFolder | null> = [];
   private dragged?: TFile | TFolder;
+  private directory?: string;
+  private clickedFolder?: string;
+  private expanded = new Set<string>();
+  private icons = false;
   constructor(leaf: WorkspaceLeaf, private plugin: YHWH) { super(leaf); }
   getViewType() { return NAV; }
   getDisplayText() { return ui("yhwh-files"); }
@@ -51,14 +57,21 @@ export class Navigator extends ItemView {
     this.unsubscribe = this.plugin.watch(() => this.render());
     this.registerDomEvent(this.contentEl, 'keydown', event => {
       const target = event.target as HTMLElement;
-      if (event.key === ui("enter") && target.closest('.yhwh-directory-shortcuts')) return;
-      if ((event.altKey && event.key === ui("arrowup")) || (event.key === ui("arrowleft") && target.tagName !== ui("input"))) {
+      if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && ['1', '2'].includes(event.key)) {
+        event.preventDefault(); event.stopPropagation();
+        this.changeView(event.key === '1'); return;
+      }
+      if (event.key === 'Enter' && target.closest('button:not([data-index])')) return;
+      if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && target.tagName !== 'INPUT') ||
+        (event.key === 'Backspace' && target.tagName !== 'INPUT')) {
         event.preventDefault(); this.plugin.run(() => this.plugin.go(parent(this.plugin.folder))); return;
       }
       if (target.tagName === ui("input")) return;
       if (target.dataset.index !== undefined) this.index = Number(target.dataset.index);
-      if (event.key === ui("arrowdown") || event.key === ui("arrowup")) {
-        event.preventDefault(); this.index = Math.max(0, Math.min(this.visible.length - 1, this.index + (event.key === ui("arrowdown") ? 1 : -1)));
+      this.clickedFolder = undefined;
+      if (['ArrowDown', 'ArrowUp'].includes(event.key) || (this.icons && ['ArrowLeft', 'ArrowRight'].includes(event.key))) {
+        const forward = ['ArrowDown', 'ArrowRight'].includes(event.key);
+        event.preventDefault(); this.index = Math.max(0, Math.min(this.visible.length - 1, this.index + (forward ? 1 : -1)));
         this.focusRow();
       } else if (event.key === ui("enter") || event.key === ui("arrowright")) {
         event.preventDefault();
@@ -72,7 +85,12 @@ export class Navigator extends ItemView {
     this.render();
   }
   openEntry(entry: TFile | TFolder, newTab = false) {
-    this.plugin.run(() => entry instanceof TFolder ? this.plugin.go(entry.path) : this.plugin.open(entry, newTab));
+    this.plugin.run(() => entry instanceof TFolder ? this.plugin.go(entry.path) : this.plugin.open(entry, newTab, true));
+  }
+  private changeView(icons: boolean) {
+    this.icons = icons;
+    this.render();
+    this.focusRow();
   }
   dropTarget(element: HTMLElement, directory: string) {
     const valid = () => this.dragged && directory !== this.dragged.path && !directory.startsWith(this.dragged.path + '/');
@@ -96,6 +114,12 @@ export class Navigator extends ItemView {
   }
   render() {
     const p = this.plugin, el = this.contentEl;
+    if (p.folder !== this.directory) {
+      this.directory = p.folder;
+      this.clickedFolder = undefined;
+      this.expanded.clear();
+      this.index = 1;
+    }
     const focused = el.ownerDocument.activeElement;
     const hadFocus = el.contains(focused);
     const hadDeveloperFocus = hadFocus && focused?.classList.contains('yhwh-developer-checkbox');
@@ -104,6 +128,10 @@ export class Navigator extends ItemView {
     fileButton(tools, '', ui("new-file"), 'file-plus', () => p.run(() => p.newFile()));
     fileButton(tools, '', ui("new-folder"), 'folder-plus', () => p.run(() => p.newFolder()));
     fileButton(tools, '', ui("toggle-file-manager-in-the-workspace-ctrl-d"), 'maximize', () => p.run(() => p.toggleFilesFocus()));
+    const views = el.createDiv({ cls: 'yhwh-tools yhwh-file-views', attr: { role: 'group', 'aria-label': 'Files view' } });
+    for (const [icons, label, icon] of [[true, 'Icon view', 'grid-2x2'], [false, 'List view', 'list']] as const) {
+      fileButton(views, '', label, icon, () => this.changeView(icons)).setAttribute('aria-pressed', String(this.icons === icons));
+    }
     button(tools, '>_', ui("toggle-navigation-console-ctrl-b"), () => p.run(() => p.toggle(CONSOLE)));
     button(tools, ui("3d"), ui("open-3d-directory"), () => p.run(() => p.show(ATLAS)));
     const developer = tools.createEl('label', { cls: 'yhwh-developer-mode', attr: { title: 'Developer mode' } });
@@ -130,8 +158,8 @@ export class Navigator extends ItemView {
     const shortcuts = el.createDiv({ cls: 'yhwh-directory-shortcuts', attr: { role: 'group', 'aria-label': 'Shell directories' } });
     for (const [symbol, title, directory] of [['~', 'Go to vault home', ''], ['@', 'Go to tab prefix', p.anchor], ['/', 'Go to vault root', '']]) {
       const shortcut = button(shortcuts, '', title, () => p.run(() => p.go(directory)));
-      shortcut.title = `${title} (${symbol})\n/${directory}`;
-      shortcut.setAttribute('aria-description', '/' + directory);
+      shortcut.title = `${title} (${symbol})`;
+      shortcut.setAttribute('aria-description', symbol);
       shortcut.createSpan({ text: symbol, attr: { 'aria-hidden': 'true' } });
       shortcut.createEl('small', { text: directory.split('/').at(-1) || this.app.vault.getName(), attr: { dir: 'auto' } });
     }
@@ -150,31 +178,54 @@ export class Navigator extends ItemView {
     let path = '';
     for (const part of p.folder.split('/').filter(Boolean)) {
       path = [path, part].filter(Boolean).join('/'); const target = path;
-      this.dropTarget(button(crumbs, part, ui("go-to-", target), () => p.run(() => p.go(target))), target);
+      this.dropTarget(button(crumbs, part, ui("go-to-", vaultPath(target, p.anchor)), () => p.run(() => p.go(target))), target);
     }
     const filter = el.createEl('input', { type: 'search', value: this.filter, cls: 'yhwh-filter', attr: { placeholder: ui("filter-this-folder-"), 'aria-label': ui("filter-this-folder") } });
-    const list = el.createDiv({ cls: 'yhwh-files', attr: { role: 'list', 'aria-label': ui("files-and-folders"), tabindex: '0' } });
+    const list = el.createDiv({ cls: 'yhwh-files', attr: { role: 'list', 'aria-label': ui("files-and-folders"), tabindex: '0', 'data-view': this.icons ? 'icons' : 'list' } });
     this.dropTarget(list, p.folder);
     const fill = () => {
       list.empty();
-      const entries = p.entries().filter(file => file.name.toLocaleLowerCase().includes(this.filter.toLocaleLowerCase()));
-      this.visible = [null, ...entries];
-      this.index = Math.max(0, Math.min(this.index, this.visible.length - 1));
-      for (const [index, file] of this.visible.entries()) {
-        const row = list.createDiv({ cls: 'yhwh-file-row', attr: { role: 'listitem' } });
+      const entries = (directory: string) => p.entries(directory).filter(file => file.name.toLocaleLowerCase().includes(this.filter.toLocaleLowerCase()));
+      const roots = entries(p.folder);
+      this.visible = [];
+      const draw = (file: TFile | TFolder | null, group: HTMLElement) => {
+        const index = this.visible.push(file) - 1;
+        const row = group.createDiv({ cls: 'yhwh-file-row', attr: { role: 'listitem' } });
         if (!file) {
           const target = parent(p.folder);
-          const up = fileButton(row, '..', ui("parent-folder-alt-"), 'corner-left-up', () => { this.index = index; p.run(() => p.go(target)); });
+          const up = fileButton(row, '..', ui("parent-folder-alt-"), 'corner-left-up', () => {
+            this.index = index;
+            if (this.clickedFolder === target) { this.clickedFolder = undefined; p.run(() => p.go(target)); }
+            else { this.clickedFolder = target; this.focusRow(); }
+          });
           up.dataset.index = String(index); up.classList.toggle('is-selected', index === this.index);
           if (p.folder) this.dropTarget(row, target);
-          continue;
+          return;
         }
         row.draggable = true;
         row.addEventListener('dragstart', event => { this.dragged = file; event.stopPropagation(); event.dataTransfer!.effectAllowed = 'move'; event.dataTransfer!.setData('application/x-yhwh-obsidian-file', file.path); });
         row.addEventListener('dragend', () => { this.dragged = undefined; this.contentEl.querySelectorAll('.yhwh-drop-target').forEach(el => el.removeClass('yhwh-drop-target')); });
         if (file instanceof TFolder) this.dropTarget(row, file.path);
         else row.addEventListener('dragover', event => event.stopPropagation());
-        const b = fileButton(row, file.name, ui("open", file.name), file instanceof TFolder ? 'folder' : 'file-text', () => { this.index = index; this.openEntry(file); });
+        const folder = file instanceof TFolder;
+        const isExpanded = folder && this.expanded.has(file.path);
+        const toggle = () => {
+          this.index = index; this.clickedFolder = undefined;
+          if (isExpanded) this.expanded.delete(file.path); else this.expanded.add(file.path);
+          fill(); this.focusRow();
+        };
+        if (folder) fileButton(row, '', `Toggle contents of ${file.name}`, 'chevron-right', toggle).setAttribute('aria-expanded', String(isExpanded));
+        const b = fileButton(row, file.name, ui("open", file.name), folder ? 'folder' : 'file-text', () => {
+          this.index = index;
+          if (!folder || this.clickedFolder === file.path) {
+            this.clickedFolder = undefined; this.openEntry(file);
+          } else {
+            this.clickedFolder = file.path;
+            if (!isExpanded) { this.expanded.add(file.path); fill(); }
+            this.focusRow();
+          }
+        });
+        b.title = vaultPath(file.path, p.anchor);
         b.dataset.index = String(index); b.classList.toggle('is-selected', index === this.index);
         if (file instanceof TFile) row.createSpan({ text: file.extension || 'text', cls: 'yhwh-extension' });
         row.addEventListener('contextmenu', event => {
@@ -193,10 +244,20 @@ export class Navigator extends ItemView {
           })));
           menu.showAtMouseEvent(event);
         });
-      }
-      if (!entries.length) list.createEl('p', { text: this.filter ? ui("no-matching-entries-") : ui("this-folder-is-empty-"), cls: 'yhwh-muted' });
+        if (isExpanded) {
+          const children = group.createDiv({ cls: 'yhwh-folder-children', attr: { role: 'group', 'aria-label': file.name } });
+          const files = entries(file.path);
+          files.forEach(child => draw(child, children));
+          if (!files.length) children.createEl('small', { text: ui("this-folder-is-empty-") });
+        }
+      };
+      draw(null, list);
+      roots.forEach(file => draw(file, list));
+      this.index = Math.max(0, Math.min(this.index, this.visible.length - 1));
+      list.querySelector(`[data-index="${this.index}"]`)?.classList.add('is-selected');
+      if (!roots.length) list.createEl('p', { text: this.filter ? ui("no-matching-entries-") : ui("this-folder-is-empty-"), cls: 'yhwh-muted' });
     };
-    filter.addEventListener('input', () => { this.filter = filter.value; this.index = 1; fill(); });
+    filter.addEventListener('input', () => { this.filter = filter.value; this.clickedFolder = undefined; this.index = 1; fill(); });
     filter.addEventListener('keydown', event => { if (event.key === ui("arrowdown") || event.key === ui("enter")) { event.preventDefault(); this.focusRow(); } });
     fill();
     const footer = el.createDiv('yhwh-footer');

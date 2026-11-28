@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import stat
 import subprocess
-from time import monotonic
 
 from prompt_toolkit.data_structures import Point
 from prompt_toolkit.key_binding import KeyBindings
@@ -134,9 +133,10 @@ class Browser:
                     self.navigate(path)
                 else:
                     self.workspace.open(path)
-        self.workspace.ask("Go to path", go, str(self.cwd) + os.sep if self.cwd != Path("/") else "/")
+        self.workspace.ask("Go to path", go, self.workspace.location_path())
 
     def filter(self):
+        self.last_click = None
         def update(query):
             self.tree.query = query.strip()
             self.refresh()
@@ -147,6 +147,7 @@ class Browser:
         self.refresh()
 
     def open(self):
+        self.last_click = None
         if self.tree.current:
             path, _, directory = self.tree.current
             if directory:
@@ -155,6 +156,7 @@ class Browser:
                 self.workspace.open(path)
 
     def expand(self):
+        self.last_click = None
         if self.tree.current:
             path, _, directory = self.tree.current
             if directory and path is not None and not self.physical(path).is_symlink():
@@ -162,23 +164,22 @@ class Browser:
                 self.refresh()
 
     def select(self, index):
+        self.last_click = None
         self.tree.selected = max(0, min(index, len(self.tree.rows) - 1))
 
     def click(self, index):
-        now = monotonic()
         previous = self.last_click
         self.workspace.focus("files")
         self.select(index)
-        if self.tree.current and self.tree.current[2] and self.workspace.config.yhwh.values.get("double_cd") != "true":
-            self.last_click = None
-            self.open()
+        if not self.tree.current:
             return
-        self.last_click = self.selected, now
-        if previous and previous[0] == self.selected and now - previous[1] < 0.4:
-            self.last_click = None
+        key = (self.cwd, self.selected)
+        if not self.tree.current[2] or previous == key:
             self.open()
-        elif self.tree.current and self.tree.current[2] and self.selected not in self.tree.expanded:
-            self.expand()
+        else:
+            if self.selected not in self.tree.expanded:
+                self.expand()
+            self.last_click = key
 
     def rows(self):
         fragments = []

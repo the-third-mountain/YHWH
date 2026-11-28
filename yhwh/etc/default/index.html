@@ -51,8 +51,8 @@
           <button type="button" data-command="root-directory" aria-label="Go to root directory"><span aria-hidden="true">/</span><small dir="auto"></small></button>
           <button type="button" class="directory-more" data-command="directory-actions" title="Shell directory actions" aria-label="Shell directory actions" aria-haspopup="true" aria-expanded="false">…</button>
         </div>
-        <div class="file-filter"><input id="file-filter" placeholder="Filter files…" aria-label="Filter files"><button data-command="toggle-hidden" data-file-icon="hidden" title="Show hidden files (Ctrl+H)" aria-label="Show hidden files"></button></div>
-        <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents"></div>
+        <div class="file-filter"><input id="file-filter" placeholder="Filter files…" aria-label="Filter files"><div class="file-views" role="group" aria-label="Files view"><button type="button" data-command="files-view-icons" data-file-icon="grid" title="Icon view (Ctrl+1)" aria-label="Icon view" aria-keyshortcuts="Control+1" aria-pressed="false"></button><button type="button" data-command="files-view-list" data-file-icon="list" title="List view (Ctrl+2)" aria-label="List view" aria-keyshortcuts="Control+2" aria-pressed="true"></button></div><button data-command="toggle-hidden" data-file-icon="hidden" title="Show hidden files (Ctrl+H)" aria-label="Show hidden files"></button></div>
+        <div id="file-list" role="listbox" tabindex="0" aria-label="Directory contents" aria-multiselectable="true"></div>
         <footer class="directory-footer"><span id="file-count"></span><button data-command="refresh" data-file-icon="refresh" title="Refresh" aria-label="Refresh directory"></button></footer>
         <div id="directory-menu" class="directory-menu" popover="auto" role="menu" aria-label="Directory actions"></div>
       </section>

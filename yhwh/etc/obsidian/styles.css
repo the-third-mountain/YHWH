@@ -58,6 +58,20 @@
 .yhwh-file-row > button { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; box-shadow: none; background: transparent; border: 0; padding: 5px 7px; height: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--font-ui-small); }
 .yhwh-file-row > button:hover, .yhwh-file-row > button.is-selected { background: var(--background-modifier-hover); color: var(--yhwh-accent); }
 .yhwh-file-row > button { display: flex; align-items: center; gap: 8px; }
+.yhwh-file-views button[aria-pressed='true'] { color: var(--yhwh-accent); background: var(--background-modifier-hover); }
+.yhwh-file-row > button[aria-expanded] { flex: none; padding-inline: 4px; }
+.yhwh-file-row > button[aria-expanded='true'] svg { transform: rotate(90deg); }
+.yhwh-folder-children { padding-inline-start: 12px; border-inline-start: 1px solid var(--background-modifier-border); }
+.yhwh-files[data-view='icons'], .yhwh-files[data-view='icons'] .yhwh-folder-children {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 80px), 1fr)); gap: 4px;
+}
+.yhwh-files[data-view='icons'] :is(.yhwh-folder-children, p) { grid-column: 1 / -1; }
+.yhwh-files[data-view='icons'] .yhwh-file-row { position: relative; }
+.yhwh-files[data-view='icons'] .yhwh-file-row > button[data-index] { flex-direction: column; justify-content: center; min-height: 72px; gap: 4px; }
+.yhwh-files[data-view='icons'] .yhwh-file-row > button[data-index] svg { width: 28px; height: 28px; }
+.yhwh-files[data-view='icons'] .yhwh-file-row > button[aria-expanded] { position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+.yhwh-files[data-view='icons'] .yhwh-file-name { max-width: 100%; }
+.yhwh-files[data-view='icons'] .yhwh-extension { display: none; }
 .yhwh-file-icon { display: inline-flex; align-items: center; flex: none; color: var(--yhwh-accent); }
 .yhwh-file-name { overflow: hidden; text-overflow: ellipsis; }
 .yhwh-extension { color: var(--text-faint); font: 9px var(--font-monospace); max-width: 35px; overflow: hidden; }

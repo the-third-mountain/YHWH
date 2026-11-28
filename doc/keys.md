@@ -181,7 +181,8 @@ Ctrl+PageUp cycle app tabs from every pane, including the terminal.
 Ctrl+Shift+backtick toggles the terminal, just like Ctrl+backtick. Each app
 tab has one shell; exiting it hides the panel, and reopening starts a fresh
 shell. Ctrl+Shift+W remains Quit.
-Ctrl+1–8 select app tab positions; Ctrl+9 selects the last tab.
+Ctrl+1 and Ctrl+2 select icon and list view inside graphical Files. Outside the
+pane, Ctrl+1–8 select app tab positions. Ctrl+9 selects the last tab.
 Ctrl+Shift+PageUp / PageDown move the active tab. Middle-click closes a tab;
 dragging reorders it. Closing a background tab retains the active tab; closing
 the final tab returns to the welcome screen after the normal unsaved-file check.

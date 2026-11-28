@@ -89,9 +89,11 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 #location-label { left: 19px; right: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
 #location-form:focus-within #location-label { display: none; }
 .file-filter { display: flex; margin: 2px 8px 6px; gap: 3px; }
-#file-filter { background: transparent; width: 100%; padding: 4px 7px; font-size: .8125rem; }
+#file-filter { background: transparent; width: 100%; min-width: 0; padding: 4px 7px; font-size: .8125rem; }
 #file-filter::placeholder { color: var(--muted); }
 .file-filter button { flex-shrink: 0; }
+.file-views { display: flex; }
+.file-views [data-file-icon] { width: 28px; }
 .directory-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 2px; margin: 0 8px 6px; max-inline-size: 24rem; }
 .directory-shortcuts button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 4px 3px; border-radius: 7px; color: var(--text); }
 .directory-shortcuts button > span { font: 600 1.375rem/1 ui-monospace, monospace; }
@@ -130,6 +132,31 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .folder-children { position: relative; }
 .folder-children::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(15px + var(--file-depth) * var(--file-indent)); border-inline-start: 1px solid var(--line); pointer-events: none; }
 .file-row .file-size, .file-row .file-date { display: none; font-size: .875rem; color: var(--faint); }
+#file-list[data-view='icons'], #file-list[data-view='icons'] .folder-children {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 84px), 1fr));
+  align-content: start; gap: 4px;
+}
+#file-list[data-view='icons'] .folder-children {
+  grid-column: 1 / -1; padding-inline-start: 8px; border-inline-start: 1px solid var(--line);
+}
+#file-list[data-view='icons'] .folder-children::before { display: none; }
+#file-list[data-view='icons'] .file-row {
+  position: relative; min-width: 0; min-height: 80px; margin: 0; padding: 8px 5px 5px;
+  flex-direction: column; justify-content: center;
+}
+#file-list[data-view='icons'] .file-icon { width: 34px; height: 34px; }
+#file-list[data-view='icons'] .file-icon .file-control-icon { width: 29px; height: 29px; }
+#file-list[data-view='icons'] .icon-tile-glyph .file-control-icon { transform: none; fill: var(--purple-bg); }
+#file-list[data-view='icons'] :is([data-expand-folder], [data-row-menu]) {
+  position: absolute; inset-block-start: 2px; width: 26px; height: 26px;
+}
+#file-list[data-view='icons'] [data-expand-folder] { inset-inline-start: 1px; }
+#file-list[data-view='icons'] [data-row-menu] { inset-inline-end: 1px; }
+#file-list[data-view='icons'] :is([data-expand-folder], [data-row-menu]) .file-control-icon { width: 15px; height: 15px; }
+#file-list[data-view='icons'] .file-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  flex: none; max-width: 100%; text-align: center; white-space: normal; overflow-wrap: anywhere;
+}
 .directory-footer { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; color: var(--faint); font-size: .8125rem; border-top: 1px solid var(--line); }
 .resize-handle { position: relative; z-index: 5; touch-action: none; }
 .sidebar-resize { width: 3px; margin-left: -3px; border-right: 1px solid var(--line); cursor: col-resize; }
@@ -231,8 +258,8 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 #workspace[data-expanded='files'] .navigation-area { flex: 1; width: auto; }
 #workspace[data-expanded='files'] .focus-area, #workspace[data-expanded='files'] .right-panels { display: none; }
 #workspace[data-expanded='files'] .file-row { padding-block: 6px; }
-#workspace[data-expanded='files'] .file-row .file-size { display: block; width: 80px; }
-#workspace[data-expanded='files'] .file-row .file-date { display: block; width: 160px; }
+#workspace[data-expanded='files'] #file-list[data-view='list'] .file-size { display: block; width: 80px; }
+#workspace[data-expanded='files'] #file-list[data-view='list'] .file-date { display: block; width: 160px; }
 #workspace[data-expanded='terminal'] #reading-stack { display: none; }
 #workspace[data-expanded='terminal'] .terminal-panel { height: 100%; max-height: none; flex: 1; }
 .statusbar { height: 26px; min-height: 26px; display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); color: var(--faint); padding: 0 12px; font-size: .8125rem; background: var(--sidebar); }

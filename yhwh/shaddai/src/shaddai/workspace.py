@@ -1,7 +1,7 @@
 """The file browser, document tabs, and shell tabs share one workspace."""
 
 from dataclasses import dataclass, field
-from functools import lru_cache, partial
+from functools import partial
 import asyncio
 import os
 from pathlib import Path
@@ -103,11 +103,6 @@ class MarkdownLexer(Lexer):
             return other(index)
 
         return line
-
-
-@lru_cache(maxsize=64)
-def prompt_path(path):
-    return label(f"…/{path.name}" if len(str(path)) > 30 and path.name else path)
 
 
 def lexer(suffix):
@@ -410,7 +405,7 @@ class Workspace:
             ("", " ‹ ", clickable(lambda: self.browser.step_history(-1))),
             ("", " › ", clickable(lambda: self.browser.step_history(1))),
             ("class:heading", " ↙ " if expanded else " ↗ ", clickable(lambda: self.maximize("files"))),
-            ("class:muted", f" {prompt_path(self.browser.cwd) if expanded else label(self.browser.cwd.name or '/')} ",
+            ("class:muted", f" {self.path_label(self.browser.cwd)} ",
              clickable(self.browser.location)),
         ]
 
@@ -420,10 +415,10 @@ class Workspace:
         return world.root if world else Path("/")
 
     def shell_paths(self):
-        return " ".join(f"{name} {prompt_path(path)}" for name, path in
-                        ((".", self.browser.cwd), ("@", self.tab.anchor), ("/", self.shell_root)))
+        return f". {self.path_label(self.browser.cwd)}  @  /"
 
-    def directory_bar(self, names=False):
+    @property
+    def shell_home(self):
         world = self.browser.tree.world
         home = Path.home()
         if isinstance(world, Guest):
@@ -432,10 +427,37 @@ class Workspace:
             home = world.root / "home/yhwh"
         elif world:
             home = world.directory(home)
+        return home
+
+    def path_spelling(self, path):
+        if path == self.shell_root:
+            return "/"
+        home = self.shell_home
+        anchor = self.tab.anchor
+        for prefix, base in sorted((("@", anchor), ("~", home)), key=lambda item: len(item[1].parts), reverse=True):
+            if path.is_relative_to(base):
+                return prefix if path == base else f"{prefix}/{path.relative_to(base)}"
+        if self.shell_root != Path("/") and path.is_relative_to(self.shell_root):
+            return "/" + str(path.relative_to(self.shell_root))
+        return str(path)
+
+    def path_label(self, path):
+        spelling = self.path_spelling(path)
+        prefix = spelling[:2] if spelling.startswith(("@/", "~/")) else ""
+        if len(spelling) > 30 and path.name and spelling[len(prefix):] != path.name:
+            spelling = f"{prefix}…/{path.name}"
+        return label(spelling)
+
+    def location_path(self):
+        cwd = self.browser.cwd
+        spelling = self.path_spelling(cwd)
+        return "." if spelling == str(cwd) and len(spelling) > 30 else spelling
+
+    def directory_bar(self, names=False):
         width = self.columns if self.zoom == "files" or self.columns < 56 else min(self.tree_width, self.columns - 30)
         cell = max(1, min(14, (width - 7) // 3))
         parts = []
-        for symbol, path in (("~", home), ("@", self.tab.anchor), ("/", self.shell_root)):
+        for symbol, path in (("~", self.shell_home), ("@", self.tab.anchor), ("/", self.shell_root)):
             text = label(path.name or path) if names else symbol
             if get_cwidth(text) > cell:
                 while get_cwidth(text) >= cell:
@@ -1221,6 +1243,8 @@ class Workspace:
     def shell_path(self, value):
         if value == "@" or value.startswith("@/"):
             path = self.tab.anchor / value[2:]
+        elif value == "~" or value.startswith("~/"):
+            path = self.shell_home / value[2:]
         elif value.startswith("/") and self.shell_root != Path("/") and not Path(value).is_relative_to(self.shell_root):
             path = self.shell_root / value.lstrip("/")
         else:
@@ -1237,7 +1261,7 @@ class Workspace:
                 after()
 
         if self.config.yhwh.values.get("ask_at") == "true" and path != self.tab.anchor:
-            self.ask(f"Set @ to {label(path)}? [y/N]",
+            self.ask(f"Set @ to {self.path_label(path)}? [y/N]",
                      lambda answer: set_current() if answer.strip().lower() in ("y", "yes") else None)
         else:
             set_current()
@@ -1466,7 +1490,6 @@ class Workspace:
             }),
             "Files and editor": lambda: self.pick("Files and editor", {
                 "Default directory": self.default_directory,
-                "Double-click directories": partial(self.shared_setting, "double_cd", "Double-click directories", "false", booleans),
                 "Confirm cwat": partial(self.shared_setting, "ask_at", "Confirm cwat", "false", booleans),
                 "Show hidden files": partial(self.shared_setting, "show_hidden", "Show hidden files", "false", booleans),
                 "Show file manager": partial(self.shared_setting, "file_manager", "Show file manager", "true", booleans),
@@ -1826,7 +1849,7 @@ class Workspace:
                 if argument or command == "@-set":
                     self.set_anchor(self.shell_path(argument or "."))
                 else:
-                    self.message = str(self.tab.anchor)
+                    self.message = f"@ · {label(self.tab.anchor.name or '/')}"
             elif command == "--prefix":
                 self.prefix_menu()
             elif command == "open" and argument:

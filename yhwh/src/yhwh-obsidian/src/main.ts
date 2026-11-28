@@ -31,6 +31,7 @@ export default class YHWH extends Plugin {
   configErrors: string[] = [];
   listeners = new Set<() => void>();
   private navigation = 0;
+  private openingInPlace = new Set<TFile>();
   private saving: Promise<void> = Promise.resolve();
   private savingUpgrade = false;
   private status!: HTMLElement;
@@ -86,7 +87,7 @@ export default class YHWH extends Plugin {
     this.registerEvent(this.app.workspace.on('file-open', file => {
       const view = this.app.workspace.getActiveViewOfType(FileView);
       if (view) this.editor = view.leaf;
-      if (file && this.current.followActive) this.run(() => this.go(file.parent?.path ?? ''));
+      if (file && this.current.followActive && !this.openingInPlace.has(file)) this.run(() => this.go(file.parent?.path ?? ''));
     }));
     const filesChanged = () => {
       if (this.folder && !(this.app.vault.getAbstractFileByPath(this.folder) instanceof TFolder)) this.run(() => this.go(''));
@@ -158,8 +159,8 @@ export default class YHWH extends Plugin {
     this.changed();
     await this.save();
   }
-  entries(): Array<TFile | TFolder> {
-    const folder = this.app.vault.getAbstractFileByPath(this.folder || '/');
+  entries(directory = this.folder): Array<TFile | TFolder> {
+    const folder = this.app.vault.getAbstractFileByPath(directory || '/');
     if (!(folder instanceof TFolder)) return [];
     return folder.children.filter((file): file is TFile | TFolder => file instanceof TFile || file instanceof TFolder).sort((a, b) =>
       Number(b instanceof TFolder) - Number(a instanceof TFolder) || a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -192,7 +193,7 @@ export default class YHWH extends Plugin {
       await this.show(NAV);
     } else await this.show(NAV, true);
   }
-  async open(file: TFile, newTab = false) {
+  async open(file: TFile, newTab = false, keepFolder = false) {
     // Obsidian owns its supported formats and the editor the user already knows.
     const native = new Set(ui("md-canvas-base-pdf-png-jpg-jpeg-gif-webp-avif-bm").split(' '));
     if (!native.has(file.extension.toLowerCase()) &&
@@ -208,12 +209,15 @@ export default class YHWH extends Plugin {
     const editor = editors.includes(this.editor!) ? this.editor : editors[0];
     if (editor) workspace.setActiveLeaf(editor, { focus: false });
     const leaf = workspace.getLeaf(newTab ? 'tab' : false);
-    if (native.has(file.extension.toLowerCase())) await leaf.openFile(file);
-    else {
-      await leaf.setViewState({ type: TEXT, state: { file: file.path }, active: true });
+    if (keepFolder) this.openingInPlace.add(file);
+    try {
+      if (native.has(file.extension.toLowerCase())) await leaf.openFile(file);
+      else await leaf.setViewState({ type: TEXT, state: { file: file.path }, active: true });
+      this.editor = leaf;
+      await workspace.revealLeaf(leaf);
+    } finally {
+      if (keepFolder) this.openingInPlace.delete(file);
     }
-    this.editor = leaf;
-    await workspace.revealLeaf(leaf);
   }
   async newFile() {
     const name = await prompt(this.app, ui("new-file"), ui("filename-including-extension"), ui("untitled-md"));

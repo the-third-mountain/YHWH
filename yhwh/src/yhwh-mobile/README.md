@@ -178,7 +178,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | 曰 night letters | Shared ordered inbox sequence, local 22:00–06:00 delivery during use, five-minute spacing and a Wiktionary link opened by the native browser |
 | `seedis` midnight letter | Shared local 00:00 delivery, To/CC/BCC, editable Markdown, footnote and bundled offline attachment; requires the visible app, with no late catch-up or OS background service |
 | Chapter/verse navigation and commentary | Shared UI and model, bundled offline library, persistent private edits |
-| Files, folders, move, rename, copy, autosave, explicit save, conflicts | Native Filesystem adapter; hold a file/folder for 450 ms, then drag onto a folder, `..` or blank space to move it; Move to folder picker also available; UTF-8/newlines retained; same-timestamp content changes detected |
+| Files, folders, move, rename, copy, autosave, explicit save, conflicts | Tap a file to open it. Tap a folder once to unfold it and again to enter. Use the Files toolbar or a hardware keyboard's Ctrl+1 and Ctrl+2 to switch views. Hold a file or folder for 450 ms to drag it onto a destination, or use the Move to folder picker. The native Filesystem adapter retains UTF-8 and newlines and detects same-timestamp content changes. |
 | Trash | Moves into hidden workspace `.Trash`; enable hidden files to recover |
 | Import / export / share | System file picker imports copies; native share sheet exports saved files; browser preview downloads |
 | Fullscreen | Native app content fills the window and respects safe areas; OS status/navigation controls remain under platform control |

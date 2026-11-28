@@ -116,9 +116,10 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await page.waitForFunction(anchor => window.YHWH.active().anchor === anchor, anchor);
   assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
   assert.equal(await anchorButton.locator('small').textContent(), path.basename(anchor));
-  assert.equal(await anchorButton.getAttribute('aria-description'), anchor);
+  assert.equal(await anchorButton.getAttribute('aria-description'), '@');
   await homeButton.click();
   await page.waitForFunction(home => window.YHWH.active().cwd === home, home);
+  assert.equal(await page.locator('#location').inputValue(), '~');
   await anchorButton.click();
   await page.waitForFunction(anchor => window.YHWH.active().cwd === anchor, anchor);
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);

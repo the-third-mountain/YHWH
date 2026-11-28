@@ -4,9 +4,11 @@ const { spawn } = require('node:child_process');
 const { canonical, listing, modifiers } = require('./key-names.cjs');
 const { root } = require('./paths.cjs');
 const defaults = path.join(root, 'etc/keys');
-// Upgrade only byte-for-byte copies of the retired terminal-tab defaults.
+// Upgrade only byte-for-byte copies of retired defaults.
 // Custom modules, masks, executable programs and symlinks remain user-owned.
-const terminalTabDefaults = Object.fromEntries([
+const retiredDefaults = Object.fromEntries([
+  ['ctrl/1.js', 'tab-1', "'tab-1'"],
+  ['ctrl/2.js', 'tab-2', "'tab-2'"],
   ['ctrl/tab.js', 'next-tab', "api.keyContext === 'terminal' ? 'next-terminal' : 'next-tab'"],
   ['ctrl/pagedown.js', 'next-tab', "api.keyContext === 'terminal' ? 'next-terminal' : 'next-tab'"],
   ['ctrl/pageup.js', 'previous-tab', "api.keyContext === 'terminal' ? 'previous-terminal' : 'previous-tab'"],
@@ -58,7 +60,7 @@ async function seed(prefix, keysDirectory = 'etc/keys') {
     try { await fs.copyFile(item.filename, target, require('node:fs').constants.COPYFILE_EXCL); }
     catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      const legacy = terminalTabDefaults[relative.split(path.sep).join('/')];
+      const legacy = retiredDefaults[relative.split(path.sep).join('/')];
       if (!legacy) continue;
       const stat = await fs.lstat(target);
       if (stat.isFile() && !(stat.mode & 0o111) && await fs.readFile(target, 'utf8') === legacy) await fs.copyFile(item.filename, target);

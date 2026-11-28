@@ -1,6 +1,7 @@
 apply plugin: 'com.android.application'
 
 def yhwhRoot = rootProject.projectDir.toPath().resolve('../../..').normalize().toFile()
+def sideBySide = providers.environmentVariable('YHWH_ANDROID_SIDE_BY_SIDE').orElse('0').get() == '1'
 tasks.register('prepareYhwhWeb', Exec) {
     workingDir yhwhRoot
     commandLine(System.getenv('YHWH_NODE') ?: 'node', 'bin/mobile/prepare.cjs', 'android')
@@ -16,6 +17,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        manifestPlaceholders = [yhwhAppLabel: '@string/app_name']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,6 +26,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (sideBySide) {
+                applicationIdSuffix '.dev'
+                manifestPlaceholders = [yhwhAppLabel: 'YHWH Dev']
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

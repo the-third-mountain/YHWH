@@ -106,7 +106,7 @@ It approves, Mo. Of course it approves. You make bricks all day and pay for your
 
 *Exodus 5:7-9 · We The Nameless*
 
-![A seal design with an eye over a pyramid and the words Deo Favente and Perennis.](../../yhwh/etc/assets/mail/yhwh-sign-of-the-dollar-02.jpg)
+![A seal design with an eye over a pyramid and the words Deo Favente and Perennis.](../../yhwh/etc/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg)
 
 ### leave the pyramid unfinished
 
@@ -140,7 +140,7 @@ Look at all those skulls. I sent you a very serious vision of judgment and some 
 
 *Exodus 10:23 · We The Nameless*
 
-![A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls.](../../yhwh/etc/assets/mail/yhwh-sign-of-the-dollar-06.jpg)
+![A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls.](../../yhwh/etc/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg)
 
 ### thing that will fix me
 
@@ -170,13 +170,13 @@ Pick a directory you own and open it as `/` in Folder view. If your Linux univer
 
 *Exodus 24:15-18 · We The Nameless*
 
-![Exodus 24:15, Moses ascends and the cloud covers the mountain.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-04.jpg)
+![Exodus 24:15, Moses ascends and the cloud covers the mountain.](../../yhwh/etc/assets/mail/getting-root-exodus-24-15-cloud-covers-sinai.jpg)
 
-![Exodus 24:16, YHWH calls from inside the cloud on the seventh day.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-05.jpg)
+![Exodus 24:16, YHWH calls from inside the cloud on the seventh day.](../../yhwh/etc/assets/mail/getting-root-exodus-24-16-call-from-the-cloud.jpg)
 
-![Exodus 24:17, the glory appears as a consuming fire.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-06.jpg)
+![Exodus 24:17, the glory appears as a consuming fire.](../../yhwh/etc/assets/mail/getting-root-exodus-24-17-consuming-fire.jpg)
 
-![Exodus 24:18, Moses enters the cloud and stays forty days and nights.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-07.jpg)
+![Exodus 24:18, Moses enters the cloud and stays forty days and nights.](../../yhwh/etc/assets/mail/getting-root-exodus-24-18-forty-days-on-the-mountain.jpg)
 
 ### the list. yes goats’ hair
 
@@ -186,11 +186,11 @@ The verse says whose heart will move him. I put that bit up front. We just left 
 
 *Exodus 25:1-4 · We The Nameless*
 
-![Exodus 25:1, YHWH speaks to Moses.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-08.jpg)
+![Exodus 25:1, YHWH speaks to Moses.](../../yhwh/etc/assets/mail/getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg)
 
-![Exodus 25:2, the donation comes from those whose hearts move them.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-09.jpg)
+![Exodus 25:2, the donation comes from those whose hearts move them.](../../yhwh/etc/assets/mail/getting-root-exodus-25-2-offering-from-the-heart.jpg)
 
-![Exodus 25:3–4, the list names metals, dyed fabrics, linen and goats’ hair.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-10.jpg)
+![Exodus 25:3–4, the list names metals, dyed fabrics, linen and goats’ hair.](../../yhwh/etc/assets/mail/getting-root-exodus-25-3-4-materials-for-the-offering.jpg)
 
 ### the mine had writers, Mo
 
@@ -202,13 +202,13 @@ Then there’s Albright’s reading: ʾL Ḏ ʿLM. El, god of eternity. LD LM. Y
 
 *Exodus 7:5 · We The Nameless*
 
-![An excerpt quotes Flinders Petrie on writing in Researches in Sinai (1906).](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-13.jpg)
+![An excerpt quotes Flinders Petrie on writing in Researches in Sinai (1906).](../../yhwh/etc/assets/mail/getting-root-flinders-petrie-researches-in-sinai-1906.jpg)
 
-![A proposed reading of text 350 asks for rescue from inside the mine.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-14.jpg)
+![A proposed reading of text 350 asks for rescue from inside the mine.](../../yhwh/etc/assets/mail/getting-root-serabit-inscription-350-rescue-from-the-mine.jpg)
 
-![Tracings of the two Wadi el-Hol inscriptions.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-15.jpg)
+![Tracings of the two Wadi el-Hol inscriptions.](../../yhwh/etc/assets/mail/getting-root-wadi-el-hol-inscription-tracings.jpg)
 
-![Romain Butin’s public domain drawing of inscription 367 at Serabit el-Khadim.](../../yhwh-getting-root-story-arc-and-ld-lm/yhwh-getting-root-story-arc-and-ld-lm-16.jpg)
+![Romain Butin’s public domain drawing of inscription 367 at Serabit el-Khadim.](../../yhwh/etc/assets/mail/getting-root-romain-butin-serabit-inscription-367.jpg)
 
 ### the milk and honey sauce, mo
 

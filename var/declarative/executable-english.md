@@ -10,5 +10,6 @@
 - `do` invokes Lord with workspace write access in the current Git checkout. It reads applicable repository instructions and durable rules in `doc/law/*.md`. It records new enduring rules from verified changes in that directory and leaves the worktree for review.
 - `ld` writes one Bash script with a quoted `lordhavemercy -f` heredoc. Link before execution, preserving source text and order. `lm` loads that heredoc, raw English, or Sudocode into Lord. Execution uses the invoking user and Lord’s workspace permissions.
 - Genesis and Exodus expose the illustrated LD / LM pitch in About YHWH. The shared desktop, Three, Android, and iOS Inbox plays the Getting Root arc as local letters. Shaddai presents image paths, and the Obsidian plugin presents the bundled letters and images on demand. Unix execution requires a shell host with Lord installed.
+- Getting Root illustrations have descriptive filenames in the shared mail assets. The source note and authored letters link to those same files.
 
-[Command guide](../../doc/ld-lm.md) · [Getting Root source material](../../yhwh-getting-root-story-arc-and-ld-lm/YHWH%20-%20Getting%20Root.md)
+[Command guide](../../doc/ld-lm.md) · [Getting Root source material](../../doc/getting-root.md)

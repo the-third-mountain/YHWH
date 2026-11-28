@@ -18,8 +18,8 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .is-mobile #mode-name { min-width: 0; }
 .is-mobile .edition-glyph { min-width: 44px; }
 @media (max-width: 650px) {
-  .is-mobile .titlebar .brand .ld-mark { display: none; }
-  .is-mobile .titlebar .shan-san-mark { --shan-san-width: 34px; }
+  .is-mobile .titlebar .brand { --shan-san-width: 34px; }
+  .is-mobile .titlebar .brand .separate-mark { display: none; }
 }
 @media (max-width: 480px) {
   .is-mobile .titlebar { gap: 5px; padding-inline: 8px; }

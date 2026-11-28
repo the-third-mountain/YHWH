@@ -30,6 +30,9 @@ adb's `ANDROID_SERIAL` selection and keep that device for install and launch.
 With no explicit serial, select the sole online authorized device.
 This workflow needs no Android Studio, emulator or store account. It must not
 uninstall the app or clear the phone's workspace to deploy an update.
+On a signature mismatch, the target builds and opens YHWH Dev alongside the
+original installation. The two package IDs have separate workspaces. Set
+`YHWH_ANDROID_SIDE_BY_SIDE=1` to deploy directly to YHWH Dev.
 
 The Shell button opens the Initial, the mobile in-app command environment. Its runtime and touch UI
 are shared with desktop/Three; aliases and gestures are readable `.initialrc`

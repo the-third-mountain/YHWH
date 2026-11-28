@@ -11,8 +11,21 @@
 .shan-san-mark {
   display: inline-block;
   width: var(--shan-san-width, 40px);
-  aspect-ratio: 166 / 68;
+  aspect-ratio: 963 / 502;
   flex: none;
   background: currentColor;
   mask: url('./shan-san.svg') center / contain no-repeat;
 }
+.edition-mark {
+  display: inline-grid;
+  grid-template: 1fr / 1fr;
+  align-items: center;
+  width: var(--shan-san-width);
+  height: var(--ld-size);
+  flex: none;
+}
+.edition-mark > * { grid-area: 1 / 1; }
+.edition-mark > .shan-san-mark,
+body[data-level='exodus'] .edition-mark > .ld-mark { visibility: hidden; }
+body[data-level='exodus'] .edition-mark > .shan-san-mark { visibility: visible; }
+body[data-level='exodus'] .separate-mark { visibility: hidden; }

@@ -23,8 +23,10 @@ export default class YHWH extends Plugin {
   folder = '';
   anchor = '';
   circus?: CircusPair;
-  circusBusy = false;
+  private circusRequest?: Promise<CircusPair>;
+  private preparedCircus?: CircusPair;
   circusError = '';
+  get circusBusy() { return Boolean(this.circusRequest); }
   private nextLevelAside = createLevelAsides();
   private welcomeLevel?: string;
   private welcomeAside?: string | null;
@@ -119,6 +121,7 @@ export default class YHWH extends Plugin {
   }
   changed() {
     const level = this.level();
+    if (level.id !== 'nietzsche') this.clearCircus();
     this.status?.setText(`${level.energy ? '𐤉𐤄𐤅𐤄 · ' : ''}/${this.folder} · ${level.label}`);
     this.listeners.forEach(callback => callback());
   }
@@ -462,23 +465,57 @@ export default class YHWH extends Plugin {
   external(el: HTMLElement, text: string, href: string) {
     el.createEl('a', { text, href, cls: 'yhwh-link', attr: { target: '_blank', rel: ui("noopener-noreferrer") } });
   }
-  async nextCircus() {
-    if (this.circusBusy || this.level().id !== 'nietzsche') return;
-    this.circusBusy = true; this.circusError = ''; this.changed();
+  private async fetchCircus(): Promise<CircusPair> {
+    const page = await requestUrl({ url: circusOrigin + '/', headers: { 'Cache-Control': 'no-cache' }, throw: false });
+    if (page.status !== 200) throw new Error(ui("circus-unavailable-", page.status));
+    const pair = parsePair(page.text);
+    const image = await requestUrl({ url: circusOrigin + pair.image, throw: false });
+    if (image.status !== 200 || !image.arrayBuffer.byteLength || image.arrayBuffer.byteLength > 3_000_000) throw new Error(ui("the-cartoon-could-not-be-loaded-"));
+    const suffix = pair.image.toLowerCase();
+    const mime = suffix.endsWith('.gif') ? 'image/gif' : suffix.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    const url = URL.createObjectURL(new Blob([image.arrayBuffer], { type: mime }));
     try {
-      // Fetch only on request. Extract the pairing, never the site's scripts or ads.
-      const page = await requestUrl({ url: circusOrigin + '/', headers: { 'Cache-Control': 'no-cache' }, throw: false });
-      if (page.status !== 200) throw new Error(ui("circus-unavailable-", page.status));
-      const pair = parsePair(page.text);
-      const image = await requestUrl({ url: circusOrigin + pair.image, throw: false });
-      if (image.status !== 200 || !image.arrayBuffer.byteLength || image.arrayBuffer.byteLength > 3_000_000) throw new Error(ui("the-cartoon-could-not-be-loaded-"));
-      if (this.closed) return;
-      const suffix = pair.image.toLowerCase();
-      const mime = suffix.endsWith('.gif') ? 'image/gif' : suffix.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const decoded = new Image();
+      decoded.src = url;
+      await decoded.decode();
+      return { ...pair, image: url };
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+  prepareCircus() {
+    if (this.closed || this.circusRequest || this.preparedCircus || this.circusError) return;
+    const request = this.fetchCircus();
+    this.circusRequest = request;
+    request.then(pair => {
+      if (this.circusRequest !== request) { URL.revokeObjectURL(pair.image); return; }
+      this.circusRequest = undefined;
+      if (!this.circus) this.circus = pair;
+      else this.preparedCircus = pair;
+      this.changed();
+    }, error => {
+      if (this.circusRequest !== request) return;
+      this.circusRequest = undefined;
+      this.circusError = (error as Error).message;
+      this.changed();
+    });
+  }
+  nextCircus() {
+    if (this.circusBusy || this.level().id !== 'nietzsche') return;
+    if (this.preparedCircus) {
       if (this.circus) URL.revokeObjectURL(this.circus.image);
-      this.circus = { ...pair, image: URL.createObjectURL(new Blob([image.arrayBuffer], { type: mime })) };
-    } catch (error) { this.circusError = (error as Error).message; }
-    finally { this.circusBusy = false; if (!this.closed) this.changed(); }
+      this.circus = this.preparedCircus;
+      this.preparedCircus = undefined;
+    }
+    this.circusError = '';
+    this.changed();
+  }
+  private clearCircus() {
+    if (this.circus) URL.revokeObjectURL(this.circus.image);
+    if (this.preparedCircus) URL.revokeObjectURL(this.preparedCircus.image);
+    this.circus = this.preparedCircus = this.circusRequest = undefined;
+    this.circusError = '';
   }
   help() {
     const modal = new Modal(this.app);
@@ -600,7 +637,7 @@ export default class YHWH extends Plugin {
     this.external(el, ui("the-dynamic-linker-"), 'https://thedynamiclinker.com');
     modal.open();
   }
-  onunload() { this.closed = true; this.navigation++; this.listeners.clear(); if (this.circus) URL.revokeObjectURL(this.circus.image); }
+  onunload() { this.closed = true; this.navigation++; this.listeners.clear(); this.clearCircus(); }
 }
 
 class YHWHSettings extends PluginSettingTab {

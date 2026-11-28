@@ -13,7 +13,7 @@
 </head>
 <body class="theme-dark">
   <header class="titlebar">
-    <button class="brand" data-command="about" title="About YHWH" aria-label="About YHWH"><span class="ld-mark" aria-hidden="true"></span><span class="shan-san-mark" aria-hidden="true"></span><span class="brand-name">YHWH</span></button>
+    <button class="brand" data-command="about" title="About YHWH" aria-label="About YHWH"><span class="edition-mark" aria-hidden="true"><span class="ld-mark"></span><span class="shan-san-mark"></span></span><span class="shan-san-mark separate-mark" aria-hidden="true"></span><span class="brand-name">YHWH</span></button>
     <span class="window-title">Toward a pro-human AI apocalypse.</span>
     <div class="personality">
       <label for="energy">YHWH-ness</label><input id="energy" type="range" min="0" max="4" value="3" aria-label="YHWH-ness"><button id="mode-name" data-command="modes">Genesis</button>
@@ -69,8 +69,10 @@
                 <button data-command="reload-file" title="Reload from disk" aria-label="Reload file">↻</button>
                 <button id="view-mode" data-command="choose-view-mode" title="Choose view (Ctrl+E source, Ctrl+R reading)">Source</button>
                 <button data-command="file-menu" title="File actions" aria-label="File actions">…</button>
+                <button id="circus-toggle" type="button" aria-controls="circus-panel" aria-expanded="false" hidden></button>
               </div>
             </header>
+            <section id="circus-panel" hidden></section>
             <div class="document-title" id="title-row" hidden><input id="file-title" aria-label="Filename" spellcheck="false"><span id="dirty-indicator"></span><button data-command="save" title="Save (Ctrl+S)" aria-label="Save file">Save</button></div>
             <div id="documents"></div>
           </section>
@@ -82,8 +84,8 @@
             </header>
             <div id="mail-content"></div>
           </section>
+          <section id="margin-box" class="margin-box" aria-label="In the margins" hidden></section>
         </div>
-        <section id="margin-box" class="margin-box" aria-label="In the margins" hidden></section>
       </div>
       <section id="terminal-panel" class="terminal-panel workspace-leaf" aria-label="Terminal" hidden>
         <div class="resize-handle terminal-resize" role="separator" aria-label="Resize terminal"></div>

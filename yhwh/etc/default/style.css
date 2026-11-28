@@ -31,8 +31,8 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .developer-mode { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; padding: 4px; border-radius: 5px; color: var(--muted); font-size: .875rem; cursor: pointer; }
 .developer-mode input { margin: 0; accent-color: var(--purple); cursor: inherit; }
 .developer-mode:has(:checked) { color: var(--purple); }
-.brand { display: flex; align-items: center; gap: 8px; padding: 0; font-size: .8125rem; letter-spacing: .18em; color: var(--muted); }
-.brand .ld-mark { --ld-size: 26px; color: var(--text); opacity: .85; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0; font-size: .8125rem; letter-spacing: .18em; color: var(--muted); --ld-size: 26px; --shan-san-width: 36px; }
+.brand .edition-mark { color: var(--text); opacity: .85; }
 .paleo { font-family: Phoenician, serif; font-size: 30px; letter-spacing: 4px; color: var(--gold); direction: rtl; display: inline-block; }
 .window-title { flex: 1; font-size: .875rem; color: var(--faint); padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .personality { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: .875rem; }
@@ -184,10 +184,10 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .image-view, .binary-view { height: 100%; overflow: auto; text-align: center; padding: 40px; }
 .image-view img { max-width: 100%; max-height: 90%; object-fit: contain; }
 .welcome { max-width: 620px; margin: auto; padding: 55px 35px 30px; overflow: auto; height: 100%; }
-.logo-signature { display: flex; align-items: center; gap: clamp(10px, 3.5vw, 24px); }
-.logo-signature .ld-mark { --ld-size: 56px; color: var(--text); opacity: .85; }
+.logo-signature { display: flex; align-items: center; gap: clamp(10px, 3.5vw, 24px); --ld-size: 56px; --shan-san-width: clamp(50px, 14vw, 74px); }
+.logo-signature .edition-mark { color: var(--text); opacity: .85; }
 .logo-signature .paleo { font-size: 36px; opacity: .8; }
-.logo-signature .shan-san-mark { --shan-san-width: clamp(50px, 14vw, 74px); color: var(--muted); }
+.logo-signature .separate-mark { margin-inline-start: clamp(10px, 4vw, 28px); color: var(--muted); }
 .welcome .logo-signature { margin: 10px 0 5px; }
 .about-signature { padding: 6px 0 20px; }
 .publisher-signature { display: flex; align-items: center; gap: 18px; padding: 4px 0 24px; }
@@ -301,8 +301,6 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 #palette-search { width: 100%; margin-bottom: 15px; }
 #toast { position: fixed; right: 25px; bottom: 42px; max-width: 480px; padding: 12px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: .9375rem; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 99; box-shadow: 0 8px 30px #0005; white-space: pre-wrap; }
 #toast.visible { opacity: 1; }
-.circus-image { display: block; max-width: 100%; max-height: 300px; margin: 0 auto 20px; }
-.circus-quote { font-family: Georgia, serif; font-size: 18px; color: var(--text) !important; }
 .setup-step { padding: 15px 0; border-bottom: 1px solid var(--line); }
 .setup-step h3 { font-size: 1rem; margin: 0; }
 .setup-step p { font-size: .9375rem; margin: 6px 0; }
@@ -316,11 +314,12 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 [data-merch-status]:not(:empty) { display: block; margin-top: 8px; }
 .warning { color: var(--gold) !important; }
 body[data-level='dawkins'] .titlebar .brand { letter-spacing: normal; }
+body[data-level='dawkins'] .brand :is(.edition-mark, .separate-mark) { display: none; }
 body[data-theme='nietzsche'] { --purple: #c9b192; --purple-bg: #3e342c; --gold: #ceaa71; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: #ffffff15; border-radius: 8px; }
 @media (max-width: 1000px) { .window-title { display: none; } .brand { flex: 1; } .navigation-area { width: 220px; } .welcome { padding-top: 30px; } .right-panels { max-width: 220px; } }
-@media (max-height: 700px) { .welcome { padding-top: 20px; } .welcome .logo-signature .ld-mark { --ld-size: 40px; } .welcome .paleo { font-size: 30px; } .welcome-actions { margin: 15px 0; } .welcome-bottom { margin-top: 5px; } }
+@media (max-height: 700px) { .welcome { padding-top: 20px; } .welcome .logo-signature { --ld-size: 40px; } .welcome .paleo { font-size: 30px; } .welcome-actions { margin: 15px 0; } .welcome-bottom { margin-top: 5px; } }
 
 /* Quiet shell; larger type and controls that explain themselves. */
 .setting-row { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:16px 0; border-bottom:1px solid var(--line); }
@@ -442,9 +441,6 @@ body[data-theme='dawkins'] .divine-aside { display: none; }
 .margin-content { overflow: auto; min-height: 0; padding: 0 4px 8px; }
 .margin-content .verse-block { max-width: 800px; margin: 0 auto; }
 .margin-content .verse-commentary { margin-top: 6px; }
-.circus-pairing { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 14px; max-width: 420px; }
-.margin-content .circus-image { width: 100%; max-height: 150px; object-fit: contain; border-radius: 5px; margin: 0; }
-.margin-content .circus-quote { font-size: 1rem; line-height: 1.45; margin: 0 0 8px; overflow-wrap: anywhere; }
 .margin-content small { font-size: .75rem; }
 .margin-content a { color: var(--purple); text-underline-offset: .18em; }
 .letters > article { border-bottom: 1px solid var(--line); padding: 12px 0 22px; }
@@ -464,28 +460,27 @@ body[data-theme='dawkins'] .divine-aside { display: none; }
 #margin-box .margin-content { padding-top: 36px; }
 #margin-box .verse-compact .verse-english { font-size: 1.1rem; }
 #margin-box .verse-compact .verse-original { font-size: 1.5rem; }
-#margin-box.margin-widget {
-  flex: 0 0 auto; min-height: 0; max-height: min(50%, 19rem); padding: 0;
-  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
-  background: var(--panel); box-shadow: 0 6px 18px #0002;
+#circus-toggle[aria-expanded='true'] { color: var(--purple); }
+#circus-panel { padding: 8px 14px 0; font-size: .75rem; }
+.document > #circus-panel {
+  align-self: end; width: min(100%, 19rem);
+  border-block-end: 1px solid var(--line);
 }
-.margin-widget .margin-header {
-  flex: none; min-height: 38px; padding: 4px 8px 4px 12px;
-  background: color-mix(in srgb, var(--purple) 8%, var(--panel));
-}
-.margin-widget .margin-header > span { color: var(--text); font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.margin-widget .margin-header button { min-width: 24px; }
-#margin-box.margin-widget .margin-content { padding: 12px; border-top: 1px solid var(--line); }
-.margin-widget[data-placement='docked'] { align-self: center; width: min(28rem, calc(100% - 24px)); margin: 0 12px 12px; }
-.margin-widget[data-placement='floating'] {
-  position: absolute; inset: auto 12px 12px auto; z-index: 4;
-  width: min(300px, calc(100% - 24px)); box-shadow: 0 12px 32px #0004;
-}
-.margin-widget[data-placement='floating'] [data-widget-drag] { cursor: grab; touch-action: none; user-select: none; }
-.margin-widget[data-placement='floating'] [data-widget-drag]:active { cursor: grabbing; }
-@media (pointer: coarse) {
-  .margin-widget .margin-header button { min-width: 36px; min-height: 36px; }
-}
+.circus-pairing { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.circus-art:empty { display: none; }
+.circus-pairing:has(.circus-art:empty) { grid-template-columns: minmax(0, 1fr); }
+.circus-image { display: block; width: 72px; height: 72px; object-fit: contain; }
+.circus-text { overflow: auto; max-height: 74px; overflow-wrap: anywhere; }
+.circus-quote { font: .875rem/1.35 Georgia, serif; margin: 0; }
+.circus-error { margin: 0; }
+.circus-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.circus-actions a { color: var(--muted); }
+.circus-actions button { font-size: 1rem; padding: 0 8px; }
+#center-panels > #circus-panel { flex: 1; min-width: 0; padding: 24px; overflow: auto; }
+#center-panels > #circus-panel > div { max-width: 36rem; margin-inline: auto; }
+#center-panels > #circus-panel .circus-image { width: min(35vw, 220px); height: auto; }
+#center-panels > #circus-panel .circus-text { max-height: none; }
+#center-panels > #circus-panel .circus-quote { font-size: 1.125rem; }
 #inbox-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; scroll-padding-top: 48px; background: var(--panel); }
 .mail-catalog-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px 0; }
 .mail-catalog-tools label { display: flex; align-items: center; gap: 8px; color: var(--muted); }

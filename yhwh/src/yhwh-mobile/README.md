@@ -118,6 +118,12 @@ With no explicit serial, the only device listed as `device` is selected.
 Set `ADB=/path/to/adb` to select a particular platform-tools installation. If
 `adb` is missing from `PATH`, the target also checks the configured Android SDK.
 
+If Android reports a signature mismatch, `make android-run` builds, installs and
+opens **YHWH Dev** (`com.thedynamiclinker.yhwh.dev`) alongside the existing
+installation. The existing workspace stays with the original app. Resume a
+development workspace directly with `make android-run YHWH_ANDROID_SIDE_BY_SIDE=1`.
+An in-place update of the original app requires its original signing key.
+
 The equivalent individual steps are:
 
 ```sh
@@ -198,7 +204,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Talk to YHWH | Shared composer and local left-side History for offline workspace help. Live chat setup opens the desktop connection guide. Live agent writes, chat attachments, and direct mail delivery require the desktop host. Electronic Mail can open a draft in the device’s mail app. |
 | Folder roots | Optional per-tab navigation into an existing folder using Use this folder as /. |
 | Sinai/Horeb, fan mail and desktop overlays | Desktop mounted source trees are not bundled |
-| Nietzsche Family Circus | The shared widget docks below the welcome pane on compact screens. The title bar supports floating, touch dragging, and docking. Native builds load pairings via HTTPS. The browser preview links to the original site. |
+| Nietzsche Family Circus | The shared panel sits beside the top-right document controls. Native builds fetch and decode the next pairing over HTTPS in the background. The browser preview links to the original site. |
 | Desktop source-copy editing, process quit/reveal, piece offering | Require desktop services/files; explicit unavailable results or mobile equivalents |
 | Three / Shaddai / company rehearsal | Separate clients. Shaddai uses a host terminal and Python with local Unix process and filesystem access. |
 

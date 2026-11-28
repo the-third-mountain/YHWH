@@ -7,5 +7,5 @@ make[1]: *** [Makefile:101: android-run] Error 1
 make[1]: Leaving directory '/home/jason/Desktop/stuff/obsidian/YHWH/yhwh'
 make: *** [Makefile:9: android-run] Error 2. Then also make Nietzshe family circus look like it's built into the app in the top right, neither dock or floating option now is good, small and unobtrusive and pre-load the next pairing in the background so there's no loading when the user clicks. GO!
 
-P.S. Make sure the long the long yhwh-getting-root* folder in cwd has been done and the images have been given good non "Screenshot datestamp blah blah" image names that describe what they are in the usual image filename format, and put them somewhere they belong long term so the app can use them in emails and stuff.
+P.S. Make sure the long the long yhwh-getting-root* folder in cwd has been done and the images have been given good non "Screenshot datestamp blah blah" image names that describe what they are in the usual image filename format, and put them somewhere they belong long term so the app can use them in emails and stuff. Then move this file (sunrise) to var/ (something) imperative too or wherever you keep these prompts. Go!
 EOF

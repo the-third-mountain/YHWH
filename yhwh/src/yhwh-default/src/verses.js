@@ -2,9 +2,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { verseDisplay } from '../../../lib/verse-display.cjs';
 import { text } from '../../../lib/text.cjs';
-import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import copy from '../../../etc/default/text-verses.json';
-import { createWidgetWindow } from './widget-window.js';
 const ui = text(copy);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const hebrewMarks = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g;
@@ -12,9 +10,7 @@ const hebrewMarks = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g;
 export function createVerseUI({ call, modal, notice }) {
   const updaters = new WeakMap();
   const box = document.querySelector('#margin-box');
-  const readingStack = box.parentElement, centerPanels = document.querySelector('#center-panels');
-  const widget = createWidgetWindow(box, { preferenceKey: 'yhwh:circus:placement', floatWidth: 1000 });
-  let catalog, theme, randomVerse, circusPair, generation = 0, surface = '', isWelcome = false;
+  let catalog, randomVerse, generation = 0;
   const library = () => catalog ||= call('verse:catalog').then(books => books.filter(item => item.book === 'Genesis'));
   const unlocked = verses => { if (verses.some(verse => verse.book !== 'Genesis')) throw new Error('Only Genesis is available. The other books are still locked.'); return verses; };
   const get = reference => call('verse:get', reference).then(unlocked);
@@ -141,16 +137,11 @@ export function createVerseUI({ call, modal, notice }) {
     await select(reference);
   }
   async function margin(refresh = false) {
-    box.hidden = !surface || theme === 'dawkins';
-    if (box.hidden) { box.replaceChildren(); return; }
-    const current = ++generation, isCircus = theme === 'nietzsche';
-    const title = ui(isCircus ? 'circus' : 'margin');
-    const collapseKey = isCircus ? 'yhwh:circus:collapsed' : 'yhwh:margin:collapsed';
+    const current = ++generation;
+    const collapseKey = 'yhwh:margin:collapsed';
     let collapsed = localStorage.getItem(collapseKey) === 'true';
-    box.setAttribute('aria-label', title);
-    box.innerHTML = `<header class="margin-header" data-widget-drag><span>${escape(title)}</span><div>${surface === 'widget' ? '<button type="button" data-place-widget></button>' : ''}${isCircus ? '' : `<button type="button" data-browse-verses>${escape(ui('browse'))}</button>`}<button type="button" data-another-margin aria-label="${escape(ui(isCircus ? 'another-pair' : 'another-verse'))}">↻</button><button type="button" data-collapse-margin aria-label="${escape(ui('toggle-margin'))}" aria-expanded="${!collapsed}">${collapsed ? '＋' : '−'}</button></div></header><div class="margin-content" aria-live="polite" ${collapsed ? 'hidden' : ''}><p role="status">${escape(ui('loading'))}</p></div>`;
-    widget.set(surface === 'widget', isWelcome);
-    box.querySelector('[data-browse-verses]')?.addEventListener('click', () => browse(randomVerse?.id).catch(error => notice(error.message)));
+    box.innerHTML = `<header class="margin-header"><span>${escape(ui('margin'))}</span><div><button type="button" data-browse-verses>${escape(ui('browse'))}</button><button type="button" data-another-margin aria-label="${escape(ui('another-verse'))}">↻</button><button type="button" data-collapse-margin aria-label="${escape(ui('toggle-margin'))}" aria-expanded="${!collapsed}">${collapsed ? '＋' : '−'}</button></div></header><div class="margin-content" aria-live="polite" ${collapsed ? 'hidden' : ''}><p role="status">${escape(ui('loading'))}</p></div>`;
+    box.querySelector('[data-browse-verses]').onclick = () => browse(randomVerse?.id).catch(error => notice(error.message));
     const next = box.querySelector('[data-another-margin]');
     next.onclick = () => {
       const focus = document.activeElement === next;
@@ -163,41 +154,20 @@ export function createVerseUI({ call, modal, notice }) {
       content.hidden = collapsed; event.currentTarget.setAttribute('aria-expanded', String(!collapsed)); event.currentTarget.textContent = collapsed ? '＋' : '−';
     };
     try {
-      if (!isCircus) {
-        const selected = !refresh && randomVerse ? randomVerse : await call('verse:random', 'Genesis');
-        if (current !== generation) return;
-        randomVerse = selected; content.replaceChildren(block(selected, { compact: true }));
-      } else {
-        const selected = !refresh && circusPair ? circusPair : await call('circus');
-        if (current !== generation) return;
-        circusPair = selected;
-        content.innerHTML = `<div class="circus-pairing"><img class="circus-image" src="${escape(selected.image)}" alt="${escape(ui('cartoon-alt'))}"><div><p class="circus-quote">${escape(selected.quote)}</p><small><a href="${escape(selected.permalink || circusOrigin + '/')}">${escape(ui(selected.permalink ? 'original-pair' : 'original-site'))} ↗</a></small></div></div>`;
-      }
+      const selected = !refresh && randomVerse ? randomVerse : await call('verse:random', 'Genesis');
+      if (current !== generation) return;
+      randomVerse = selected; content.replaceChildren(block(selected, { compact: true }));
     } catch (error) {
       if (current !== generation) return;
       content.replaceChildren(Object.assign(document.createElement('p'), { className: 'muted', textContent: error.message }));
-      if (isCircus) {
-        content.append(Object.assign(document.createElement('a'), {
-          href: circusOrigin + '/', textContent: ui('original-site') + ' ↗',
-        }));
-      }
     }
   }
   return { createCitation, hydrate, browse,
-    setMargin(mode, nextSurface, welcome) {
-      if (theme === mode && surface === nextSurface) {
-        if (isWelcome !== welcome) {
-          isWelcome = welcome;
-          widget.set(surface === 'widget', isWelcome);
-        }
-        return;
-      }
-      theme = mode; surface = nextSurface; isWelcome = welcome; generation++;
-      const parent = surface === 'pane' ? centerPanels : readingStack;
-      if (box.parentElement !== parent) parent.append(box);
-      box.classList.toggle('margin-widget', surface === 'widget');
-      if (surface !== 'widget') widget.set(false, false);
-      margin().catch(error => notice(error.message));
+    setMargin(visible) {
+      if (box.hidden === !visible) return;
+      box.hidden = !visible;
+      if (visible) margin().catch(error => notice(error.message));
+      else { generation++; box.replaceChildren(); }
     },
   };
 }

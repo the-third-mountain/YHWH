@@ -30,7 +30,7 @@ It's Over Man.™
 
 Lord is a four letter word.
 
-Nietzsche’s level includes the Nietzsche Family Circus widget. It floats in the margin of a wide opening pane and docks below the document on compact layouts. The opening pane retains its full width in either position, keeping the logo and greeting in their shared horizontal position.
+Nietzsche’s level includes Nietzsche Family Circus at the top right of the document pane. The **Circus** control collapses and reopens the panel. The next cartoon and quote are prepared in the background, and the opening pane keeps its full width.
 
 ---
 

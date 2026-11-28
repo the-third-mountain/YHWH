@@ -99,19 +99,18 @@ The **Amount of YHWH-ness** slider has five free stops and one upgrade:
 | Mode | Behavior |
 | --- | --- |
 | Dawkins · 0% | Standard controls, two welcome quotes, and a quiet link to Kuwasha. |
-| Nietzsche · 50% | Muted wordmark, the obituary, and a docked Nietzsche Family Circus card in the navigator. The card loads a pairing on request. |
+| Nietzsche · 50% | Muted wordmark, the obituary, and a compact Nietzsche Family Circus panel at the top right of the navigator. |
 | Samuel · 80% | YHWH is stuck in the box and calls you Dave. |
 | Genesis · 100% | Default Abe mode with the Paleo-Hebrew wordmark. |
 | Exodus · 120% | The burning b*sh calls you Mo. |
 | 曰 · 140% | YHWH Pro preview. YHWH calls the reader Josh. |
 
-No cartoons or other external content are loaded automatically. **Next cartoon**
-fetches a random cartoon/quote pairing from `nietzschefamilycircus.com` using
-Obsidian's HTTP API. It downloads just the pairing and image, with no site
-scripts, advertisements or analytics. The source/permalink also opens in your
-browser on request. All other plugin behavior is local. This is a personality setting, not
-an AI assistant. The hello-world command demonstrates ordinary plugin
-commands; Obsidian itself supplies the plugin system.
+The Nietzsche navigator loads a pairing and prepares the next one in the
+background using Obsidian's HTTP API. **Next cartoon** shows the prepared
+pairing. The request downloads only the pairing and image from
+`nietzschefamilycircus.com`. The source link opens in your browser on request.
+All other plugin behavior is local. The hello-world command demonstrates
+ordinary plugin commands, and Obsidian supplies the plugin system.
 
 Every character message has an **Edit** button and a corresponding entry in
 plugin settings. Edits are saved to plugin `data.json`, persist across updates,

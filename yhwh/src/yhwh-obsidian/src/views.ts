@@ -129,6 +129,21 @@ export class Navigator extends ItemView {
     const hadFocus = el.contains(focused);
     const hadDeveloperFocus = hadFocus && focused?.classList.contains('yhwh-developer-checkbox');
     el.empty(); p.heading(el, ui("files"));
+    const isNietzsche = p.level().id === 'nietzsche';
+    if (isNietzsche) {
+      p.prepareCircus();
+      const circus = el.createEl('section', { cls: 'yhwh-circus-card', attr: { 'aria-label': 'Nietzsche Family Circus' } });
+      if (p.circus) {
+        const pairing = circus.createDiv('yhwh-circus-pairing');
+        pairing.createEl('img', { cls: 'yhwh-circus-image', attr: { src: p.circus.image, alt: ui("family-circus-cartoon-paired-with-a-nietzsche-qu") } });
+        pairing.createEl('p', { text: p.circus.quote, cls: 'yhwh-circus-quote' });
+      }
+      if (p.circusError) circus.createEl('p', { text: p.circusError, cls: 'yhwh-errors', attr: { role: 'status' } });
+      const actions = circus.createDiv('yhwh-circus-actions');
+      if (p.circus?.permalink) p.external(actions, ui("share-this-pairing-"), p.circus.permalink);
+      else p.external(actions, ui("nietzsche-family-circus-"), circusOrigin + '/');
+      button(actions, '↻', ui("next-cartoon-"), () => p.nextCircus()).disabled = p.circusBusy;
+    }
     const tools = el.createDiv('yhwh-tools');
     fileButton(tools, '', ui("new-file"), 'file-plus', () => p.run(() => p.newFile()));
     fileButton(tools, '', ui("new-folder"), 'folder-plus', () => p.run(() => p.newFolder()));
@@ -267,19 +282,8 @@ export class Navigator extends ItemView {
     fill();
     const footer = el.createDiv('yhwh-footer');
     p.levelCopy(footer.createDiv('yhwh-level-copy'));
-    if (p.level().id === 'nietzsche') {
-      p.copyBlock(footer, 'obituary');
-      const circus = footer.createEl('section', { cls: 'yhwh-circus-card', attr: { 'aria-label': 'Nietzsche Family Circus' } });
-      circus.createEl('h3', { text: 'Nietzsche Family Circus' });
-      if (p.circus) {
-        circus.createEl('img', { cls: 'yhwh-circus-image', attr: { src: p.circus.image, alt: ui("family-circus-cartoon-paired-with-a-nietzsche-qu") } });
-        circus.createEl('p', { text: p.circus.quote, cls: 'yhwh-circus-quote' });
-        if (p.circus.permalink) p.external(circus, ui("share-this-pairing-"), p.circus.permalink);
-      }
-      if (p.circusError) circus.createEl('p', { text: p.circusError, cls: 'yhwh-errors' });
-      button(circus, p.circusBusy ? ui("loading-") : ui("next-cartoon-"), ui("load-a-random-pairing-from-nietzschefamilycircus"), () => p.run(() => p.nextCircus())).disabled = p.circusBusy;
-      p.external(circus, ui("nietzsche-family-circus-"), circusOrigin + '/');
-    } else if (p.level().id !== 'dawkins') p.copyBlock(footer, this.visible.length > 1 ? 'welcome' : 'empty');
+    if (isNietzsche) p.copyBlock(footer, 'obituary');
+    else if (p.level().id !== 'dawkins') p.copyBlock(footer, this.visible.length > 1 ? 'welcome' : 'empty');
     button(footer, ui("offerings"), ui("open-offerings"), () => p.offerings());
     if (hadDeveloperFocus) checkbox.focus();
     else if (hadFocus) this.focusRow();

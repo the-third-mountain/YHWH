@@ -78,7 +78,14 @@ process.stdin.on('end', () => {
     page = await app.firstWindow(); page.on('pageerror', error => errors.push(error.message));
     await page.waitForFunction(() => window.YHWH?.active());
     // Exercise mode swapping without depending on the remote Circus service.
-    await app.evaluate((_electron, filename) => { process.getBuiltinModule('module').createRequire(filename)(filename).nextPair = async () => ({ image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', quote: 'A philosophical companion.', permalink: 'https://nietzschefamilycircus.com/perm.php?c=1&q=1' }); }, require.resolve('../../../lib/circus.cjs'));
+    await app.evaluate((_electron, filename) => {
+      let requests = 0;
+      process.getBuiltinModule('module').createRequire(filename)(filename).nextPair = async () => ({
+        image: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        quote: `A philosophical companion ${++requests}.`,
+        permalink: `https://nietzschefamilycircus.com/perm.php?c=${requests}&q=1`,
+      });
+    }, require.resolve('../../../lib/circus.cjs'));
     if (variant === 'three') await page.waitForFunction(() => !!window.YHWH.three);
   }
   const run = name => page.evaluate(name => window.YHWH.run(name), name);
@@ -573,25 +580,32 @@ process.stdin.on('end', () => {
     await page.waitForFunction(() => document.body.dataset.theme === 'dawkins');
     assert.equal(await page.locator('#margin-box').isVisible(), false);
     await run('modes'); await page.locator('[data-energy="50"]').click(); await page.waitForFunction(() => document.body.dataset.theme === 'nietzsche');
-    await page.locator('#margin-box .circus-image').waitFor();
+    await page.locator('#center-panels > #circus-panel .circus-image').waitFor();
     assert.equal(await page.locator('#margin-box .verse-block').count(), 0);
     await run('focus-document');
-    assert.equal(await page.locator('#document').isVisible(), true);
-    await page.locator('#margin-box.margin-widget .circus-image').waitFor();
-    await page.locator('[data-another-margin]').click();
-    await page.locator('#margin-box .circus-image').waitFor();
-    assert.equal(await page.locator('#margin-box .circus-quote').textContent(), 'A philosophical companion.');
+    const circus = page.locator('#document > #circus-panel');
+    await circus.locator('.circus-image').waitFor();
+    const current = await circus.locator('.circus-quote').textContent();
+    const next = circus.getByRole('button', { name: 'Another Circus pairing' });
+    await circus.locator('button:enabled').waitFor();
+    const swapped = await next.evaluate(button => {
+      const panel = button.closest('section');
+      button.click();
+      return { quote: panel.querySelector('.circus-quote').textContent, decoded: panel.querySelector('img').naturalWidth > 0 };
+    });
+    const index = Number(current.match(/(\d+)\.$/)[1]);
+    assert.deepEqual(swapped, { quote: `A philosophical companion ${index + 1}.`, decoded: true });
+    await page.screenshot({ path: path.join(artifacts, '05-nietzsche.png') });
     await run('modes'); await page.locator('[data-energy="0"]').click();
-    assert.equal(await page.locator('#margin-box').isVisible(), false);
+    assert.equal(await page.locator('#circus-panel').isVisible(), false);
     await run('modes'); await page.locator('[data-energy="50"]').click();
-    await page.locator('#margin-box .circus-image').waitFor();
+    await circus.locator('.circus-image').waitFor();
     await run('margins');
     assert.equal(await page.locator('#document').isVisible(), false);
-    await page.locator('#margin-box:not(.margin-widget) .circus-image').waitFor();
-    await page.screenshot({ path: path.join(artifacts, '05-nietzsche.png') });
+    await page.locator('#center-panels > #circus-panel .circus-image').waitFor();
     await run('modes'); await page.locator('[data-energy="100"]').click(); await page.waitForFunction(() => document.body.dataset.theme === 'yhwh');
     await page.locator('#margin-box .verse-block').waitFor();
-    assert.equal(await page.locator('#margin-box .circus-image').count(), 0);
+    assert.equal(await page.locator('#circus-panel .circus-image').count(), 0);
     await run('about'); await page.locator('[data-edit-word=aboutBody]').click(); await page.locator('#dialog textarea').fill('Test edit, written to source.'); await page.locator('#dialog .primary').click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     assert.equal(JSON.parse(await fs.readFile(wordsFile, 'utf8')).aboutBody, 'Test edit, written to source.');

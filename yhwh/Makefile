@@ -3,6 +3,7 @@ APP_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
 NODE ?= node
 ADB ?= adb
+export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
 export YHWH_NODE := $(shell command -v $(NODE))
 .PHONY: yhwh help deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell
 help:
@@ -96,7 +97,7 @@ android-apk: deps
 	else \
 		cd src/yhwh-mobile/android && ./gradlew assembleDebug -x :app:prepareYhwhWeb; \
 	fi
-	cp src/yhwh-mobile/android/app/build/outputs/apk/debug/app-debug.apk var/tmp/yhwh/mobile/yhwh-debug.apk
+	cp src/yhwh-mobile/android/app/build/outputs/apk/debug/app-debug.apk var/tmp/yhwh/mobile/yhwh$(if $(filter 1,$(YHWH_ANDROID_SIDE_BY_SIDE)),-dev)-debug.apk
 android-run:
 	+@sh bin/mobile/android-run.sh "$(ADB)" $(MAKE) android-apk
 ios: mobile-build

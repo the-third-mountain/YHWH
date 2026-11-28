@@ -19,22 +19,35 @@ case "$1" in
     -s)
         case "$3" in
             get-state) printf '%s\n' "\${MOCK_STATE:-device}" ;;
-            install) test "$4" = -r && test -s "$5" && test -z "$MOCK_INSTALL_FAILURE" ;;
+            install)
+                test "$4" = -r && test -s "$5" && test -z "$MOCK_INSTALL_FAILURE" || exit 1
+                case "$5" in
+                    */yhwh-debug.apk) mismatch=$MOCK_SIGNATURE_MISMATCH ;;
+                    */yhwh-dev-debug.apk) mismatch=$MOCK_DEV_SIGNATURE_MISMATCH ;;
+                esac
+                if [ -n "$mismatch" ]; then
+                    printf '%s\n' 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package signatures do not match newer version; ignoring!]' >&2
+                    exit 1
+                fi ;;
             shell) printf 'Status: %s\r\n' "\${MOCK_LAUNCH:-ok}" ;;
             *) exit 64 ;;
         esac ;;
     *) exit 64 ;;
 esac
 `, { mode: 0o755 });
-  const build = `printf 'build\n' >> calls
+  const build = `printf 'build %s\n' "$0" >> calls
 test -z "$MOCK_BUILD_FAILURE" || exit 2
 mkdir -p var/tmp/yhwh/mobile
-printf 'test APK\n' > var/tmp/yhwh/mobile/yhwh-debug.apk`;
+case "$0" in
+  YHWH_ANDROID_SIDE_BY_SIDE=1) apk=yhwh-dev-debug.apk ;;
+  *) apk=yhwh-debug.apk ;;
+esac
+printf 'test APK\n' > "var/tmp/yhwh/mobile/$apk"`;
 
   async function run(overrides = {}) {
     await fs.writeFile(path.join(cwd, 'calls'), '');
     const child = spawn('sh', [script, adb, 'sh', '-c', build], {
-      cwd, env: { ...process.env, MAKEFLAGS: '', ANDROID_SERIAL: '', MOCK_DEVICES: 'phone\tdevice\nother\tunauthorized', ...overrides },
+      cwd, env: { ...process.env, MAKEFLAGS: '', ANDROID_SERIAL: '', YHWH_ANDROID_SIDE_BY_SIDE: '0', MOCK_DEVICES: 'phone\tdevice\nother\tunauthorized', ...overrides },
     });
     let stderr = '';
     child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
@@ -47,8 +60,8 @@ printf 'test APK\n' > var/tmp/yhwh/mobile/yhwh-debug.apk`;
   const connected = await run();
   assert.equal(connected.status, 0, connected.stderr);
   assert.deepEqual(connected.calls, [
-    'devices -l', '-s phone get-state', 'build', '-s phone install -r var/tmp/yhwh/mobile/yhwh-debug.apk',
-    '-s phone shell am start -S -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.thedynamiclinker.yhwh/.MainActivity',
+    'devices -l', '-s phone get-state', 'build sh', '-s phone install -r var/tmp/yhwh/mobile/yhwh-debug.apk',
+    '-s phone shell am start -S -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.thedynamiclinker.yhwh/com.thedynamiclinker.yhwh.MainActivity',
   ]);
   const selected = await run({ ANDROID_SERIAL: 'chosen' });
   assert.equal(selected.status, 0, selected.stderr);
@@ -69,6 +82,21 @@ printf 'test APK\n' > var/tmp/yhwh/mobile/yhwh-debug.apk`;
   const failedInstall = await run({ MOCK_INSTALL_FAILURE: '1' });
   assert.equal(failedInstall.status, 1);
   assert.deepEqual(failedInstall.calls, connected.calls.slice(0, 4));
+  const devCalls = [
+    'build YHWH_ANDROID_SIDE_BY_SIDE=1', '-s phone install -r var/tmp/yhwh/mobile/yhwh-dev-debug.apk',
+    connected.calls.at(-1).replace('yhwh/', 'yhwh.dev/'),
+  ];
+  const mismatch = await run({ MOCK_SIGNATURE_MISMATCH: '1' });
+  assert.equal(mismatch.status, 0, mismatch.stderr);
+  assert.match(mismatch.stderr, /YHWH Dev alongside it with a separate workspace/);
+  assert.deepEqual(mismatch.calls, [...connected.calls.slice(0, 4), ...devCalls]);
+  const dev = await run({ YHWH_ANDROID_SIDE_BY_SIDE: '1' });
+  assert.equal(dev.status, 0, dev.stderr);
+  assert.deepEqual(dev.calls, [...connected.calls.slice(0, 2), ...devCalls]);
+  const devMismatch = await run({ MOCK_SIGNATURE_MISMATCH: '1', MOCK_DEV_SIGNATURE_MISMATCH: '1' });
+  assert.equal(devMismatch.status, 1);
+  assert.match(devMismatch.stderr, /original signing key/);
+  assert.deepEqual(devMismatch.calls, mismatch.calls.slice(0, -1));
   const failedLaunch = await run({ MOCK_LAUNCH: 'timeout' });
   assert.equal(failedLaunch.status, 1);
   assert.match(failedLaunch.stderr, /adb -s phone logcat/);

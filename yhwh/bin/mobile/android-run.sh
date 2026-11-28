@@ -45,15 +45,48 @@ if ! state=$("$adb" -s "$serial" get-state) || [ "$state" != device ]; then
     exit 1
 fi
 
-"$@"
-apk=var/tmp/yhwh/mobile/yhwh-debug.apk
-if [ ! -s "$apk" ]; then
-    printf 'Android build produced no APK at %s.\n' "$apk" >&2
-    exit 1
+package=com.thedynamiclinker.yhwh
+activity=$package.MainActivity
+apk_dir=var/tmp/yhwh/mobile
+
+install_apk() {
+    if [ ! -s "$1" ]; then
+        printf 'Android build produced no APK at %s.\n' "$1" >&2
+        return 1
+    fi
+    "$adb" -s "$serial" install -r "$1"
+}
+
+install_dev() {
+    "$@" YHWH_ANDROID_SIDE_BY_SIDE=1
+    if ! result=$(install_apk "$apk_dir/yhwh-dev-debug.apk" 2>&1); then
+        printf '%s\n' "$result" >&2
+        if printf '%s\n' "$result" | grep -Eiq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match'; then
+            printf '%s\n' 'YHWH Dev also has a different signer. Build with its original signing key to update it in place.' >&2
+        fi
+        exit 1
+    fi
+    printf '%s\n' "$result"
+    package=$package.dev
+}
+
+if [ "${YHWH_ANDROID_SIDE_BY_SIDE:-0}" = 1 ]; then
+    install_dev "$@"
+else
+    "$@"
+    if result=$(install_apk "$apk_dir/yhwh-debug.apk" 2>&1); then
+        printf '%s\n' "$result"
+    elif printf '%s\n' "$result" | grep -Eiq 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match'; then
+        printf '%s\n' "$result" 'The installed YHWH has a different signer. Installing YHWH Dev alongside it with a separate workspace.' >&2
+        install_dev "$@"
+    else
+        printf '%s\n' "$result" >&2
+        exit 1
+    fi
 fi
-"$adb" -s "$serial" install -r "$apk"
+
 if ! result=$("$adb" -s "$serial" shell am start -S -W -a android.intent.action.MAIN \
-    -c android.intent.category.LAUNCHER -n com.thedynamiclinker.yhwh/.MainActivity 2>&1) ||
+    -c android.intent.category.LAUNCHER -n "$package/$activity" 2>&1) ||
     ! printf '%s\n' "$result" | grep -q '^Status: ok[[:space:]]*$'; then
     printf '%s\n' "$result" >&2
     printf 'Android could not confirm the launch. Check adb -s %s logcat -b crash -d.\n' "$serial" >&2

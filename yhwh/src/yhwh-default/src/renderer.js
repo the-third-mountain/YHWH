@@ -8,6 +8,7 @@ import { createEditor, loadEditorLanguage, setLanguage, setEditorMode, formatTex
 import { languages, languageID, languageLabel, fileExtension } from '../../../lib/editor-language.mjs';
 import { linkAt } from './live-markdown.js';
 import { createVerseUI } from './verses.js';
+import { createCircus } from './circus.js';
 import verseCopy from '../../../etc/default/text-verses.json';
 const verseText = interfaceText(verseCopy);
 import { canonical, fromEvent, match as matchKey } from '../../../lib/key-names.cjs';
@@ -28,7 +29,6 @@ import { quote as shellQuote } from '../../../lib/shell.cjs';
 import { installInitial } from './initial.js';
 import { randomUUID } from '../../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
-import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
 import mailAttachments from '../../../lib/mode-mail-images.mjs';
@@ -60,6 +60,7 @@ for (const button of document.querySelectorAll('#files [data-file-icon]')) butto
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const call = (channel, ...args) => bridge.call(channel, ...args);
 const verseUI = createVerseUI({ call, modal, notice });
+const circusUI = createCircus(() => call('circus'));
 const tabs = [], commands = new Map(), listeners = new Map(), focusViews = new Map();
 let activeId, boot, words, toastTimer, clipboardFiles, pluginCleanup = [], pluginKey = '', pluginGeneration = 0;
 const active = () => tabs.find(tab => tab.id === activeId);
@@ -596,8 +597,6 @@ function applyConfig(config) {
     const brand = $('.titlebar .brand');
     brand.title = isDawkins ? 'About' : 'About YHWH';
     brand.setAttribute('aria-label', brand.title);
-    brand.querySelector('.ld-mark').hidden = isDawkins;
-    brand.querySelector('.shan-san-mark').hidden = isDawkins;
     brand.querySelector('.brand-name').textContent = isDawkins ? 'About' : 'YHWH';
     const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
     $('.personality label').textContent = modeLabel;
@@ -617,14 +616,11 @@ function applyConfig(config) {
     else commands.delete('chat');
     if (level.id === 'exodus') queueMicrotask(checkExodus);
     if (isNietzsche) addCommand({ id: 'circus', name: ui('nietzsche-family-circus'), run: circus });
-    else {
-      commands.delete('circus');
-      $('#dialog[open]:has([data-circus-dialog])')?.close();
-    }
+    else commands.delete('circus');
   }
   const tab = active(), view = tab?.focusView || 'document';
-  const margin = view === 'margins' ? 'pane' : view === 'document' && isNietzsche ? 'widget' : '';
-  verseUI.setMargin(document.body.dataset.theme, margin, Boolean(tab && !tab.file && !tab.initialView));
+  verseUI.setMargin(view === 'margins' && !isDawkins && !isNietzsche);
+  circusUI.setSurface(isNietzsche, view);
   document.body.classList.toggle('theme-dark', values.theme !== 'light'); document.body.classList.toggle('theme-light', values.theme === 'light');
   const slider = $('#energy');
   const stops = unlockedLevels(edition.unlocked);
@@ -1573,28 +1569,10 @@ function upgradeEdition() {
 }
 function circus() {
   if (currentLevel().id !== 'nietzsche') return;
-  const dialog = modal(ui('nietzsche-family-circus'), `<div data-circus-dialog aria-live="polite"></div>
-    <div class="dialog-actions"><a data-circus-source href="${circusOrigin}/">Original site ↗</a><button class="primary" type="button" data-circus-next>Next pairing</button></div>`);
-  const body = dialog.querySelector('[data-circus-dialog]');
-  const source = dialog.querySelector('[data-circus-source]');
-  const next = dialog.querySelector('[data-circus-next]');
-  async function load() {
-    next.disabled = true;
-    body.innerHTML = ui('fetching-a-cartoon-and-a-wildly-inappropriate-ph');
-    try {
-      const pair = await call('circus');
-      if (!dialog.open || !body.isConnected) return;
-      body.innerHTML = ui('cartoon-and-pairing-from-nietzsche-family-circus', escape(pair.image), escape(pair.quote));
-      source.href = pair.permalink || circusOrigin + '/';
-      source.textContent = pair.permalink ? 'Original pairing ↗' : 'Original site ↗';
-    } catch (error) {
-      body.querySelector('p').textContent = error.message;
-      source.href = circusOrigin + '/';
-      source.textContent = 'Original site ↗';
-    } finally { next.disabled = false; }
-  }
-  next.onclick = load;
-  return load();
+  $('#dialog[open]')?.close();
+  active().expanded = '';
+  focusView('document');
+  circusUI.open();
 }
 function modes() {
   const current = currentLevel(), upgrade = nextUpgrade(edition.unlocked);

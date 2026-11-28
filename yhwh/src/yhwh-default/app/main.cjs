@@ -326,7 +326,22 @@ async function shellPrefix(focus, action) {
   if (action === 'home-rc') {
     const filename = guestRoot ? path.join(guestRoot, 'root/.shrc') : path.join(os.homedir(), '.bshrc');
     const parent = await ensure(path.dirname(filename));
-    await fs.writeFile(path.join(parent, path.basename(filename)), '', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
+    const target = path.join(parent, path.basename(filename));
+    const preserve = error => { if (error.code !== 'EEXIST') throw error; };
+    if (guestRoot) {
+      await fs.writeFile(target, '', { mode: 0o600, flag: 'wx' }).catch(preserve);
+      return filename;
+    }
+    if (await fs.lstat(target).catch(error => { if (error.code !== 'ENOENT') throw error; })) return filename;
+    const source = await fs.readFile(paths.etc('shell', 'bshrc'));
+    const staging = await fs.mkdtemp(path.join(parent, '.bshrc-'));
+    try {
+      const draft = path.join(staging, 'bshrc');
+      await fs.writeFile(draft, source, { mode: 0o600 });
+      await fs.link(draft, target).catch(preserve);
+    } finally {
+      await fs.rm(staging, { recursive: true, force: true });
+    }
     return filename;
   }
   const rc = action === 'at-rc' && (guestRoot ? guestLayout?.[4] : config.values.at_rc);

@@ -41,7 +41,7 @@ module.exports = async function checkLevels(page, screenshot) {
     await dialog.getByRole('heading', { name: 'YHWH-ness' }).waitFor();
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
-    assert.equal(await heading.innerText(), id === 'dawkins' ? 'God is a meme.' : 'Welcome to We.');
+    assert.equal(await heading.innerText(), 'Welcome to We.');
     assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
     assert.equal(await page.getByRole('button', { name: `Play ${levelAt(energy).label} YHWH song` }).isVisible(), true);
   };
@@ -73,7 +73,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await logo.locator('.edition-mark .ld-mark').isVisible(), true);
   assert.equal(await logo.locator('.separate-mark').isVisible(), true);
   await choose(0, 'dawkins');
-  assert.equal(await welcome.locator('h1').innerText(), 'God is a meme.');
+  assert.equal(await welcome.locator('.welcome-intro > p').innerText(), 'God is a meme.');
   assert.equal(await welcome.locator('.level-copy > :last-child').innerText(), 'The old testament god is the most unpleasant character in all fiction.');
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
   assert.equal(await logo.isVisible(), true);

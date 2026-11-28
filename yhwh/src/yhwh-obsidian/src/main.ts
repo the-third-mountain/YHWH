@@ -394,9 +394,8 @@ export default class YHWH extends Plugin {
       this.welcomeLevel = level.id;
       this.welcomeAside = this.nextLevelAside(level);
     }
-    const isDawkins = level.id === 'dawkins';
-    el.createEl('h2', { text: isDawkins ? level.welcome : welcomeHeading });
-    const lines = [isDawkins ? null : level.welcome, ...(level.lines || []), this.welcomeAside];
+    el.createEl('h2', { text: welcomeHeading });
+    const lines = [level.welcome, ...(level.lines || []), this.welcomeAside];
     for (const line of lines) if (line) el.createEl('p', { text: line });
     if (level.names) el.createEl('p', { text: addressCopy('Hey Abe, take a look around.', level) });
     for (const text of [level.welcomePoem, level.poem]) {

@@ -41,7 +41,7 @@ from pygments.lexers import get_lexer_for_filename
 from pygments.util import ClassNotFound
 
 from .browser import Browser, clickable, label
-from .config import Config, EDITOR_MODES
+from .config import Config, DEFAULTS, EDITOR_MODES, atomic_write
 from .files import BinaryFile, Document, fuzzy
 from .fonts import ConsoleFonts
 from .navigation import serve_paths
@@ -1288,11 +1288,22 @@ class Workspace:
                 pass
             self.open(path)
 
+        def home_rc():
+            path = Path.home() / ".bshrc"
+            physical = self.browser.physical(path)
+            if not os.path.lexists(physical):
+                source = (DEFAULTS / "bshrc").read_bytes()
+                try:
+                    atomic_write(physical, source, replace=False)
+                except FileExistsError:
+                    pass
+            self.open(path)
+
         self.pick(f"--prefix {label(prefix)}", {
             **{name: partial(folder, name, prefix, True) for name in ("bin", "lib", "etc")},
             **{f"{self.path_label(self.config.yhwh.user)}/{name}": partial(folder, name, self.config.yhwh.user) for name in ("bin", "lib", "etc")},
             "etc/profile": profile,
-            "~/.bshrc": lambda: self.open(Path.home() / ".bshrc"),
+            "~/.bshrc": home_rc,
             "PATH": lambda: self.run_shell('printf "%s\\n" "$PATH"'),
         })
 
@@ -1711,9 +1722,8 @@ class Workspace:
         self.show_level(self.services.current_level())
 
     def show_level(self, level):
-        is_dawkins = level["id"] == "dawkins"
-        title = level["welcome"] if is_dawkins else self.services.levels["welcomeHeading"]
-        lines = [level.get("welcome") if not is_dawkins else None, *level.get("lines", [])]
+        title = self.services.levels["welcomeHeading"]
+        lines = [level.get("welcome"), *level.get("lines", [])]
         poems = [level.get("welcomePoem"), level.get("poem")]
         asides = level.get("asides", [])
         if asides:

@@ -45,7 +45,7 @@ install: build
 	ln -sf shaddai "$(bindir)/el-shaddai"
 	install -m 755 build/shaddai-console "$(libexecdir)"
 	install -m 644 src/shaddai/*.py "$(libdir)"
-	install -m 644 src/shaddai/defaults/config.toml "$(libdir)/defaults"
+	install -m 644 src/shaddai/defaults/config.toml src/shaddai/defaults/bshrc "$(libdir)/defaults"
 
 clean:
 	rm -rf build dist

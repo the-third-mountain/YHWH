@@ -22,4 +22,4 @@ script-files = ["bin/shaddai-fonts"]
 version = {attr = "shaddai.__version__"}
 
 [tool.setuptools.package-data]
-shaddai = ["defaults/config.toml"]
+shaddai = ["defaults/config.toml", "defaults/bshrc"]

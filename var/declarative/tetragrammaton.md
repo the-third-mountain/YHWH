@@ -6,7 +6,7 @@
 
 The standard interface has the following copy for its five free levels.
 
-The opening page leads with **Welcome to We.** and presents the level’s greeting beneath it. Dawkins opens with **God is a meme.** and keeps its quiet presentation. The level name belongs in the adjustment meter, and Exodus is labeled **Exodus** there and in the level picker.
+The opening page leads with **Welcome to We.** at every level and presents the level’s greeting beneath it. Dawkins keeps its quiet presentation with **God is a meme.** as its greeting. The level name belongs in the adjustment meter, and Exodus is labeled **Exodus** there and in the level picker.
 
 ---
 
@@ -18,7 +18,7 @@ God is a meme.
 
 The old testament god is the most unpleasant character in all fiction.
 
-Dawkins uses the shared interface and typography. Its opening screen omits YHWH branding and character copy, and the longer quote closes the page.
+Dawkins uses the shared interface and typography, including the welcome signature. The longer quote closes the page.
 
 ---
 

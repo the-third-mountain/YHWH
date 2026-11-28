@@ -310,17 +310,15 @@ function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
   if (tab.initialView) return;
   if (tab.welcomeLevel !== level.id) tab.welcomeAside = nextLevelAside(level);
   tab.welcomeLevel = level.id;
-  const [headline, ...lines] = [level.welcome, ...(level.lines || [])].filter(Boolean);
-  const isDawkins = level.id === 'dawkins';
-  const heading = isDawkins ? headline : welcomeHeading;
-  const intro = level.id === 'genesis' ? word('welcomeTitle', 'p', level) : isDawkins ? '' : `<p>${escape(headline)}</p>`;
+  const [subtext, ...lines] = [level.welcome, ...(level.lines || [])].filter(Boolean);
+  const intro = level.id === 'genesis' ? word('welcomeTitle', 'p', level) : `<p>${escape(subtext)}</p>`;
   const greeting = ['genesis', 'yue'].includes(level.id) ? word('welcomeBody', 'p', level) : '';
   const aside = tab.welcomeAside ? `<p class="level-aside">${escape(tab.welcomeAside)}</p>` : '';
   const copy = lines.map(line => `<p>${escape(line)}</p>`).join('');
   const link = level.welcomeLink;
   const welcomeLink = link ? `<p><a class="welcome-link" href="${escape(link.url)}">${escape(link.label)}</a></p>` : '';
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
-  tab.document.innerHTML = ui('welcome-screen', escape(heading), intro,
+  tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
   tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
 }

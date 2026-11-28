@@ -257,7 +257,9 @@ Its desktop navigator accepts file/folder drops onto folders, breadcrumbs, the
 dragging depends on the host; Rename or move remains available there.
 Shaddai uses the host terminal’s full screen and provides conflict-protected
 autosave, a source/reading toggle and independent shells in its app tabs.
-Shaddai opens rich file formats in an external viewer on a graphical host.
+Shaddai plays local images and videos in its terminal through mpv. Opening a
+video can install mpv through the host package manager. Android and iOS use
+their shared WebView media viewers.
 
 ## Prefix keyboard system
 

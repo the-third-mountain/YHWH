@@ -17,9 +17,10 @@ A mouse click opens a file or unfolds and selects a directory. A second click
 on the same directory or Enter enters it.
 
 Images and videos open in the same terminal on a Linux virtual console or in a
-desktop terminal emulator. With `mpv` on `PATH`, select a file and press Enter
-or use `shaddai PATH`. Space pauses or resumes video, the arrow keys seek, and
-`q` returns to the workspace.
+desktop terminal emulator. Select a file and press Enter or use `shaddai PATH`.
+Opening a video installs `mpv` through an available package manager if needed.
+Space pauses or resumes video, the arrow keys seek, and `q` returns to the
+workspace.
 
 The status line shows `.`, `@`, and `/`. The file bar groups shortcuts as
 `go . @ /` and `set . @ /`. `un` opens the same universe commands as the

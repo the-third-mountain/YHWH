@@ -1,6 +1,5 @@
 """The file browser, document tabs, and shell tabs share one workspace."""
 
-from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import partial
 import asyncio
@@ -46,7 +45,7 @@ from .browser import Browser, clickable, label
 from .config import Config, DEFAULTS, EDITOR_MODES, atomic_write
 from .files import BinaryFile, Document, fuzzy
 from .fonts import ConsoleFonts
-from .media import media_kind, player_command
+from .media import find_player, install_player, media_kind, player_command, terminal_process
 from .navigation import serve_paths
 from .terminal import Shell, TerminalControl
 from .services import SENDER, WALK, Services, address_letter, web_links
@@ -154,15 +153,16 @@ class Workspace:
         self.media_playing = False
         document = Document()
         if file:
-            if media_kind(file):
-                self.startup_media = file
-            else:
+            kind = media_kind(file)
+            if not kind:
                 try:
                     document = self.load(file)
                 except (BinaryFile, UnicodeDecodeError):
-                    if not media_kind(file, inspect_contents=True):
+                    kind = media_kind(file, inspect_contents=True)
+                    if not kind:
                         raise
-                    self.startup_media = file
+            if kind:
+                self.startup_media = (file, kind)
         self.browser = Browser(root, config["files"], self)
         self.tree_width = config["ui"]["tree_width"]
         self.terminal_height = config["ui"]["terminal_height"]
@@ -337,7 +337,7 @@ class Workspace:
         async def interface(address):
             self.open_socket = address
             self.attempt(self.poke_mail)
-            await app.run_async(pre_run=partial(self.open_media, self.startup_media) if self.startup_media else None)
+            await app.run_async(pre_run=partial(self.open_media, *self.startup_media) if self.startup_media else None)
 
         try:
             with set_app(app):
@@ -731,8 +731,8 @@ class Workspace:
         if physical.is_dir():
             return self.browser.navigate(path)
         if physical.is_file():
-            if media_kind(physical):
-                return self.open_media(physical)
+            if kind := media_kind(physical):
+                return self.open_media(physical, kind)
             if physical.suffix.lower() in {".pdf", ".csv", ".tsv", ".mp3", ".wav", ".ods", ".xlsx", ".docx", ".odt"}:
                 self.attempt(self.external, physical)
                 return True
@@ -743,8 +743,8 @@ class Workspace:
         try:
             document = self.load(physical)
         except (UnicodeDecodeError, BinaryFile):
-            if media_kind(physical, inspect_contents=True):
-                return self.open_media(physical)
+            if kind := media_kind(physical, inspect_contents=True):
+                return self.open_media(physical, kind)
             self.attempt(self.external, physical)
             return True
         except (OSError, ValueError) as error:
@@ -1175,7 +1175,7 @@ class Workspace:
 
         run_in_terminal(run)
 
-    def open_media(self, path):
+    def open_media(self, path, kind):
         if self.media_playing:
             self.message = "Close the media player before opening another file."
             return False
@@ -1184,10 +1184,10 @@ class Workspace:
                        "COLORTERM": os.environ.get("COLORTERM", "")}
         for variable in ("DISPLAY", "WAYLAND_DISPLAY"):
             environment.pop(variable, None)
-        try:
-            command = player_command(path, environment)
-        except OSError as error:
-            self.message = str(error)
+        profile = self.config.state / "mpv-profile"
+        program = find_player(environment, profile)
+        if not program and kind == "image":
+            self.message = "Install mpv with terminal video output to view images and videos."
             return False
 
         app = get_app()
@@ -1196,21 +1196,10 @@ class Workspace:
         async def play():
             try:
                 async with in_terminal():
-                    player = await asyncio.create_subprocess_exec(*command, env=environment)
-                    try:
-                        status = await player.wait()
-                        if status not in (0, -signal.SIGINT, 130):
-                            self.message = f"Could not play {path.name} (mpv exited {status})."
-                    finally:
-                        if player.returncode is None:
-                            with suppress(ProcessLookupError):
-                                player.terminate()
-                            try:
-                                await asyncio.wait_for(player.wait(), 2)
-                            except TimeoutError:
-                                with suppress(ProcessLookupError):
-                                    player.kill()
-                                await player.wait()
+                    executable = program or await install_player(environment, profile)
+                    status = await terminal_process(player_command(executable, path, environment), env=environment)
+                    if status not in (0, -signal.SIGINT, 130):
+                        self.message = f"Could not play {path.name} (mpv exited {status})."
             except OSError as error:
                 self.message = str(error)
             finally:

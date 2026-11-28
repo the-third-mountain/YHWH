@@ -32,11 +32,15 @@ paths** in Settings to see which paths the workspace reads.
 
 ## Images and video
 
-Install `mpv` with terminal video output and put it on `PATH`. Press Enter on an
-image or video in Files, use `:open PATH`, or launch `shaddai PATH` directly. Media
-opens in the same terminal on a Linux virtual console or in a terminal emulator.
-The console uses colored character cells. Kitty and Ghostty can display pixels
-when mpv supports their graphics protocol.
+Press Enter on an image or video in Files, use `:open PATH`, or launch
+`shaddai PATH` directly. Opening a video installs `mpv` if needed, then plays it
+in the same terminal. Shaddai supports apt, pacman, dnf, zypper, apk, Homebrew,
+and Nix. Follow any package manager prompts in the terminal. Nix installs into
+the Shaddai prefix at `var/mpv-profile`. On other hosts, put an `mpv` build with
+terminal video output on `PATH`. Images use an available `mpv`.
+
+A Linux virtual console uses colored character cells. Kitty and Ghostty can
+display pixels when mpv supports their graphics protocol.
 
 Press **Space** to pause or resume video and **Left** or **Right** to seek. Press
 **q** to return to the workspace. A still image stays open until you close it.

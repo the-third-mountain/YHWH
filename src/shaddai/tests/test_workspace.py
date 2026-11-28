@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import signal
 import sys
 from tempfile import TemporaryDirectory
@@ -116,13 +117,13 @@ class WorkspaceTests(unittest.TestCase):
         self.addCleanup(tty.close)
         return root, tty
 
-    def media_workspace(self, filename, terminal, *, direct=False):
+    def media_workspace(self, filename, terminal, *, direct=False, install_status=None):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
         tools = root / ".bin"
         tools.mkdir()
-        player = tools / "mpv"
+        player = tools / ("mpv" if install_status is None else "mpv-package")
         player.write_text(f"#!{sys.executable}\n" + """
 import json
 import os
@@ -142,10 +143,33 @@ print("Terminal media playing", flush=True)
 input()
 """)
         player.chmod(0o755)
+        executable_path = str(tools) + os.pathsep + os.environ["PATH"]
+        if install_status is not None:
+            # Keep the package manager and installed player independent of the test host.
+            executable_path = str(tools)
+            for name in ("dirname", "readlink"):
+                (tools / name).symlink_to(shutil.which(name))
+            installer = tools / "nix"
+            installer.write_text(f"#!{sys.executable}\n" + f"status = {install_status}\n" + """
+import json
+import os
+from pathlib import Path
+import sys
+
+with (Path(os.environ["XDG_CONFIG_HOME"]) / "installations.jsonl").open("a") as log:
+    print(json.dumps({"args": sys.argv[1:], "same_tty": os.ttyname(0) == os.ttyname(1)}), file=log)
+if status:
+    sys.exit(status)
+profile = Path(sys.argv[sys.argv.index("--profile") + 1])
+player = profile / "bin/mpv"
+player.parent.mkdir(parents=True)
+player.symlink_to(Path(__file__).with_name("mpv-package"))
+""")
+            installer.chmod(0o755)
         path = root / filename
         path.write_bytes(b"\0")
         tty = WorkspaceTTY(root, terminal, args=[path] if direct else None, env={
-            "PATH": str(tools) + os.pathsep + os.environ["PATH"],
+            "PATH": executable_path,
             "DISPLAY": ":777",
             "WAYLAND_DISPLAY": "wayland-test",
             "YHWH_OPENER": "/no-desktop-opener",
@@ -167,17 +191,47 @@ input()
         tty.send(b"q\r")
         tty.wait_for(lambda lines: any("Shaddai" in line for line in lines)
                      and b"Shaddai" in tty.output[before_quit:])
-        tty.quit()
 
     def test_media_path_on_launch_plays_in_the_linux_terminal(self):
         path, tty = self.media_workspace("-still image.PNG", "linux", direct=True)
         self.assert_terminal_playback(path, tty, "linux", "--vo=tct")
+        tty.quit()
 
     def test_files_plays_video_in_the_desktop_terminal(self):
         path, tty = self.media_workspace("sample.MKV", "xterm-ghostty")
         tty.shows("sample.MKV")
         tty.send(b"j\r")
         self.assert_terminal_playback(path, tty, "xterm-ghostty", "--vo=kitty,tct")
+        tty.quit()
+
+    def test_video_installs_mpv_then_reuses_it_for_the_next_open(self):
+        path, tty = self.media_workspace("sample.MKV", "linux", direct=True, install_status=0)
+        self.assert_terminal_playback(path, tty, "linux", "--vo=tct")
+        log = path.parent / "installations.jsonl"
+        first_install = log.read_text()
+        installation = json.loads(first_install)
+        self.assertTrue(installation["same_tty"])
+        profile = path.parent / "shaddai/var/mpv-profile"
+        self.assertEqual(installation["args"][-3:], ["--profile", str(profile), "nixpkgs#mpv"])
+
+        tty.send(b"j\r")
+        self.assert_terminal_playback(path, tty, "linux", "--vo=tct")
+        self.assertEqual(log.read_text(), first_install)
+        tty.quit()
+
+    def test_video_installation_failure_returns_to_workspace(self):
+        path, tty = self.media_workspace("sample.MKV", "xterm-256color", install_status=1)
+        tty.shows("sample.MKV")
+        tty.send(b"j\r")
+        tty.shows("Could not install mpv (installer exited 1).")
+        self.assertFalse((path.parent / "playback.json").exists())
+        tty.quit()
+
+    def test_image_open_does_not_install_mpv(self):
+        path, tty = self.media_workspace("sample.PNG", "linux", direct=True, install_status=0)
+        tty.shows("Install mpv with terminal video output")
+        self.assertFalse((path.parent / "installations.jsonl").exists())
+        tty.quit()
 
     def test_vim_respects_editor_and_leaves_workspace_shortcuts_available(self):
         root, tty = self.start(editor="/usr/bin/nvim -f")

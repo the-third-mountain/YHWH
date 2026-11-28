@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { letterInterval, nightLetters, canReceiveLetter, nextNightLetter } = require('../lib/presence.cjs');
-const { editionState, nextUpgrade, unstealUpgrade, unlockedLevels, freeEnergy, levelAt } = require('../lib/levels.cjs');
+const { editionState, nextUpgrade, unstealUpgrade, unlockedLevels, freeEnergy, levelAt, songEmbedURL } = require('../lib/levels.cjs');
 const at = (hour, minute = 0) => new Date(2026, 10, 15, hour, minute).getTime();
 
 test('name letters use local night boundaries, including after midnight', () => {
@@ -55,4 +55,13 @@ test('Exodus is free and older preview unlocks and selections migrate', () => {
     assert.deepEqual(result, { unlocked: 120, selected: expected });
     assert.equal(unstealUpgrade(result), undefined);
   }
+});
+
+test('mode songs use their bundled videos and Exodus starts at 2:20', () => {
+  const videos = ['tH2w6Oxx0kQ', 'GXFSK0ogeg4', 'vEOZLQ3d1FI', 'PVjiKRfKpPI', 'NieC8KA0EvI'];
+  const levels = unlockedLevels(editionState().unlocked);
+  assert.deepEqual(levels.map(level => new URL(level.song).searchParams.get('v')), videos);
+  assert.equal(levelAt(120).song, 'https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s');
+  assert.equal(songEmbedURL(levelAt(120).song).href, 'https://www.youtube.com/embed/NieC8KA0EvI?autoplay=1&start=140');
+  assert.equal(levelAt(140).song, undefined);
 });

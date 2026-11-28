@@ -106,6 +106,16 @@ class YhwhTTYTests(unittest.TestCase):
         self.assertEqual(received["letters"]["samuel-return-shipping"]["verse"], "Genesis 15:5")
         self.assertEqual(received["last_misdelivery"], received["last"])
 
+    def test_mode_song_opens_the_active_youtube_link(self):
+        source = LAUNCHER.parents[2] / "etc/default/levels.json"
+        (self.data / "yhwh/etc/default/levels.json").symlink_to(source)
+        put(self.user / "rc", "/\n    theme=exodus\n")
+        tty = self.launch()
+        tty.shows("▶")
+        self.command(tty, "Play YHWH song")
+        tty.wait_for(lambda _: self.opened.exists())
+        self.assertEqual(self.opened.read_text().strip(), "https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s")
+
     def test_poke_queues_one_letter_and_developer_mode_delivers_immediately(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
         library = self.data / "yhwh/etc/default"

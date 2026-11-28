@@ -383,6 +383,8 @@ class Workspace:
             parts.append((style, f" {name} ", clickable(toggle)))
         parts.append(("class:active" if self.pane == "editor" else "",
                       " Focus ", clickable(lambda: self.focus("editor"))))
+        if self.services.current_level().get("song"):
+            parts.append(("class:muted", " ▶ ", clickable(partial(self.attempt, self.play_mode_song))))
         parts.extend([
             ("", " Commands ", clickable(self.palette)),
             ("", " Inbox ", clickable(self.inbox)),
@@ -1274,7 +1276,7 @@ class Workspace:
             "PATH": lambda: self.run_shell('printf "%s\\n" "$PATH"'),
         })
 
-    def external(self, target):
+    def external(self, target, *, graphical=False):
         if isinstance(target, Path):
             uri = target.as_uri()
         else:
@@ -1287,7 +1289,7 @@ class Workspace:
         if configured := self.config.yhwh.environment.get(variable):
             self.tty_command([*shlex.split(configured), uri])
             return
-        if scheme in ("https", "http"):
+        if scheme in ("https", "http") and not graphical:
             for name in ("lynx", "links", "elinks", "w3m"):
                 if program := shutil.which(name, path=self.config.yhwh.environment.get("PATH")):
                     self.tty_command([program, uri])
@@ -1692,6 +1694,12 @@ class Workspace:
         notes = self.services.current_level().get("about", [])
         self.show("About YHWH", "\n\n".join([body, *notes]))
 
+    def play_mode_song(self):
+        if song := self.services.current_level().get("song"):
+            self.external(song, graphical=True)
+        else:
+            self.message = "No YHWH song is set for this mode."
+
     def levels(self):
         current = self.services.current_level()
         options = self.services.level_options()
@@ -2031,6 +2039,7 @@ class Workspace:
             (None, "Fan mail", self.fan_mail, True),
             (None, "Offerings", self.offerings, True),
             (None, "YHWH-ness · levels and upgrades", self.levels, True),
+            (None, "Play YHWH song", self.play_mode_song, True),
             (None, "Take a walk", self.walk, True),
             (None, "Piece offering · compose email", self.piece_offering, True),
             (None, "Seed funding", self.seed_funding, True),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' blob: file: https://fukkot.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file:; media-src 'self' blob: file: https://fukkot.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; frame-src https://www.youtube.com/embed/; base-uri 'none'; form-action 'none'">
   <title>YHWH</title>
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/brand.css">
@@ -15,7 +15,10 @@
   <header class="titlebar">
     <button class="brand" data-command="about" title="About YHWH" aria-label="About YHWH"><span class="ld-mark" aria-hidden="true"></span><span class="shan-san-mark" aria-hidden="true"></span><span class="brand-name">YHWH</span></button>
     <span class="window-title">Toward a pro-human AI apocalypse.</span>
-    <div class="personality"><label for="energy">YHWH-ness</label><input id="energy" type="range" min="0" max="4" value="3" aria-label="YHWH-ness"><button id="mode-name" data-command="modes">Genesis</button></div>
+    <div class="personality">
+      <label for="energy">YHWH-ness</label><input id="energy" type="range" min="0" max="4" value="3" aria-label="YHWH-ness"><button id="mode-name" data-command="modes">Genesis</button>
+      <button id="mode-song" type="button" data-command="play-mode-song" hidden><span aria-hidden="true">▶</span></button>
+    </div>
     <button id="upgrade-button" class="edition-glyph" data-command="upgrade" title="Upgrade to YHWH Pro!" aria-label="Upgrade to YHWH Pro!">曰</button>
     <button data-command="inbox" title="Inbox" aria-label="Inbox">Inbox<span id="inbox-count"></span></button><button data-command="help" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">⌨</button>
     <label class="developer-mode" title="Developer mode"><input id="developer-mode" type="checkbox" aria-label="Developer mode" autocomplete="off"><span>χρ</span></label>

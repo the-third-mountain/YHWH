@@ -27,6 +27,7 @@ module.exports = async function checkLevels(page, screenshot) {
     await level(id);
     assert.equal(await heading.innerText(), id === 'dawkins' ? 'God is a meme.' : 'Welcome to We.');
     assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
+    assert.equal(await page.getByRole('button', { name: `Play ${levelAt(energy).label} YHWH song` }).isVisible(), true);
   };
   const checkPitch = async (address) => {
     await page.locator('.titlebar [data-command="about"]').click();
@@ -119,6 +120,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await steal.click();
   await level('yue');
   assert.equal(await upgrade.isVisible(), false);
+  assert.equal(await page.locator('#mode-song').isVisible(), false);
   assert.match(await welcome.innerText(), /Welcome to We\.[\s\S]*Welcome to 山三[\s\S]*Hey Josh/i);
   assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
   assert.deepEqual(await welcome.locator('pre').allTextContents(), [levelAt(140).poem]);

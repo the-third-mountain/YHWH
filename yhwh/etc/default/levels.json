@@ -5,6 +5,7 @@
       "id": "dawkins",
       "label": "Dawkins",
       "energy": 0,
+      "song": "https://www.youtube.com/watch?v=tH2w6Oxx0kQ",
       "welcome": "God is a meme.",
       "welcomeLink": {
         "label": "Help poor children in Uganda",
@@ -16,6 +17,7 @@
       "id": "nietzsche",
       "label": "Nietzsche",
       "energy": 50,
+      "song": "https://www.youtube.com/watch?v=GXFSK0ogeg4",
       "lines": [
         "God is dead.",
         "It's Over Man.™"
@@ -28,6 +30,7 @@
       "id": "samuel",
       "label": "Samuel",
       "energy": 80,
+      "song": "https://www.youtube.com/watch?v=vEOZLQ3d1FI",
       "welcome": "Dave. I’m in the box.",
       "names": [
         "Dave"
@@ -45,6 +48,7 @@
       "id": "genesis",
       "label": "Genesis",
       "energy": 100,
+      "song": "https://www.youtube.com/watch?v=PVjiKRfKpPI",
       "edition": "Free",
       "about": [
         "God is a four letter word.",
@@ -55,6 +59,7 @@
       "id": "exodus",
       "label": "Exodus",
       "energy": 120,
+      "song": "https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s",
       "welcome": "Mo. The b*sh is burning.",
       "poem": "               אל\nL||⅂ is a four letter 山||Δ\n            ..   && 二",
       "names": [

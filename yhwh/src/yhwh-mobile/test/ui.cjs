@@ -49,6 +49,12 @@ async function main() {
       await page.waitForFunction(() => window.YHWH?.commands.has('mobile-tabs'));
       assert.equal(await page.locator('#mobile-nav').isVisible(), true);
       assert.equal(await page.locator('#navigation-area').isVisible(), false);
+      await page.evaluate(() => {
+        const open = window.open;
+        window.open = url => { window.openedSong = url; window.open = open; };
+      });
+      await page.getByRole('button', { name: 'Play Genesis YHWH song' }).tap();
+      assert.equal(await page.evaluate(() => window.openedSong), 'https://www.youtube.com/watch?v=PVjiKRfKpPI');
       await page.getByRole('button', { name: 'Open shell', exact: true }).tap();
       await page.locator('.initial-shell-dialog[open]').getByRole('button', { name: 'Close Initial' }).tap();
       await page.getByRole('button', { name: 'Open menu' }).tap();

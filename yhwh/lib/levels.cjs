@@ -30,6 +30,15 @@ function unlockedLevels(energy) {
   return levels.filter(level => level.energy <= energy);
 }
 
+function songEmbedURL(song) {
+  const watch = new URL(song);
+  const player = new URL(`https://www.youtube.com/embed/${watch.searchParams.get('v')}`);
+  player.searchParams.set('autoplay', '1');
+  const start = watch.searchParams.get('t');
+  if (start) player.searchParams.set('start', start.replace(/s$/, ''));
+  return player;
+}
+
 function editionState(value) {
   // The previous premium slot carries over to 曰. The older 120 slot
   // continues to select Exodus.
@@ -65,4 +74,4 @@ function addressCopy(text, level, nameIndex = 0) {
   return names ? text?.replace(/\bAbe\b/gi, () => names[nameIndex % names.length]) : text;
 }
 
-module.exports = { stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };
+module.exports = { stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };

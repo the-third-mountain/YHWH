@@ -10,7 +10,7 @@ const files = require('../../../lib/files.cjs');
 const { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } = require('../../../lib/editor-language.mjs');
 const { resolveConfig, configLocations, userDirectory, saveSettings } = require('./config.cjs');
 const keys = require('../../../lib/keys.cjs');
-const { freeEnergy, levelAt } = require('../../../lib/levels.cjs');
+const { freeEnergy, freeMaximum, levelAt, unlockedLevels, songEmbedURL } = require('../../../lib/levels.cjs');
 const { mail } = require('./mail.cjs');
 const { chat } = require('./chat.cjs');
 const paths = require('../../../lib/paths.cjs');
@@ -640,6 +640,16 @@ async function launch() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
+  const songPaths = new Set(unlockedLevels(freeMaximum).filter(level => level.song).map(level => songEmbedURL(level.song).pathname));
+  const { id: webContentsId, session } = window.webContents;
+  // YouTube requires an app identity when the embedding page is a local file.
+  session.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*'] }, (details, callback) => {
+    const { requestHeaders } = details;
+    if (details.webContentsId === webContentsId && details.resourceType === 'subFrame' && songPaths.has(new URL(details.url).pathname)) {
+      requestHeaders.Referer = 'https://com.thedynamiclinker.yhwh/';
+    }
+    callback({ requestHeaders });
+  });
   window.on('close', event => { if (!quitting) { event.preventDefault(); command('quit'); } });
   app.on('before-quit', event => { if (!quitting) { event.preventDefault(); command('quit'); } });
   window.on('closed', () => app.quit());

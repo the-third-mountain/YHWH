@@ -28,7 +28,7 @@ import { installInitial } from './initial.js';
 import { randomUUID } from '../../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
-import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
+import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
 import mailAttachments from '../../../lib/mode-mail-images.mjs';
 
@@ -542,6 +542,14 @@ function applyConfig(config) {
     const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
     $('.personality label').textContent = modeLabel;
     $('#energy').setAttribute('aria-label', modeLabel);
+    const songButton = $('#mode-song');
+    songButton.hidden = !level.song;
+    if (level.song) {
+      const title = `Play ${level.label} YHWH song`;
+      songButton.title = title;
+      songButton.setAttribute('aria-label', title);
+      addCommand({ id: 'play-mode-song', name: title, run: playModeSong });
+    } else commands.delete('play-mode-song');
     const canChat = level.energy >= 80;
     const ribbon = $('.ribbon [data-command="chat"]');
     if (ribbon) ribbon.hidden = !canChat;
@@ -1564,6 +1572,16 @@ async function setEnergy(value) {
     if (revision === energyRevision) { temporaryEnergy = undefined; applyConfig(active().config); }
   }
 }
+let openingSongTab;
+async function playModeSong() {
+  const { song, label } = currentLevel();
+  if (!song) return;
+  if (boot.interface === 'mobile') return call('external', song);
+  let tab = tabs.find(item => item.pluginView?.id === 'mode-song' && !item.closing);
+  tab ||= await (openingSongTab ||= newTab().finally(() => { openingSongTab = undefined; }));
+  if (active() !== tab) activate(tab.id);
+  showFocusView('mode-song', { song, label });
+}
 function higherHelp() {
   if (boot.interface === 'mobile') return run('mobile-guide');
   modal(words.helpTitle, `<div class="higher-choices"><button data-command="be-yhwh">${escape(words.god)}</button><button data-command="be-root">${escape(words.man)}</button></div>`);
@@ -1696,6 +1714,24 @@ async function reloadPlugins(config) {
   }
   try { for (const [id, area] of Object.entries(JSON.parse(config.values.layout || '{}'))) movePanel(id, area); } catch (error) { notice(ui("layout-", error.message)); }
 }
+
+addFocusView({ id: 'mode-song', title: 'YHWH song', mount(element, { song, label }) {
+  const player = document.createElement('div');
+  player.className = 'mode-song-player';
+  const actions = document.createElement('div');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.textContent = 'Open on YouTube';
+  open.dataset.url = song;
+  actions.append(open);
+  const video = document.createElement('iframe');
+  video.title = `${label} YHWH song`;
+  video.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+  video.allow = 'autoplay; encrypted-media; fullscreen';
+  video.src = songEmbedURL(song).href;
+  player.append(actions, video);
+  element.append(player);
+} });
 
 const definitions = [
   ['merch-setup', 'Merch store setup', '', merch.setup],

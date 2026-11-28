@@ -62,6 +62,8 @@ export function pickPath(storage, kind, cwd = HOME, name = '') {
 
 export function installMobile(app, storage) {
   const body = document.body;
+  const poke = document.querySelector('.document-toolbar [data-command="poke-yhwh"]');
+  poke.before(document.querySelector('#mode-song'));
   for (const id of ['be-root', 'be-yhwh']) app.commands.delete(id);
   const closeDrawer = () => { if (app.active()?.showFiles) app.run('toggle-files'); };
   const closeSheets = () => { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); };

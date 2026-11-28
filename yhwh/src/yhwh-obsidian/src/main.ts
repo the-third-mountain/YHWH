@@ -1,7 +1,7 @@
 import { text as interfaceText } from '../../../lib/text.cjs';
 import interfaceCopy from '../../../etc/obsidian/text-main.json';
 const ui = interfaceText(interfaceCopy);
-import { Component, FileSystemAdapter, FileView, MarkdownRenderer, Modal, Notice, Platform, Plugin, PluginSettingTab, requestUrl, Setting, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { Component, FileSystemAdapter, FileView, MarkdownRenderer, Modal, Notice, Platform, Plugin, PluginSettingTab, requestUrl, setIcon, Setting, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { ancestors, config, COPY, CopyKey, isText, parent, resolvePath, Settings, settings } from './core';
 import email from '../../../etc/default/yhwh-emails.json';
 import modeMail from '../../../etc/default/mode-mail.json';
@@ -342,6 +342,15 @@ export default class YHWH extends Plugin {
       slider.setAttribute('aria-valuetext', level.label);
     }
     el.querySelector('.yhwh-level-name')?.setText(level.glyph || level.label);
+    const play = el.querySelector<HTMLAnchorElement>('.yhwh-mode-song');
+    if (play) {
+      play.hidden = !level.song;
+      if (level.song) {
+        play.href = level.song;
+        play.title = `Play ${level.label} YHWH song`;
+        play.setAttribute('aria-label', play.title);
+      }
+    }
     const target = nextUpgrade(this.settings.edition.unlocked);
     const upgrade = el.querySelector<HTMLButtonElement>('.yhwh-upgrade');
     if (upgrade) {
@@ -359,12 +368,15 @@ export default class YHWH extends Plugin {
     head.createEl('span', { text: this.current.title || title, cls: 'yhwh-title' });
     button(head, '?', ui("help-and-about"), () => this.help());
     button(head, '', 'Upgrade YHWH', () => this.upgrades()).addClass('yhwh-upgrade');
-    const label = el.createEl('label', { cls: 'yhwh-energy' });
+    const controls = el.createDiv('yhwh-mode-controls');
+    const label = controls.createEl('label', { cls: 'yhwh-energy' });
     const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
     label.createSpan({ text: modeLabel });
     const slider = label.createEl('input', { type: 'range', attr: { min: '0', step: '1', 'aria-label': modeLabel } });
     label.createSpan({ cls: 'yhwh-level-name' });
     slider.addEventListener('change', () => this.run(() => this.selectLevel(unlockedLevels(this.settings.edition.unlocked)[Number(slider.value)].energy)));
+    const play = controls.createEl('a', { cls: 'yhwh-mode-song', attr: { target: '_blank', rel: 'noopener noreferrer' } });
+    setIcon(play.createSpan({ attr: { 'aria-hidden': 'true' } }), 'play');
     this.updateLevelControls(el);
     if (this.configErrors.length) button(el, ui("configuration-issue-s-", this.configErrors.length), ui("show-configuration-errors"), () => this.help());
   }

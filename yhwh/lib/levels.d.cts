@@ -2,6 +2,7 @@ export type Level = {
   id: 'dawkins' | 'nietzsche' | 'samuel' | 'genesis' | 'exodus' | 'yue';
   energy: number;
   label: string;
+  song?: string;
   edition?: string;
   glyph?: string;
   lines?: string[];
@@ -24,6 +25,7 @@ export const welcomeHeading: string;
 export function themeEnergy(theme: string): number | undefined;
 export function levelAt(energy: number): Level;
 export function unlockedLevels(energy: number): Level[];
+export function songEmbedURL(song: string): URL;
 export function editionState(value?: unknown): EditionState;
 export function nextUpgrade(unlocked: number): (Level & { offer: NonNullable<Level['offer']> }) | undefined;
 export function unstealUpgrade(value: EditionState): EditionState | undefined;

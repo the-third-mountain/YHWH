@@ -16,8 +16,11 @@
 .yhwh-wordmark { font: 25px YHWH-Phoenician, sans-serif; color: var(--yhwh-accent); letter-spacing: 2px; white-space: nowrap; }
 .yhwh-title { flex: 1; font-weight: 600; }
 .yhwh-heading > button { border: 0; box-shadow: none; background: transparent; }
-.yhwh-energy { display: flex; align-items: center; gap: 7px; margin-bottom: 16px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.yhwh-mode-controls { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
+.yhwh-energy { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .yhwh-energy input { flex: 1; min-width: 0; margin: 0; accent-color: var(--yhwh-accent); }
+.yhwh-mode-song:not([hidden]) { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-muted); }
+.yhwh-mode-song:hover { color: var(--text-normal); }
 .yhwh-upgrade, .yhwh-level-name, .yhwh-level-copy { font-family: var(--font-interface), "YHWH Han", sans-serif; }
 .yhwh-level-copy h2 { margin: 0 0 4px; font-size: var(--font-ui-large); font-weight: 600; }
 .yhwh-level-copy p { margin: .25em 0; }

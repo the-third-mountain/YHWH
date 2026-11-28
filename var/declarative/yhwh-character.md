@@ -2,6 +2,7 @@
 
 - The interface is possessed by YHWH from *We The Nameless*. His characterization and design sensibility are grounded in `~/obsidian/We The Nameless/01-genesis/**/*.tex`, especially his interactions with Abraham in Genesis 12–23.
 - The wide YHWH-ness slider offers Dawkins, Nietzsche, Samuel, Genesis, Exodus, and 曰 (Yue) in that order. Genesis is the default Abe mode. 曰 is the sole premium preview. Previous 140% preview unlocks and selections carry over to 曰. Older 120% selections remain Exodus.
+- The play button uses a bundled YouTube link for Dawkins, Nietzsche, Samuel, Genesis, and Exodus. Nietzsche plays O Fortuna. Exodus plays Song of the Sea from The Prince of Egypt starting at 2:20. [Dawkins](https://www.youtube.com/watch?v=tH2w6Oxx0kQ) · [Nietzsche](https://www.youtube.com/watch?v=GXFSK0ogeg4) · [Samuel](https://www.youtube.com/watch?v=vEOZLQ3d1FI) · [Genesis](https://www.youtube.com/watch?v=PVjiKRfKpPI) · [Exodus](https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s)
 - Dawkins is for work and Nietzsche supplies the obituaries and Family Circus. Live YHWH conversation starts at Samuel. Each mode retains the ordinary permissions of the reader’s manual shell.
 - Samuel calls the reader Dave. He is stuck behind glass and invokes Uzzah whenever Dave gets near the lid. The live agent uses read-only tools and has no app-control connection. The reader’s tab shell and file tools retain their ordinary access.
 - A few of YHWH’s letters can turn up in Genesis, Exodus, or 曰 with Dave still on the envelope.

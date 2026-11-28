@@ -38,6 +38,8 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .personality { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: .875rem; }
 .personality input { width: clamp(112px, 19vw, 264px); padding: 0; height: 4px; accent-color: var(--purple); }
 #mode-name { font-size: .8125rem; padding: 3px 6px; min-width: 65px; color: var(--purple); }
+#mode-song { display: grid; place-items: center; width: 28px; height: 30px; padding: 0; color: var(--muted); font-size: .8125rem; }
+#mode-song:is(:hover, :focus-visible) { color: var(--text); }
 body[data-level='exodus'] .personality input { accent-color: var(--gold); }
 body[data-level='exodus'] #mode-name { color: var(--gold); }
 .edition-glyph, body:is([data-level='exodus'], [data-level='elite']) #mode-name { font-family: "YHWH Han", system-ui, sans-serif; }
@@ -137,6 +139,10 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .reading-stack { position: relative; flex-direction: column; }
 .center-panels:empty { display: none; }
 .workspace-focus-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.mode-song-player { max-width: 980px; margin: 0 auto; padding: clamp(12px, 3vw, 32px); }
+.mode-song-player > div { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.mode-song-player button { color: var(--muted); font-size: .875rem; }
+.mode-song-player iframe { display: block; width: 100%; min-height: 200px; aspect-ratio: 16 / 9; border: 0; background: #000; }
 .document { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .document-toolbar { height: 39px; min-height: 39px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; color: var(--faint); font-size: .875rem; border-bottom: 1px solid #ffffff03; gap: 10px; }
 .document-toolbar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

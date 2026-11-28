@@ -75,12 +75,13 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await fs.mkdir(childFolder, { recursive: true });
   for (const filename of notes) await fs.writeFile(filename, 'Open this document');
   await page.evaluate(directory => window.YHWH.navigate(directory), selectionFolder);
-  await fileList.locator('[data-expand-folder]').click();
+  const expandFolder = fileList.locator('[data-expand-folder]');
+  await expandFolder.click();
   await fileList.locator('[data-path$="/nested.txt"]').waitFor();
-  await fileList.press('Control+a');
+  await expandFolder.press('Control+a');
   await page.waitForFunction(() => document.querySelectorAll('#file-list [aria-selected="true"]').length === 3);
   assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), [childFolder, ...notes]);
-  await fileList.press('Enter');
+  await page.keyboard.press('Enter');
   await page.waitForFunction(id => !window.YHWH.tabs.find(tab => tab.id === id).openingSelection, owner);
   const opened = await page.evaluate(id => {
     const { tabs } = window.YHWH;

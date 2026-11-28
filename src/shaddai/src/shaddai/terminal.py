@@ -283,14 +283,17 @@ class Shell:
         if anchor is not None and anchor != self.anchor:
             command = "__yhwh_set_at " + quote(anchor)
         elif self.navigation is not None:
+            directory, self.navigation = self.navigation, None
             if self.navigation_file:
-                self.navigation_file.write_bytes(os.fsencode(self.navigation) + b"\0")
-                self.navigation = None
+                try:
+                    self.navigation_file.write_bytes(os.fsencode(directory) + b"\0")
+                except OSError:
+                    self.stream.feed(b"\r\nYHWH: could not update the shell directory.\r\n")
+                    return
                 self.ready = False
                 self.write(self.navigation_key)
                 return
-            command = "cd -- " + quote(self.navigation)
-            self.navigation = None
+            command = "cd -- " + quote(directory)
         elif self.commands:
             command = self.commands.pop(0)
         else:

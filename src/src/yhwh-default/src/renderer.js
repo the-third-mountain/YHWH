@@ -2319,8 +2319,10 @@ function selectAllFiles() {
   clearTimeout(pdfClickTimer);
   const tab = active();
   tab.clickedDirectory = null;
-  const rows = $('#file-list').querySelectorAll('[data-path][data-parent="false"]');
+  const list = $('#file-list');
+  const rows = list.querySelectorAll('[data-path][data-parent="false"]');
   tab.selected = new Set(Array.from(rows, row => row.dataset.path));
+  if (list.contains(document.activeElement)) list.focus({ preventScroll: true });
   renderFiles();
 }
 function openFileRow(row, tab = active()) {
@@ -2451,8 +2453,7 @@ $('#file-list').onkeydown = event => {
     if (!event.repeat) action = () => openFileSelection(rows.filter(row => tab.selected.has(row.dataset.path)), tab);
   } else if (event.key === 'ArrowRight') {
     if (rows[current]) action = () => openFileRow(rows[current], tab);
-  }
-  else if (!control && !event.altKey && event.key.length === 1) {
+  } else if (!control && !event.altKey && event.key.length === 1) {
     typeAhead += event.key.toLowerCase(); clearTimeout(typeTimer); typeTimer = setTimeout(() => typeAhead = '', 700);
     selection = rows.find(row => row.querySelector('.file-name').textContent.toLowerCase().startsWith(typeAhead));
   } else return;

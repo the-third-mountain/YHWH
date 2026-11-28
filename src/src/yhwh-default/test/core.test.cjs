@@ -192,6 +192,11 @@ test('MIME attachments stay outside the editor, while PDF preview survives a mis
   child.send({ type: 'cd', id: 'one', cwd: base });
   await until(() => messages.some(message => message.type === 'cwd' && message.cwd === base));
   assert.equal(messages.some(message => message.data?.includes('finished')), true);
+  const cdCommand = `cd -- ${quote(base)}`;
+  assert.ok(!messages.map(message => message.data || '').join('').includes(cdCommand));
+  child.send({ type: 'write', id: 'one', data: 'history 5; printf "HISTORY:%s\\n" checked\r' });
+  await until(() => messages.map(message => message.data || '').join('').includes('HISTORY:checked'));
+  assert.ok(!messages.map(message => message.data || '').join('').includes(cdCommand));
   assert.equal(messages.some(message => message.type === 'error'), false);
   await fs.writeFile(anchorFile, other);
   child.send({ type: 'anchor', id: 'one' });

@@ -92,7 +92,6 @@ export function mountViewer(host, file, { source, external, adjacent, mobile }) 
           case 'arrowup':
           case 'arrowdown': video.volume = Math.max(0, Math.min(1, video.volume + (event.key === 'ArrowUp' ? .05 : -.05))); break;
           case 'm': if (!event.repeat) video.muted = !video.muted; break;
-          case 'f': if (!event.repeat) toggleFullscreen(); break;
           default: return false;
         }
         return true;
@@ -104,8 +103,10 @@ export function mountViewer(host, file, { source, external, adjacent, mobile }) 
     root,
     handleKey(event) {
       if (event.key === 'Escape' && root.classList.contains('viewer-fullscreen')) { leaveFullscreen(); return true; }
-      if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey &&
-          file.viewer !== 'pdf' && !event.repeat) { toggleFullscreen(); return true; }
+      if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && file.viewer !== 'pdf') {
+        if (!event.repeat) toggleFullscreen();
+        return true;
+      }
       return handleKey?.(event);
     },
     hide() { video?.pause(); leaveFullscreen(); },
@@ -131,7 +132,7 @@ function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
   const previous = button('Previous image', () => step(-1), '←');
   const next = button('Next image', () => step(1), '→');
   previous.disabled = next.disabled = true;
-  const zoom = button('Actual size', () => layout(scale === fitScale() ? 1 : null), 'Fit');
+  const zoom = button('Actual size', () => layout(manualScale == null ? 1 : null), 'Fit');
   const dimensions = document.createElement('span');
   dimensions.className = 'viewer-dimensions';
   const imageTools = [

@@ -235,7 +235,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #terminals { flex: 1; min-height: 0; padding: 4px 12px 7px; }
 .terminal-instance { height: 100%; min-width: 0; overflow: hidden; }
 .terminal-session { height: 100%; }
-.file-viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; padding: 12px; background: var(--background); }
+.file-viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; padding: 12px; background: var(--bg); }
 .file-viewer:focus { outline-offset: -2px; }
 .file-viewer:fullscreen, .file-viewer.viewer-fullscreen { background: var(--bg); }
 .file-viewer.viewer-fullscreen { position: fixed; inset: 0; z-index: 100; }

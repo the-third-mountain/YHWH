@@ -2536,51 +2536,99 @@ $('#energy').oninput = event => {
   setEnergy(level.energy).catch(error => notice(error.message));
 };
 
-document.addEventListener('focusin', event => {
+function rememberPane(event) {
   const tab = active();
-  if (!tab) return;
-  const target = event.target;
-  if ($('#terminals').contains(target) || $('#terminal-initial').contains(target)) tab.lastFocus = 'terminal';
-  else if ($('#files').contains(target)) tab.lastNonTerminalFocus = tab.lastFocus = 'files';
-  else if (target.closest('.document-content, #inbox-view, [data-panel="yhwh-chat"]')) {
-    tab.lastNonTerminalFocus = tab.lastFocus = 'document';
+  const pane = panePath(tab, event.target)[0];
+  if (pane?.root.contains(event.target)) {
+    promote(tab.focusPath, pane.name);
+    tab.focusRevision++;
   }
-});
+}
+document.addEventListener('focusin', rememberPane);
+document.addEventListener('pointerdown', rememberPane, true);
+document.addEventListener('wheel', rememberPane, { passive: true });
+
+function ownsNativeKey(event) {
+  const target = event.target;
+  if (target.closest('#terminals, .initial-workbench')) return true;
+  if (target.closest('input, textarea, select, [contenteditable="true"]'))
+    return !/^F\d+$/.test(event.key);
+  if (['Enter', ' '].includes(event.key) && target.closest('button, summary, a[href], [role="button"]')) return true;
+  return (event.ctrlKey || event.metaKey) && ['a', 'c', 'x'].includes(event.key.toLowerCase())
+    && !window.getSelection()?.isCollapsed;
+}
+function keysBlocked(event) {
+  const menu = $('#directory-menu');
+  return !active() || event.defaultPrevented || event.isComposing || !!document.querySelector('dialog[open]')
+    || (event.key === 'Tab' && !(event.ctrlKey || event.metaKey))
+    || (typeof menu.showPopover === 'function' && menu.matches(':popover-open'));
+}
+function dispatchBinding(event, binding, tab, context) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (binding.kind === 'panel') {
+    if (!event.repeat || binding.spec.incremental) moveSplit(binding.spec).catch(error => notice(error.message));
+  } else if (!event.repeat) executeBinding(binding, tab, context).catch(error => notice(error.message));
+}
+
+// App commands and the current pane's configured bindings run before DOM
+// handlers. Normal editing and browser control behavior keep their own keys.
 document.addEventListener('keydown', event => {
   document.body.classList.toggle('mod-follow', event.ctrlKey || event.metaKey);
-  if (event.isComposing) return;
-  const binding = bindingFor(event);
-  if (binding?.kind === 'panel') {
-    event.preventDefault(); event.stopImmediatePropagation();
-    if (!event.repeat || binding.spec.incremental) moveSplit(binding.spec).catch(error => notice(error.message));
-    return;
-  }
-  if (document.querySelector('dialog[open]') || event.target.closest('.initial-workbench input')) return;
-  if (event.key === 'Enter' && event.target.closest('#yhwh-chat-form textarea')) return;
-  if (event.key === 'Escape' && event.target.closest('[data-panel="yhwh-chat"]')) {
-    event.preventDefault(); focusView('document'); return;
-  }
+  if (keysBlocked(event)) return;
+  const tab = active(), combo = fromEvent(event);
+  const pane = panePath(tab, event.target)[0], context = pane?.context;
+  const binding = bindingFor(tab.config, combo, context);
+  const field = event.target.closest('input, textarea, select');
   if (binding && binding.kind !== 'disabled') {
-    event.preventDefault(); event.stopImmediatePropagation();
-    if (!event.repeat) executeBinding(binding).catch(error => notice(error.message));
+    const native = ownsNativeKey(event);
+    if (event.target.closest('.initial-workbench input') && binding.kind !== 'panel') return;
+    if (binding.when && native && !(context === 'terminal' || context === 'editor' && !field)) return;
+    if (!binding.when && field && ['tab-1', 'tab-2'].includes(binding.command) && context === 'files') return;
+    dispatchBinding(event, binding, tab, context);
     return;
   }
-  if (!binding && active() && event.key === '@' && !event.metaKey &&
-    ((!event.ctrlKey && !event.altKey) || event.getModifierState('AltGraph')) &&
-    !event.target.closest('input, textarea, select, [contenteditable], #terminals, .initial-workbench')) {
+  if (!binding && event.key === '@' && !event.metaKey &&
+    ((!event.ctrlKey && !event.altKey) || event.getModifierState('AltGraph')) && !ownsNativeKey(event)) {
     event.preventDefault();
     if (!event.repeat) run('anchor-directory');
-    return;
   }
-  if (event.key === 'Escape' && event.target.closest('#inbox-view')) {
-    event.preventDefault();
-    if (active().mailPreview?.id) $('[data-mail-back]').click();
-    else if (active().mailPreview) closeMailPreview(active());
-    else focusView('document');
-    return;
-  }
-  if (event.key === 'Escape' && active()?.expanded) { active().expanded = ''; update(); requestAnimationFrame(fitTerminal); }
 }, true);
+
+// Views with their own DOM key handlers get the first opportunity to use
+// the event. Then try the visible panes in PATH order without moving focus.
+document.addEventListener('keydown', event => {
+  if (keysBlocked(event)) return;
+  const tab = active();
+  if (event.key === 'Escape' && event.target.closest('[data-panel="yhwh-chat"], #inbox-view')) {
+    event.preventDefault();
+    if (tab.focusView === 'inbox' && tab.mailPreview?.id) $('[data-mail-back]').click();
+    else if (tab.focusView === 'inbox' && tab.mailPreview) closeMailPreview(tab);
+    else focusView('document', true);
+    return;
+  }
+  if (ownsNativeKey(event)) {
+    // Find remains available from the PDF's page number and zoom controls.
+    if (tab.viewer && tab.file.viewer === 'pdf' && tab.viewer.root.contains(event.target)
+        && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && tab.viewer.handleKey(event)) event.preventDefault();
+    return;
+  }
+  const combo = fromEvent(event);
+  for (const pane of panePath(tab, event.target)) {
+    const binding = matchKey(tab.config.keys?.bindings || [], combo, pane.context);
+    if (binding?.when && binding.kind !== 'disabled') {
+      dispatchBinding(event, binding, tab, pane.context);
+      return;
+    }
+    const target = pane.root.contains(event.target) ? event.target : null;
+    const handled = pane.name === 'files' ? handleFilesKey(event, target?.closest('#file-list') ? target : null)
+      : pane.name === 'document' && tab.viewer?.handleKey(event);
+    if (handled) { event.preventDefault(); return; }
+  }
+  if (event.key === 'Escape' && tab.expanded) {
+    tab.expanded = ''; update(); restoreFocus(tab); requestAnimationFrame(fitTerminal);
+  }
+});
 
 document.addEventListener('keyup', event => document.body.classList.toggle('mod-follow', event.ctrlKey || event.metaKey));
 window.addEventListener('blur', () => document.body.classList.remove('mod-follow'));

@@ -15,6 +15,7 @@ import { canonical, fromEvent, match as matchKey } from '../../../lib/key-names.
 import panelKeys from '../../../etc/default/panel-keys.json';
 import { showHotkeys } from './hotkeys.js';
 import { mountViewer } from './viewers.js';
+import { imageName } from '../../../lib/file-type.cjs';
 import { registerWheelZoom } from './wheel-zoom.js';
 import { installFileDrag } from './file-drag.js';
 import { fileIcons } from './file-icons.js';
@@ -87,16 +88,30 @@ const currentEnergy = (config = active()?.config) => temporaryEnergy ?? edition.
 const currentLevel = () => levelAt(currentEnergy());
 const nextLevelAside = createLevelAsides();
 const address = (value, nameIndex = 0) => addressCopy(value, currentLevel(), nameIndex);
-const closedTabs = [];
+const closedTabs = [], recentTabs = [];
 const keyModules = new Map();
-function keyContext(target = document.activeElement, combo) {
-  if ($('#file-list').contains(target) || (['ctrl/1', 'ctrl/2'].includes(combo) && $('#files').contains(target))) return 'files';
-  return $('#terminals').contains(target) ? 'terminal' : target?.closest?.('.cm-editor') ? 'editor' : '';
+function promote(path, name) {
+  const index = path.indexOf(name);
+  if (index !== -1) path.splice(index, 1);
+  path.unshift(name);
 }
-function bindingFor(event) {
-  const combo = fromEvent(event), context = keyContext(event.target, combo);
-  const config = active()?.config;
-  if (!config) return;
+const visible = element => element?.getClientRects().length > 0;
+function panePath(tab, target) {
+  if (!tab) return [];
+  const view = tab.focusView;
+  const center = view === 'document' ? $('#document') : view === 'inbox' ? $('#inbox-view')
+    : view === 'chat' ? chatPanel?.element : view === tab.pluginView?.id ? tab.pluginView.element : null;
+  const panes = [
+    { name: view, root: center, context: view === 'document'
+      ? (tab.viewer ? tab.file.viewer : tab.editor && tab.file?.mode !== 'reading' ? 'editor' : 'document')
+      : view },
+    { name: 'files', root: $('#files'), context: 'files' },
+    { name: 'terminal', root: $('#terminal-panel'), context: 'terminal' },
+  ].filter(pane => visible(pane.root));
+  const origin = panes.find(pane => pane.root.contains(target));
+  return [...new Set([origin, ...tab.focusPath.map(name => panes.find(pane => pane.name === name)), ...panes].filter(Boolean))];
+}
+function bindingFor(config, combo, context) {
   const binding = matchKey(config.keys?.bindings || [], combo, context);
   if (context === 'editor' && combo === 'ctrl/b' && active().file?.language === 'markdown'
     && binding?.command === 'toggle-terminal' && !binding.when && (boot.interface === 'mobile'
@@ -110,9 +125,8 @@ function bindingFor(event) {
     || context === 'editor' && binding?.command === 'parent')) return;
   return binding;
 }
-async function executeBinding(binding) {
+async function executeBinding(binding, tab, focus) {
   if (binding.kind === 'disabled') return;
-  const tab = active(), focus = keyContext(document.activeElement, binding.combo);
   if (boot.interface === 'mobile' && binding.kind === 'js') {
     if (focus === 'files' && binding.command === 'tab-1') return run('files-view-icons');
     if (focus === 'files' && binding.command === 'tab-2') return run('files-view-list');
@@ -229,7 +243,7 @@ async function newTab(directory = active()?.cwd || boot.home, guest) {
   let state;
   try { state = guest ? await call('universe:go', id, guest.tabId, directory, guest.options) : await call('focus:new', id, directory); }
   catch (error) { startingTerminals.delete(id); pendingTerminal.delete(id); throw error; }
-  const tab = { id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', selected: new Set(), folders: new Map(), filesView: 'list', history: [state.cwd], historyIndex: 0, showFiles: state.config.values.file_manager !== 'false', showTerminal: state.config.values.terminal === 'true', expanded: '', panelSizes: {} };
+  const tab = { id, ...state, file: null, markdownEditMode: 'live', focusView: 'document', focusPath: [], focusRevision: 0, selected: new Set(), folders: new Map(), filesView: 'list', history: [state.cwd], historyIndex: 0, showFiles: state.config.values.file_manager !== 'false', showTerminal: state.config.values.terminal === 'true', expanded: '', panelSizes: {} };
   tab.document = document.createElement('section'); tab.document.className = 'document-content'; tab.document.tabIndex = -1; tab.document.dataset.tab = id;
   $('#documents').append(tab.document);
   tab.terminalElement = document.createElement('div'); tab.terminalElement.className = 'terminal-instance'; tab.terminalElement.dataset.tab = id;
@@ -257,10 +271,6 @@ function createTerminal(tab, id = randomUUID(), guest = false) {
   const fit = new FitAddon(); terminal.loadAddon(fit); terminal.open(element);
   const session = { id, terminal, fit, element, cwd: tab.cwd, guest };
   terminal.onData(data => bridge.terminal('write', { id, data }));
-  terminal.attachCustomKeyEventHandler(event => {
-    const binding = bindingFor(event);
-    return !binding || binding.kind === 'disabled';
-  });
   tab.terminals.push(session);
   tab.terminalId = id; tab.terminal = terminal; tab.fit = fit;
   return session;
@@ -286,8 +296,9 @@ async function startTerminal(tab) {
   return session;
 }
 function focusTerminal(tab = active()) {
+  const revision = tab.focusRevision;
   requestAnimationFrame(() => {
-    if (active() !== tab || $('#terminal-panel').hidden || document.querySelector('dialog[open]')) return;
+    if (active() !== tab || tab.focusRevision !== revision || !visible($('#terminal-panel')) || document.querySelector('dialog[open]')) return;
     if (window.YHWH?.initial?.focusTerminal()) return;
     fitTerminal(); tab.terminal?.focus();
   });
@@ -300,11 +311,12 @@ async function closeTerminal(id = active()?.terminalId, exited = false) {
   const tab = tabs.find(item => item.terminals.some(session => session.id === id)); if (!tab) return;
   const index = tab.terminals.findIndex(item => item.id === id), session = tab.terminals[index];
   if (!exited) await call('terminal:close', tab.id, id);
+  const restore = active() === tab && panePath(tab, document.activeElement)[0]?.name === 'terminal';
   session.terminal.dispose(); session.element.remove(); tab.terminals.splice(index, 1);
   tab.terminalId = null; tab.terminal = null; tab.fit = null;
   if ($('#terminals').hidden && active() === tab) return;
   tab.showTerminal = false; if (tab.expanded === 'terminal') tab.expanded = '';
-  if (active() === tab) { update(); if (tab.lastFocus === 'terminal') restoreAfterTerminal(tab); }
+  if (active() === tab) { update(); if (restore) restoreFocus(tab); }
 }
 function levelLabel(level) {
   return level.id === 'dawkins' ? level.label : `YHWH level ${level.label}${level.edition ? ` · ${level.edition}` : ''}`;
@@ -339,6 +351,7 @@ function activate(id) {
     if (document.activeElement === $('#file-title')) $('#file-title').blur();
   }
   activeId = id;
+  promote(recentTabs, id);
   for (const tab of tabs) { tab.document.hidden = tab.id !== id; tab.terminalElement.hidden = tab.id !== id; }
   $('#file-filter').value = tab.filesFilter || '';
   update();
@@ -346,11 +359,9 @@ function activate(id) {
   requestAnimationFrame(() => fitTerminal());
   if (active().focusView === 'inbox') renderInbox();
   emit('focus', active());
+  const revision = tab.focusRevision;
   requestAnimationFrame(() => {
-    if (active() !== tab || document.querySelector('dialog[open]')) return;
-    if (tab.lastFocus === 'terminal' && !$('#terminal-panel').hidden) focusTerminal(tab);
-    else if (tab.lastFocus === 'files' && !$('#navigation-area').hidden) $('#file-list').focus();
-    else if (boot.interface !== 'mobile') focusCurrent(tab);
+    if (tab.focusRevision === revision) restoreFocus(tab);
   });
 }
 function tabTitles() {
@@ -450,8 +461,11 @@ function setFilesView(view) {
   list.focus({ preventScroll: true });
   list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
 }
-function restoreAfterTerminal(tab) {
-  if (tab.lastNonTerminalFocus === 'files' && !$('#navigation-area').hidden) $('#file-list').focus();
+function restoreFocus(tab) {
+  if (active() !== tab || document.querySelector('dialog[open]')) return;
+  const first = panePath(tab)[0]?.name;
+  if (first === 'files') $('#file-list').focus({ preventScroll: true });
+  else if (first === 'terminal') focusTerminal(tab);
   else focusCurrent(tab);
 }
 function focusCurrent(tab = active()) {
@@ -460,14 +474,18 @@ function focusCurrent(tab = active()) {
   if (tab.focusView === 'inbox') { $('#inbox-view').querySelector('button')?.focus(); return; }
   if (tab.pluginView?.id === tab.focusView) { tab.pluginView.element.focus({ preventScroll: true }); return; }
   if (tab.focusView !== 'document') return;
-  if (tab.file?.mode === 'reading') tab.document.querySelector('.reading-view').focus({ preventScroll: true });
+  if (tab.viewer) tab.viewer.root.focus({ preventScroll: true });
+  else if (tab.file?.mode === 'reading') tab.document.querySelector('.reading-view').focus({ preventScroll: true });
   else if (tab.editor && boot.interface !== 'mobile') tab.editor.focus();
   else tab.document.focus({ preventScroll: true });
 }
-function focusView(view) {
-  active().focusView = view; update();
+function focusView(view, restore = false) {
+  const tab = active();
+  tab.focusView = view; update();
   if (view === 'inbox') renderInbox();
-  emit('view', active()); focusCurrent();
+  emit('view', tab);
+  if (restore) restoreFocus(tab);
+  else focusCurrent(tab);
 }
 
 function panelSize(panel) {
@@ -507,8 +525,7 @@ async function moveSplit({ panel, step, incremental }) {
   if (next === 2 || (wasFocused && next === 0)) {
     if (next === 2) {
       if (files) $('#file-list').focus(); else focusTerminal(tab);
-    } else if (files) focusCurrent(tab);
-    else restoreAfterTerminal(tab);
+    } else restoreFocus(tab);
   }
 }
 function update() {
@@ -531,6 +548,9 @@ function update() {
     if (active() === tab && !terminalPanel.hidden) fitTerminal();
   });
   $('#workspace').dataset.expanded = tab.expanded;
+  for (const item of tabs) {
+    if (item !== tab || view !== 'document' || tab.expanded) item.viewer?.hide();
+  }
   $('#title-row').hidden = !tab.file;
   if (document.activeElement !== $('#file-title')) $('#file-title').value = tab.file?.name || '';
   $('#dirty-indicator').textContent = tab.autosaveError ? 'Autosave paused · unsaved' : tab.dirty ? ui("unsaved") : '';
@@ -740,7 +760,7 @@ async function mayReplace(tab) {
   if (choice === 0) { await save(tab); return true; }
   return choice === 1;
 }
-function clearDocument(tab) { tab.initialView = null; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewerCleanup?.(); tab.viewerCleanup = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
+function clearDocument(tab) { tab.initialView = null; tab.customTitle = null; tab.welcomeLevel = undefined; clearTimeout(tab.autosaveTimer); tab.viewer?.dispose(); tab.viewer = null; tab.editor?.destroy(); tab.editor = null; tab.document.innerHTML = ''; }
 async function pdfAction(file) {
   const preference = file.config.values.pdf_open;
   if (['preview', 'external'].includes(preference)) return preference;
@@ -760,14 +780,15 @@ async function pdfAction(file) {
 async function openFile(filename, tab = active(), options = {}) {
   if (options.external) { await call('file:external', filename); return true; }
   let current = beginFileOpen(tab);
+  let revision = tab.focusRevision;
   const file = await call('file:read', filename);
   if (!current()) return false;
   if (tab.file?.path === file.path && !options.reload) {
     tab.focusView = 'document'; tab.expanded = '';
-    if (tab === active()) { update(); focusCurrent(tab); }
+    if (tab === active()) { update(); if (revision === tab.focusRevision) focusCurrent(tab); }
     emit('open', tab.file); return true;
   }
-  const action = file.kind === 'text' ? 'preview' : file.kind === 'pdf' ? await pdfAction(file) : 'external';
+  const action = file.kind === 'pdf' ? await pdfAction(file) : file.kind === 'binary' ? 'external' : 'preview';
   if (action === 'cancel') return false;
   if (action === 'external') { await call('file:external', file.path); return true; }
   if (!current()) return false;
@@ -775,6 +796,7 @@ async function openFile(filename, tab = active(), options = {}) {
   if (options.newTab) {
     tab = await newTab(filenameParent);
     current = beginFileOpen(tab);
+    revision = tab.focusRevision;
   } else if (!await mayReplace(tab) || !current()) return false;
   if (options.reload) Object.assign(file, await call('file:read', filename));
   if (!current()) return false;
@@ -805,23 +827,32 @@ async function openFile(filename, tab = active(), options = {}) {
     }, (line, column) => { if (tab.id === activeId) $('#cursor-position').textContent = ui("ln-col", line, column); }, followLink);
     if (tab.file !== file || !tabs.includes(tab)) { editor.destroy(); return false; }
     tab.editor = editor;
-  } else if (file.kind === 'pdf') {
+  } else {
     tab.document.replaceChildren();
-    tab.viewerCleanup = await mountViewer(tab.document, file);
-  }
-  else {
-    tab.document.innerHTML = ui("-this-format-opens-in-your-desktop-s-default-app", escape(file.name), escape(file.mime), humanSize(file.size));
-    if (boot.interface === 'mobile') {
-      tab.document.querySelector('.binary-view p:last-of-type').textContent = 'Open or share this file in another app.';
-      tab.document.querySelector('[data-command="open-external"]').textContent = 'Open or share';
-    }
+    tab.viewer = mountViewer(tab.document, file, {
+      source: file.url || bridge.fileURL?.(file.path),
+      mobile: boot.interface === 'mobile',
+      external: () => call('file:external', file.path).catch(error => notice(error.message)),
+      adjacent: {
+        async list() {
+          const entries = await call('directory:list', tab.id, parent(file.path));
+          const images = entries.filter(entry => !entry.directory && (entry.path === file.path || imageName(entry.name)))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+          const index = images.findIndex(entry => entry.path === file.path);
+          return index < 0 ? [] : [images[index - 1]?.path, images[index + 1]?.path];
+        },
+        open: path => openFile(path, tab, { keepDirectory: true }),
+      },
+    });
   }
   tab.expanded = '';
   tab.document.dataset.language = file.language; tab.document.dataset.mode = file.mode;
   if (tab.id === activeId) {
     update();
-    if (options.edit) tab.editor?.focus();
-    else focusCurrent(tab);
+    if (revision === tab.focusRevision || tab.document.contains(document.activeElement) || document.activeElement === document.body) {
+      if (options.edit && tab.editor) tab.editor.focus();
+      else focusCurrent(tab);
+    }
   }
   emit('open', file); return true;
 }
@@ -878,13 +909,14 @@ async function closeTab(id = activeId) {
     tab.document.remove();
     tab.terminalElement.remove();
     tabs.splice(index, 1);
+    recentTabs.splice(recentTabs.indexOf(id), 1);
     if (!tabs.length) {
       try { await newTab(tab.cwd); }
       catch (error) {
         if (tab.cwd === boot.home) throw error;
         if (!tabs.length) await newTab(boot.home);
       }
-    } else if (activeId === id) activate(tabs[Math.min(index, tabs.length - 1)].id);
+    } else if (activeId === id) activate(recentTabs[0]);
     else update();
     emit('close', { id });
   } finally { tab.closing = false; }
@@ -1730,7 +1762,7 @@ function showFocusView(id, options = {}) {
   const element = document.createElement('div');
   element.className = 'workspace-focus-view';
   element.tabIndex = -1;
-  const close = () => { if (active() === tab && tab.focusView === id) focusView('document'); };
+  const close = () => { if (active() === tab && tab.focusView === id) focusView('document', true); };
   tab.pluginView = { id, element };
   $('#center-panels').append(element);
   try { tab.pluginView.cleanup = view.mount(element, { ...options, tab: tab.id, close }); }
@@ -1835,9 +1867,19 @@ const definitions = [
     const content = tab.editor.state.doc.toString();
     await call('file:save', filename, content, null, true); tab.dirty = false; await openFile(filename, tab);
   }],
-  ['toggle-files', ui("toggle-file-manager"), "Ctrl+Shift+E", () => { const tab = active(); tab.showFiles = !tab.showFiles; tab.expanded = ''; update(); if (tab.showFiles) $('#file-list').focus(); else focusCurrent(tab); requestAnimationFrame(fitTerminal); }],
+  ['toggle-files', ui("toggle-file-manager"), "Ctrl+Shift+E", () => {
+    const tab = active(), restore = panePath(tab, document.activeElement)[0]?.name === 'files';
+    tab.showFiles = !tab.showFiles; tab.expanded = ''; update();
+    if (tab.showFiles) $('#file-list').focus(); else if (restore) restoreFocus(tab);
+    requestAnimationFrame(fitTerminal);
+  }],
   ['expand-files', ui("expand-file-manager"), ui("ctrl-d"), () => { const tab = active(); tab.expanded = tab.expanded === 'files' ? '' : 'files'; tab.showFiles = true; update(); $('#file-list').focus(); requestAnimationFrame(fitTerminal); }],
-  ['toggle-terminal', ui("toggle-terminal"), 'Ctrl+B / Ctrl+` / Ctrl+Shift+`', async () => { const tab = active(); tab.expanded = ''; if (!tab.showTerminal) await revealTerminal(tab); else { tab.showTerminal = false; update(); restoreAfterTerminal(tab); } }],
+  ['toggle-terminal', ui("toggle-terminal"), 'Ctrl+B / Ctrl+` / Ctrl+Shift+`', async () => {
+    const tab = active(), restore = panePath(tab, document.activeElement)[0]?.name === 'terminal';
+    tab.expanded = '';
+    if (!tab.showTerminal) await revealTerminal(tab);
+    else { tab.showTerminal = false; update(); if (restore) restoreFocus(tab); }
+  }],
   ['close-terminal', 'Close terminal', '', () => closeTerminal()],
   ['expand-terminal', ui("expand-terminal"), ui("ctrl-shift-b"), async () => { const tab = active(), expanded = tab.expanded; movePanel('terminal', 'bottom'); await revealTerminal(tab); tab.expanded = expanded === 'terminal' ? '' : 'terminal'; update(); fitTerminal(); focusTerminal(tab); }],
   ['terminal-bottom', 'Dock terminal below document', '', async () => { movePanel('terminal', 'bottom'); active().expanded = ''; await revealTerminal(); }],
@@ -1859,7 +1901,15 @@ const definitions = [
   ['root-directory', 'Root directory', '', () => { const tab = active(); return navigateFiles(tab.worldRoot || tab.systemRoot, tab); }],
   ['back', ui("back"), ui("alt-left"), async () => { const tab = active(); if (tab.historyIndex > 0) { tab.historyIndex--; await navigateFiles(tab.history[tab.historyIndex], tab, false); } }],
   ['forward', ui("forward"), ui("alt-right"), async () => { const tab = active(); if (tab.historyIndex < tab.history.length - 1) { tab.historyIndex++; await navigateFiles(tab.history[tab.historyIndex], tab, false); } }],
-  ['location', 'Clear focused terminal / edit location', ui("ctrl-l"), () => { if (keyContext() === 'terminal' && !$('#terminal-panel').hidden && !$('#terminals').hidden && active().terminalId) { active().terminal?.clear(); active().terminal?.focus(); bridge.terminal('write', { id: active().terminalId, data: '\x0c' }); return; } active().showFiles = true; update(); $('#location').focus(); $('#location').select(); }],
+  ['location', 'Clear terminal / edit location', ui("ctrl-l"), () => {
+    const tab = active();
+    if (visible($('#terminals')) && tab.terminalId) {
+      tab.terminal?.clear();
+      bridge.terminal('write', { id: tab.terminalId, data: '\x0c' });
+      return;
+    }
+    tab.showFiles = true; update(); $('#location').focus(); $('#location').select();
+  }],
   ['refresh', ui("refresh-directory-and-configuration"), ui("f5"), () => refresh()],
   ['toggle-hidden', ui("toggle-hidden-files"), ui("ctrl-h-in-files-"), async () => { const tab = active(); await call('settings:save', { show_hidden: tab.config.values.show_hidden === 'true' ? 'false' : 'true' }, tab.cwd); await refresh(); }],
   ['view-mode', 'Toggle Reading / editing or format code', 'Ctrl/Alt+R', viewMode],
@@ -2154,7 +2204,7 @@ function progressWalk(id) {
 let chatPanel, chatView;
 async function showChat() {
   if (currentLevel().energy < 80) return;
-  if (active().focusView === 'chat') { focusView('document'); return; }
+  if (active().focusView === 'chat') { focusView('document', true); return; }
   if (!chatPanel) {
     chatPanel = addPanel({ id: 'yhwh-chat', title: 'Conversation', area: 'center', render(element) {
       chatView = mountChat(element, { active, address, level: currentLevel, energy: currentEnergy, call, notice,
@@ -2430,17 +2480,16 @@ function iconRowStep(rows, current, direction) {
   }
   return best;
 }
-$('#file-list').onkeydown = event => {
-  if (event.target.closest('button') && ['Enter', ' '].includes(event.key)) return;
+function handleFilesKey(event, target) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const rows = [...$('#file-list').querySelectorAll('[data-path]')], tab = active();
   const current = rows.findIndex(row => tab.selected.has(row.dataset.path));
-  const row = event.target.closest('[data-path]') || rows[current];
-  const control = event.ctrlKey || event.metaKey;
+  const row = target?.closest('[data-path]') || rows[current];
   const icons = tab.filesView === 'icons';
   const vertical = ['ArrowDown', 'ArrowUp'].includes(event.key);
   let action, selection;
   if (event.key === 'ArrowRight' && event.shiftKey && rows[current]?.dataset.directory === 'true' && rows[current].dataset.parent !== 'true') action = () => toggleFolder(rows[current], true);
-  else if (event.key === 'ArrowLeft' && !event.altKey && !control && tab.folders.get(row?.dataset.path)?.open) action = () => toggleFolder(row, false);
+  else if (event.key === 'ArrowLeft' && tab.folders.get(row?.dataset.path)?.open) action = () => toggleFolder(row, false);
   else if (event.key === 'Home') selection = rows[0];
   else if (event.key === 'End') selection = rows.at(-1);
   else if (vertical && icons) selection = iconRowStep(rows, current, event.key === 'ArrowDown' ? 1 : -1);
@@ -2453,7 +2502,7 @@ $('#file-list').onkeydown = event => {
     if (!event.repeat) action = () => openFileSelection(rows.filter(row => tab.selected.has(row.dataset.path)), tab);
   } else if (event.key === 'ArrowRight') {
     if (rows[current]) action = () => openFileRow(rows[current], tab);
-  } else if (!control && !event.altKey && event.key.length === 1) {
+  } else if (target && event.key.length === 1) {
     typeAhead += event.key.toLowerCase(); clearTimeout(typeTimer); typeTimer = setTimeout(() => typeAhead = '', 700);
     selection = rows.find(row => row.querySelector('.file-name').textContent.toLowerCase().startsWith(typeAhead));
   } else return;
@@ -2462,8 +2511,9 @@ $('#file-list').onkeydown = event => {
     tab.selected = new Set([selection.dataset.path]); renderFiles();
     $('#file-list').querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
   }
-  event.preventDefault(); if (action) Promise.resolve().then(action).catch(error => notice(error.message));
-};
+  if (action) Promise.resolve().then(action).catch(error => notice(error.message));
+  return true;
+}
 $('#location-form').onsubmit = event => {
   event.preventDefault();
   const tab = active();

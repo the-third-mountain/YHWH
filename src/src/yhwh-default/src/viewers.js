@@ -1,140 +1,242 @@
+import { mountPDF } from './pdf-viewer.js';
 import { registerWheelZoom } from './wheel-zoom.js';
 
-// Shared, read-only PDF preview. PDF scripts are never run.
-export async function mountViewer(host, file) {
-  const root = document.createElement('section'); root.className = `file-viewer viewer-${file.viewer}`; host.append(root);
-  const heading = document.createElement('p'); heading.className = 'viewer-status'; heading.textContent = 'Loading preview…'; root.append(heading);
-  let disposed = false, release = () => {};
-  const cleanup = () => { disposed = true; release(); root.remove(); };
-  // Return cleanup immediately, including while a library or document loads.
-  (async () => {
-    if (file.viewer === 'pdf') {
-      const pdfjs = await import('pdfjs-dist/build/pdf.mjs'); if (disposed) return;
-      pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-      const task = pdfjs.getDocument({ data: new Uint8Array(file.bytes), isEvalSupported: false,
-        cMapUrl: new URL('./pdf/cmaps/', import.meta.url).href, cMapPacked: true,
-        standardFontDataUrl: new URL('./pdf/standard_fonts/', import.meta.url).href,
-        wasmUrl: new URL('./pdf/wasm/', import.meta.url).href,
-      });
-      let renderTask, generation = 0, observer;
-      release = () => { generation++; observer?.disconnect(); renderTask?.cancel(); task.destroy().catch(() => {}); };
-      const pdf = await task.promise; if (disposed) return;
-      const tools = document.createElement('div'); tools.className = 'viewer-tools';
-      const previous = document.createElement('button'); previous.textContent = '←'; previous.setAttribute('aria-label', 'Previous PDF page');
-      const next = document.createElement('button'); next.textContent = '→'; next.setAttribute('aria-label', 'Next PDF page');
-      const pageInput = document.createElement('input'); pageInput.type = 'number'; pageInput.min = 1; pageInput.max = pdf.numPages; pageInput.value = 1; pageInput.setAttribute('aria-label', 'PDF page');
-      const count = document.createElement('span'); count.textContent = `/ ${pdf.numPages}`;
-      const zoom = document.createElement('select'); zoom.setAttribute('aria-label', 'PDF zoom');
-      for (const value of [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]) {
-        zoom.add(new Option(`${Math.round(value * 100)}%`, value));
-      }
-      zoom.value = '1';
-      tools.append(previous, pageInput, count, next, zoom); root.append(tools);
-      const scroller = document.createElement('div'); scroller.className = 'pdf-pages'; scroller.tabIndex = 0;
-      scroller.setAttribute('role', 'region'); scroller.setAttribute('aria-label', 'PDF pages'); root.append(scroller);
-      const first = await pdf.getPage(1); if (disposed) return;
-      const initialSize = first.getViewport({ scale: 1 });
-      const pages = Array.from({ length: pdf.numPages }, (_, index) => {
-        const element = document.createElement('figure'); element.className = 'pdf-page'; element.dataset.page = index + 1;
-        element.setAttribute('aria-label', `Page ${index + 1}`);
-        const placeholder = document.createElement('div'); placeholder.className = 'pdf-page-image';
-        const text = document.createElement('details'), summary = document.createElement('summary'), content = document.createElement('pre');
-        summary.textContent = `Page ${index + 1} text`; text.append(summary, content); element.append(placeholder, text); scroller.append(element);
-        return { element, placeholder, content, size: initialSize, rendered: false };
-      });
-      let current = 1, scale, pixelRatio, drawing = false, pending = false;
-      function controls() {
-        pageInput.value = current; previous.disabled = current === 1; next.disabled = current === pdf.numPages;
-      }
-      function sizePage(item) {
-        item.element.style.width = `${item.size.width * scale}px`;
-        item.placeholder.style.height = `${item.size.height * scale}px`;
-      }
-      function visiblePages() {
-        const bounds = scroller.getBoundingClientRect();
-        return pages.filter(item => { const box = item.element.getBoundingClientRect(); return box.bottom > bounds.top && box.top < bounds.bottom; });
-      }
-      // Render only the visible pages and their immediate neighbors, serially.
-      // Evict distant canvases so scrolling a large document has bounded memory.
-      async function draw() {
-        pending = true; if (drawing) return; drawing = true;
-        try {
-          while (pending && !disposed) {
-            pending = false;
-            const visible = visiblePages();
-            const start = Math.max(0, pages.indexOf(visible[0]) - 1), end = Math.min(pages.length, pages.indexOf(visible.at(-1)) + 2);
-            const wanted = new Set(pages.slice(start, end));
-            for (const item of pages) if (item.rendered && !wanted.has(item)) {
-              item.placeholder.replaceChildren(); item.rendered = false;
-            }
-            for (const item of wanted) {
-              if (item.rendered) continue;
-              const mine = generation, number = pages.indexOf(item) + 1;
-              const page = await pdf.getPage(number); if (disposed || mine !== generation) { pending = true; break; }
-              item.size = page.getViewport({ scale: 1 }); sizePage(item);
-              const ratio = Math.min(pixelRatio, Math.sqrt(16000000 / (item.size.width * item.size.height * scale * scale)));
-              const viewport = page.getViewport({ scale: scale * ratio }), canvas = document.createElement('canvas');
-              canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-              canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${file.name}, page ${number}`);
-              renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
-              try { await renderTask.promise; }
-              catch (error) { if (error.name !== 'RenderingCancelledException') throw error; }
-              if (disposed || mine !== generation) { pending = true; break; }
-              item.placeholder.replaceChildren(canvas); item.rendered = true;
-              item.content.textContent = (await page.getTextContent()).items.map(part => part.str + (part.hasEOL ? '\n' : ' ')).join('');
-              page.cleanup(); heading.hidden = true;
-            }
-          }
-        } finally { drawing = false; }
-      }
-      const redraw = () => draw().catch(error => { if (!disposed) { heading.hidden = false; heading.textContent = error.message; } });
-      const scrollUnit = () => scroller.getBoundingClientRect().width / scroller.offsetWidth;
-      function goTo(number) {
-        current = Math.max(1, Math.min(pdf.numPages, Math.trunc(number) || 1));
-        const element = pages[current - 1].element;
-        scroller.scrollTop += (element.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / scrollUnit() - 8;
-        controls(); redraw();
-      }
-      scroller.onscroll = () => {
-        const visible = visiblePages();
-        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) current = pdf.numPages;
-        else if (visible.length) current = pages.indexOf(visible[0]) + 1;
-        controls(); redraw();
+function button(label, action, text = label) {
+  const control = document.createElement('button');
+  control.type = 'button';
+  control.textContent = text;
+  control.title = label;
+  control.setAttribute('aria-label', label);
+  control.onclick = action;
+  return control;
+}
+
+export function mountViewer(host, file, { source, external, adjacent, mobile }) {
+  const controller = new AbortController(), { signal } = controller;
+  const root = document.createElement('section');
+  root.className = `file-viewer viewer-${file.viewer}`;
+  root.tabIndex = -1;
+  root.setAttribute('aria-label', `${file.viewer === 'pdf' ? 'PDF' : file.viewer} viewer · ${file.name}`);
+  const tools = document.createElement('div');
+  tools.className = 'viewer-tools';
+  const heading = document.createElement('p');
+  heading.className = 'viewer-status';
+  heading.setAttribute('role', 'status');
+  heading.textContent = 'Loading preview…';
+  root.append(tools, heading);
+  host.append(root);
+
+  let handleKey, video, objectURL;
+  const error = message => {
+    if (signal.aborted) return;
+    heading.hidden = false;
+    heading.textContent = message;
+  };
+  function leaveFullscreen() {
+    root.classList.remove('viewer-fullscreen');
+    if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+  }
+  const toggleFullscreen = async () => {
+    if (document.fullscreenElement === root || root.classList.contains('viewer-fullscreen')) { leaveFullscreen(); return; }
+    try {
+      if (root.requestFullscreen) { await root.requestFullscreen(); if (signal.aborted) leaveFullscreen(); return; }
+      if (video?.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return; }
+    } catch {}
+    if (!signal.aborted) root.classList.add('viewer-fullscreen');
+  };
+  const actions = document.createElement('div');
+  actions.className = 'viewer-actions';
+  actions.append(button('Fullscreen', toggleFullscreen),
+    button(mobile ? 'Open or share' : 'Open in system app', external));
+  tools.append(actions);
+
+  if (file.viewer === 'pdf') {
+    mountPDF(root, file, { signal, heading, tools, setKeyHandler: fn => { handleKey = fn; }, button })
+      .catch(failure => error(`PDF preview unavailable. ${failure.message}`));
+  } else {
+    if (file.bytes) objectURL = URL.createObjectURL(new Blob([file.bytes], { type: file.mime }));
+    const url = source || objectURL;
+    if (!url) error('This file is too large for the browser preview. Use Open or share.');
+    else if (file.viewer === 'image') handleKey = mountImage(root, tools, url, file, heading, error, adjacent, signal);
+    else {
+      video = document.createElement('video');
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.setAttribute('aria-label', file.name);
+      video.onloadedmetadata = () => { heading.hidden = true; };
+      video.onerror = () => error('This video could not be played here. Try opening it in another app.');
+      root.append(video);
+      video.src = url;
+      const togglePlayback = () => {
+        if (video.paused) video.play().catch(() => error('Playback could not start.'));
+        else video.pause();
       };
-      previous.onclick = () => goTo(current - 1); next.onclick = () => goTo(current + 1);
-      pageInput.onchange = () => goTo(Number(pageInput.value));
-      function resize(pointer) {
-        if (!scroller.clientWidth) return;
-        const nextScale = Number(zoom.value) * Math.min(1, Math.max(100, scroller.clientWidth - 16) / initialSize.width);
-        const unit = scrollUnit();
-        const nextPixelRatio = Math.min((devicePixelRatio || 1) * unit, 2);
-        if (nextScale === scale && nextPixelRatio === pixelRatio) return;
-        const anchor = pointer && scale && visiblePages().find(({ element }) => element.getBoundingClientRect().bottom > pointer.clientY);
-        const before = anchor && anchor.element.getBoundingClientRect();
-        const previousScale = scale;
-        scale = nextScale;
-        pixelRatio = nextPixelRatio;
-        generation++; renderTask?.cancel();
-        for (const item of pages) { item.placeholder.replaceChildren(); item.rendered = false; sizePage(item); }
-        if (before) {
-          const after = anchor.element.getBoundingClientRect(), factor = scale / previousScale;
-          scroller.scrollLeft += (after.left - pointer.clientX + (pointer.clientX - before.left) * factor) / unit;
-          scroller.scrollTop += (after.top - pointer.clientY + (pointer.clientY - before.top) * factor) / unit;
-          redraw();
-        } else goTo(current);
-      }
-      registerWheelZoom(scroller, (direction, pointer) => {
-        const next = Math.max(0, Math.min(zoom.length - 1, zoom.selectedIndex + direction));
-        if (next === zoom.selectedIndex) return;
-        zoom.selectedIndex = next;
-        resize(pointer);
-      });
-      zoom.onchange = () => resize();
-      observer = new ResizeObserver(() => resize()); observer.observe(scroller);
-      resize();
+      const speed = document.createElement('select');
+      speed.setAttribute('aria-label', 'Playback speed');
+      for (const value of [.5, .75, 1, 1.25, 1.5, 2]) speed.add(new Option(`${value}×`, value));
+      speed.value = '1';
+      speed.onchange = () => { video.playbackRate = Number(speed.value); };
+      tools.prepend(speed);
+      video.ondblclick = toggleFullscreen;
+      handleKey = event => {
+        if (event.ctrlKey || event.metaKey || event.altKey || video.error) return false;
+        switch (event.key.toLowerCase()) {
+          case ' ':
+          case 'k': if (!event.repeat) togglePlayback(); break;
+          case 'arrowleft':
+          case 'arrowright':
+            if (!Number.isFinite(video.duration)) return false;
+            video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + (event.key === 'ArrowLeft' ? -5 : 5)));
+            break;
+          case 'arrowup':
+          case 'arrowdown': video.volume = Math.max(0, Math.min(1, video.volume + (event.key === 'ArrowUp' ? .05 : -.05))); break;
+          case 'm': if (!event.repeat) video.muted = !video.muted; break;
+          case 'f': if (!event.repeat) toggleFullscreen(); break;
+          default: return false;
+        }
+        return true;
+      };
     }
-  })().catch(error => {
-    if (!disposed) heading.textContent = `Preview unavailable: ${error.message}. Use File actions to open this file externally.`;
-  });
-  return cleanup;
+  }
+
+  return {
+    root,
+    handleKey(event) {
+      if (event.key === 'Escape' && root.classList.contains('viewer-fullscreen')) { leaveFullscreen(); return true; }
+      if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey &&
+          file.viewer !== 'pdf' && !event.repeat) { toggleFullscreen(); return true; }
+      return handleKey?.(event);
+    },
+    hide() { video?.pause(); leaveFullscreen(); },
+    dispose() {
+      controller.abort();
+      if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+      leaveFullscreen();
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      root.remove();
+    },
+  };
+}
+
+function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
+  const stage = document.createElement('div');
+  stage.className = 'image-stage';
+  const frame = document.createElement('div');
+  frame.className = 'image-frame';
+  const image = document.createElement('img');
+  image.alt = file.name;
+  image.draggable = false;
+  frame.append(image); stage.append(frame); root.append(stage);
+  const previous = button('Previous image', () => step(-1), '←');
+  const next = button('Next image', () => step(1), '→');
+  previous.disabled = next.disabled = true;
+  const zoom = button('Actual size', () => layout(scale === fitScale() ? 1 : null), 'Fit');
+  const dimensions = document.createElement('span');
+  dimensions.className = 'viewer-dimensions';
+  const imageTools = [
+    previous, next, button('Zoom out', () => changeZoom(-1), '−'), zoom,
+    button('Zoom in', () => changeZoom(1), '+'), button('Rotate left', () => rotate(-90), '↶'),
+    button('Rotate right', () => rotate(90), '↷'), dimensions,
+  ];
+  tools.prepend(...imageTools);
+
+  let angle = 0, manualScale = null, scale = 1, neighbors = [], changing = false;
+  const sideways = () => angle % 180 !== 0;
+  const width = () => sideways() ? image.naturalHeight : image.naturalWidth;
+  const height = () => sideways() ? image.naturalWidth : image.naturalHeight;
+  const fitScale = () => Math.min(1, stage.clientWidth / width(), stage.clientHeight / height());
+  function layout(value = manualScale, pointer) {
+    if (!image.naturalWidth || !stage.clientWidth || !stage.clientHeight) return;
+    const before = frame.getBoundingClientRect();
+    const old = scale;
+    manualScale = value;
+    scale = value ?? fitScale();
+    frame.style.width = `${width() * scale}px`;
+    frame.style.height = `${height() * scale}px`;
+    image.style.width = `${image.naturalWidth * scale}px`;
+    image.style.height = `${image.naturalHeight * scale}px`;
+    image.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+    zoom.textContent = value == null ? 'Fit' : `${Math.round(scale * 100)}%`;
+    const label = value == null ? 'Actual size' : 'Fit image';
+    zoom.title = label;
+    zoom.setAttribute('aria-label', label);
+    if (pointer && old) {
+      const after = frame.getBoundingClientRect(), factor = scale / old;
+      const unit = stage.getBoundingClientRect().width / stage.offsetWidth;
+      stage.scrollLeft += (after.left - pointer.clientX + (pointer.clientX - before.left) * factor) / unit;
+      stage.scrollTop += (after.top - pointer.clientY + (pointer.clientY - before.top) * factor) / unit;
+    }
+  }
+  function changeZoom(direction, pointer) {
+    const floor = Math.min(.05, fitScale());
+    layout(Math.max(floor, Math.min(16, scale * 1.25 ** direction)), pointer);
+  }
+  function rotate(delta) {
+    angle = (angle + delta + 360) % 360;
+    layout();
+  }
+  async function step(direction) {
+    const filename = neighbors[direction < 0 ? 0 : 1];
+    if (!filename || changing) return;
+    changing = true;
+    try { await adjacent.open(filename); }
+    catch (failure) { error(failure.message); }
+    finally { changing = false; }
+  }
+  adjacent.list().then(paths => {
+    if (signal.aborted) return;
+    neighbors = paths;
+    previous.disabled = !paths[0]; next.disabled = !paths[1];
+  }).catch(() => {});
+  registerWheelZoom(stage, changeZoom);
+  const observer = new ResizeObserver(() => layout());
+  observer.observe(stage);
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  image.onload = () => {
+    heading.hidden = true;
+    dimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight}`;
+    layout();
+  };
+  image.onerror = () => error('This image could not be displayed here. Try opening it in another app.');
+  image.src = url;
+
+  let pan;
+  stage.onpointerdown = event => {
+    if (event.pointerType === 'touch' || event.button !== 0 || !image.contains(event.target)
+      || (stage.scrollWidth <= stage.clientWidth && stage.scrollHeight <= stage.clientHeight)) return;
+    const unit = stage.getBoundingClientRect().width / stage.offsetWidth;
+    pan = { x: event.clientX + stage.scrollLeft * unit, y: event.clientY + stage.scrollTop * unit, unit };
+    stage.setPointerCapture(event.pointerId);
+  };
+  stage.onpointermove = event => {
+    if (!pan) return;
+    stage.scrollLeft = (pan.x - event.clientX) / pan.unit;
+    stage.scrollTop = (pan.y - event.clientY) / pan.unit;
+  };
+  stage.onlostpointercapture = () => { pan = null; };
+
+  return event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    switch (event.key) {
+      case 'ArrowLeft': case 'ArrowRight': {
+        const direction = event.key === 'ArrowLeft' ? -1 : 1;
+        if (event.shiftKey) stage.scrollLeft += direction * 60;
+        else if (!neighbors[direction < 0 ? 0 : 1]) return false;
+        else if (!event.repeat) step(direction);
+        break;
+      }
+      case 'ArrowUp': case 'ArrowDown':
+        if (stage.scrollHeight <= stage.clientHeight) return false;
+        stage.scrollTop += event.key === 'ArrowUp' ? -60 : 60; break;
+      case '+': case '=': changeZoom(1); break;
+      case '-': changeZoom(-1); break;
+      case '0': layout(null); break;
+      case '1': layout(1); break;
+      case 'r': rotate(90); break;
+      case 'R': rotate(-90); break;
+      default: return false;
+    }
+    return true;
+  };
 }

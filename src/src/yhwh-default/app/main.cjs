@@ -587,6 +587,7 @@ async function launch() {
     const target = await fs.realpath(await sourcePath(logical));
     const config = await configFor(target);
     const file = await files.read(target, config.values, config.languageRules);
+    if (file.kind === 'image' || file.kind === 'video') file.url = pathToFileURL(target).href;
     return { ...file, path: logical, name: path.basename(logical), linkPath: target === logical ? undefined : target, config };
   });
   handle('editor:language-rule', (filename, language, scope) => appendEditorRecord(ruleFile, languageRuleLine(path.resolve(filename), language, scope)));

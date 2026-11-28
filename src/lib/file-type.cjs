@@ -14,7 +14,8 @@ const mimeLanguages = {
   'text/x-java-source': 'java', 'text/x-ini': 'properties files',
   'text/x-systemd-unit': 'properties files', 'application/x-desktop': 'properties files',
 };
-const extensionMimes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon', pdf: 'application/pdf', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', ods: 'application/vnd.oasis.opendocument.spreadsheet', csv: 'text/csv', tsv: 'text/tab-separated-values' };
+const extensionMimes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', heif: 'image/heif', jxl: 'image/jxl', pdf: 'application/pdf', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime', mkv: 'video/x-matroska', avi: 'video/x-msvideo', mpeg: 'video/mpeg', mpg: 'video/mpeg', wmv: 'video/x-ms-wmv', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', ods: 'application/vnd.oasis.opendocument.spreadsheet', csv: 'text/csv', tsv: 'text/tab-separated-values' };
+const mediaViewer = type => type === 'image' || type === 'video';
 const shellFilename = /^(?:rc|\.?profile|\.?bash(?:rc|_profile|_login|_logout)|\.?zsh(?:rc|env|profile|login|logout)|\.xinitrc|\.xprofile|\.env(?:\..+)?)$/;
 
 function byMime(mime) {
@@ -77,9 +78,7 @@ function fileType(filename, prefix, config = {}, mime = '', languageRules = '') 
   }
   language = applyLanguageRules(languageRules, filename, mime || 'application/octet-stream', language);
   const viewer = mime === 'application/pdf' ? 'pdf' : mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : ['xlsx', 'xls', 'xlsm', 'ods'].includes(extension) || /spreadsheet|ms-excel/.test(mime) ? 'spreadsheet' : ['csv', 'tsv'].includes(extension) || ['text/csv', 'text/tab-separated-values'].includes(mime) ? 'table' : null;
-  // Attachments belong to the user's preferred application. PDF is the one
-  // optional in-app viewer; known source languages remain editable text.
-  const external = viewer ? viewer !== 'pdf' : !!mime && !['application/octet-stream', 'inode/x-empty', 'application/x-empty', 'application/x-zerosize'].includes(mime) && !mime.startsWith('text/') && detected === 'plain';
+  const external = viewer ? viewer !== 'pdf' && !mediaViewer(viewer) : !!mime && !['application/octet-stream', 'inode/x-empty', 'application/x-empty', 'application/x-zerosize'].includes(mime) && !mime.startsWith('text/') && detected === 'plain';
   return { mime: mime || 'application/octet-stream', language, viewer, external };
 }
-module.exports = { fileType };
+module.exports = { fileType, mediaViewer, imageName: name => extensionMimes[fileExtension(name)]?.startsWith('image/') || false };

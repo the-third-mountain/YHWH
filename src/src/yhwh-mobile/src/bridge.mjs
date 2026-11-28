@@ -33,7 +33,7 @@ export function normalize(input, cwd = HOME) {
 }
 const inside = (path, root) => root === '/' || path === root || path.startsWith(root + '/');
 const base64 = bytes => { let result = ''; for (let i = 0; i < bytes.length; i += 8192) result += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(result); };
-const mime = name => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', avif: 'image/avif' })[name.split('.').at(-1).toLowerCase()] || '';
+const mime = name => fileType(name, new Uint8Array()).mime;
 function version(stat, bytes) {
   let hash = 2166136261;
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619);
@@ -100,8 +100,13 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     if (stat.directory) throw new Error('Open a regular file.');
     const resolved = await config(path);
     const rules = await storage.loadText?.(ruleFile) || '';
-    const type = fileType(path, new Uint8Array(), resolved.values, mime(path), rules);
+    const type = fileType(path, new Uint8Array(), resolved.values, '', rules);
     const result = { ...stat, path, name: path.split('/').at(-1), ...type, config: resolved, kind: 'binary' };
+    if (type.viewer === 'image' || type.viewer === 'video') {
+      result.kind = type.viewer;
+      if (platform === 'web' && stat.size <= 64 * 1024 * 1024) result.bytes = await storage.read(path);
+      return result;
+    }
     if (type.external || (type.viewer === 'pdf' && resolved.values.pdf_open === 'external') || stat.size > (type.viewer === 'pdf' ? 64 : 16) * 1024 * 1024) return result;
     const bytes = await storage.read(path);
     Object.assign(result, fileType(path, bytes, resolved.values, mime(path), rules), { modified: version(stat, bytes) });

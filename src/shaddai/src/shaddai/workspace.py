@@ -60,10 +60,10 @@ PANEL_KEYS = {
     "terminal_collapse": ("Terminal down", "ctrl/down", "down", False),
     "files_expand": ("File manager right", "ctrl/right", "right", False),
     "files_collapse": ("File manager left", "ctrl/left", "left", False),
-    "terminal_grow": ("Resize terminal up", "ctrl/alt/shift/up", "up", True),
-    "terminal_shrink": ("Resize terminal down", "ctrl/alt/shift/down", "down", True),
-    "files_grow": ("Resize file manager right", "ctrl/alt/shift/right", "right", True),
-    "files_shrink": ("Resize file manager left", "ctrl/alt/shift/left", "left", True),
+    "terminal_grow": ("Resize terminal up", "ctrl/shift/up", "up", True),
+    "terminal_shrink": ("Resize terminal down", "ctrl/shift/down", "down", True),
+    "files_grow": ("Resize file manager right", "ctrl/shift/right", "right", True),
+    "files_shrink": ("Resize file manager left", "ctrl/shift/left", "left", True),
 }
 THEMES = {
     "dark": {
@@ -2182,19 +2182,25 @@ class Workspace:
                     keys.add(*stroke, filter=active)(lambda event, handler=handler: self.attempt(handler))
                 except ValueError:
                     continue  # The outer terminal has no prompt-toolkit key for this chord.
+        panel_overrides = {name: self.config.yhwh.values.get("key_" + name) for name in PANEL_KEYS}
+        panel_combos = {name: panel_overrides[name] or spec[1] for name, spec in PANEL_KEYS.items()}
         for name, (_, default, direction, incremental) in PANEL_KEYS.items():
-            value = self.config.yhwh.values.get("key_" + name)
-            combo = value or default
-            if not value and combo in prefix_keys:
-                continue
-            if stroke := self.prefix_key(combo):
-                def move(event, direction=direction, incremental=incremental):
-                    self.move_split(direction, incremental)
+            def move(event, direction=direction, incremental=incremental):
+                self.move_split(direction, incremental)
 
-                try:
-                    keys.add(*stroke, filter=~answering & ~Condition(lambda: self.quoted))(move)
-                except ValueError:
+            combos = [panel_combos[name]]
+            if incremental and not panel_overrides[name]:
+                alternate = default.replace("ctrl/shift/", "ctrl/alt/shift/")
+                if alternate not in panel_combos.values():
+                    combos.append(alternate)
+            for combo in combos:
+                if not panel_overrides[name] and combo in prefix_keys:
                     continue
+                if stroke := self.prefix_key(combo):
+                    try:
+                        keys.add(*stroke, filter=~answering & ~Condition(lambda: self.quoted))(move)
+                    except ValueError:
+                        continue
         def cut_line(event):
             buffer = self.tab.editor.buffer
             document = buffer.document

@@ -343,7 +343,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .warning { color: var(--gold) !important; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: #ffffff15; border-radius: 8px; }
-@media (max-width: 1000px) { .window-title { display: none; } .brand { flex: 1; } .navigation-area { width: 220px; } .welcome { padding-top: 30px; } .right-panels { max-width: 220px; } }
+@media (max-width: 1000px) { .window-title { display: none; } .brand { flex: 1; } .navigation-area { width: var(--drawer-width, 220px); } .welcome { padding-top: 30px; } .right-panels { max-width: 220px; } }
 @media (max-height: 700px) { .welcome { padding-top: 20px; } .welcome .logo-signature { --ld-size: 40px; } .welcome .paleo { font-size: 30px; } .welcome-actions { margin: 15px 0; } .welcome-bottom { margin-top: 5px; } }
 
 /* Quiet shell; larger type and controls that explain themselves. */

@@ -116,11 +116,14 @@ function bindingFor(config, combo, context) {
   if (context === 'editor' && combo === 'ctrl/b' && active().file?.language === 'markdown'
     && binding?.command === 'toggle-terminal' && !binding.when && (boot.interface === 'mobile'
       || binding.source === "// command: toggle-terminal\nexport default api => api.run('toggle-terminal');\n")) return;
+  let alternate;
   if (combo) for (const [id, spec] of Object.entries(panelKeys)) {
     if (boot.interface === 'mobile' && spec.panel === 'terminal') continue;
     const custom = config.values['key_' + id];
     if (combo === (custom || spec.key) && (custom || !binding)) return { kind: 'panel', spec };
+    if (!custom && !binding && combo === spec.alternate) alternate = spec;
   }
+  if (alternate) return { kind: 'panel', spec: alternate };
   if (!binding?.when && (context === 'terminal' && ['view-mode', 'markdown-source'].includes(binding?.command)
     || context === 'editor' && binding?.command === 'parent')) return;
   return binding;
@@ -502,20 +505,33 @@ async function moveSplit({ panel, step, incremental }) {
   const tab = active(), files = panel === 'files', visibility = files ? 'showFiles' : 'showTerminal';
   const current = tab.expanded === panel ? 2 : tab[visibility] ? 1 : 0;
   const element = $(files ? '#navigation-area' : '#terminal-panel');
-  if (incremental && current === 1 && element.getClientRects().length) {
+  const dock = files ? 'left' : 'bottom';
+  const needsDock = element.dataset.area && element.dataset.area !== dock;
+  if (incremental && current === 1) {
+    if (!files && tab.expanded === 'files') {
+      tab.expanded = '';
+      update();
+    }
+    if (needsDock) {
+      const focused = element.contains(document.activeElement) && document.activeElement;
+      movePanel(panel, dock);
+      if (focused) focused.focus({ preventScroll: true });
+    }
+    if (!visible(element)) return;
     const { minimum, maximum, property, axis } = panelSize(panel);
     const delta = Math.max(1, Math.min(500, Number(tab.config.values.panel_resize_pixels) || 24));
-    tab.panelSizes[property] = Math.max(minimum, Math.min(maximum, element.getBoundingClientRect()[axis] + step * delta));
-    update();
+    const initial = parseFloat(getComputedStyle(element)[axis]);
+    const size = Math.max(minimum, Math.min(maximum, initial + step * delta));
+    if (size !== initial) {
+      tab.panelSizes[property] = size;
+      applyPanelSizes(tab);
+    }
     return;
   }
   const next = Math.max(0, Math.min(2, current + step));
   if (next === current) return;
   const wasFocused = element.contains(document.activeElement);
-  if (files || next > 0) {
-    const dock = files ? 'left' : 'bottom';
-    if (element.dataset.area && element.dataset.area !== dock) movePanel(panel, dock);
-  }
+  if (needsDock && (files || next > 0)) movePanel(panel, dock);
   if (!files && next > 0 && !tab.terminals.length) await newTerminal(tab);
   if (next === 2) tab.expanded = panel;
   else if (tab.expanded === panel || (!files && step > 0)) tab.expanded = '';
@@ -606,14 +622,19 @@ async function checkExodus() {
 function terminalFontSize(config) {
   return Math.max(12, Math.min(28, Number(config.values.terminal_font_size) || 15));
 }
-function applyConfig(config) {
-  const values = config.values, style = document.documentElement.style;
-  const sizes = active()?.panelSizes || {};
-  for (const [property, value] of Object.entries({ '--editor-size': `${Number(values.font_size) || 18}px`, '--ui-size': `${Math.max(14, Math.min(24, Number(values.ui_font_size) || 16))}px`, '--sidebar-width': `${sizes.sidebar_width || Number(values.sidebar_width) || 258}px`, '--terminal-height': `${sizes.terminal_height || Number(values.terminal_height) || 240}px`, '--line-width': values.line_width || '820px' })) style.setProperty(property, value);
-  if (values.editor_font) style.setProperty('--editor-font', values.editor_font);
-  else style.removeProperty('--editor-font');
+function applyPanelSizes({ panelSizes: sizes, config: { values } }) {
+  const style = document.documentElement.style;
+  style.setProperty('--sidebar-width', `${sizes.sidebar_width || Number(values.sidebar_width) || 258}px`);
+  style.setProperty('--terminal-height', `${sizes.terminal_height || Number(values.terminal_height) || 240}px`);
   if (sizes.sidebar_width) style.setProperty('--drawer-width', `${sizes.sidebar_width}px`);
   else style.removeProperty('--drawer-width');
+}
+function applyConfig(config) {
+  const values = config.values, style = document.documentElement.style;
+  applyPanelSizes(active());
+  for (const [property, value] of Object.entries({ '--editor-size': `${Number(values.font_size) || 18}px`, '--ui-size': `${Math.max(14, Math.min(24, Number(values.ui_font_size) || 16))}px`, '--line-width': values.line_width || '820px' })) style.setProperty(property, value);
+  if (values.editor_font) style.setProperty('--editor-font', values.editor_font);
+  else style.removeProperty('--editor-font');
   for (const tab of tabs) for (const session of tab.terminals) session.terminal.options.fontSize = terminalFontSize(tab.config);
   const energy = currentEnergy(config), level = levelAt(energy);
   const levelChanged = document.body.dataset.level !== level.id;
@@ -2652,7 +2673,7 @@ function resizer(selector, panel, position) {
       if (active() !== tab) return;
       const size = Math.max(minimum, Math.min(maximum, initial + position(current) - start));
       tab.panelSizes[property] = size;
-      document.documentElement.style.setProperty(`--${property.replace('_', '-')}`, `${size}px`);
+      applyPanelSizes(tab);
     };
     handle.onlostpointercapture = () => { handle.onpointermove = null; };
   };

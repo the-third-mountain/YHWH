@@ -204,7 +204,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Universes | `un new` creates the bundled Empty and Lord workshop starters in the workspace. `un cd` enters a marked directory and sets `@`. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
 | Unix processes / PTYs | Mobile shell shortcuts open the Initial. Native PATH discovery, Bash startup, and publishing chat prompts as host executables require a Unix host process. |
 | cvnt · Covenant | The command palette explains that the system root shell requires a Unix terminal with sudo. Android and iOS use the app’s workspace and the Initial interpreter. |
-| Panel keys | Hardware keyboards can hide, show, maximize or incrementally resize the file drawer. Configure the combinations and pixel step in Settings → Keys. The Initial opens as a sheet on mobile. |
+| Panel keys | On hardware keyboards, Ctrl+Left/Right hides, shows or maximizes the file drawer. Add Shift to narrow or widen it by one step. Configure the combinations and pixel step in Settings → Keys. The Initial opens as a sheet on mobile. |
 | Talk to YHWH | Shared composer and local left-side History for offline workspace help. Live chat setup opens the desktop connection guide. Live agent writes, chat attachments, and direct mail delivery require the desktop host. Electronic Mail can open a draft in the device’s mail app. |
 | Folder roots | Optional per-tab navigation into an existing folder using Use this folder as /. |
 | Sinai/Horeb, fan mail and desktop overlays | Desktop mounted source trees are not bundled |

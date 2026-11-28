@@ -37,6 +37,13 @@ module.exports = async function checkTerminalLayout(page, app, screenshot) {
     for (const area of ['left', 'center', 'right']) { await move(area); await fitted(); }
     await page.locator('#terminal-panel [data-command=terminal-bottom]').click();
     assert.equal(await page.locator('#focus-area > #terminal-panel').count(), 1); await fitted();
+    const height = (await page.locator('#terminal-panel').boundingBox()).height;
+    await move('right');
+    await page.keyboard.press('Control+Shift+ArrowUp'); await fitted();
+    assert.equal(await page.locator('#focus-area > #terminal-panel').count(), 1);
+    assert.equal((await page.locator('#terminal-panel').boundingBox()).height, height + 24);
+    await page.keyboard.press('Control+Shift+ArrowDown');
+    assert.equal((await page.locator('#terminal-panel').boundingBox()).height, height);
     await move('right'); await run('expand-terminal'); await fitted();
     assert.equal(await page.locator('#focus-area > #terminal-panel').count(), 1);
     assert.equal(await page.evaluate(() => window.YHWH.active().expanded), 'terminal');

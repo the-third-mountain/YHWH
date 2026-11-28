@@ -288,8 +288,10 @@ async function main() {
       const drawer = page.locator('#navigation-area');
       await drawer.waitFor();
       const drawerWidth = (await drawer.boundingBox()).width;
-      await page.keyboard.press('Control+Alt+Shift+ArrowLeft');
+      await page.keyboard.press('Control+Shift+ArrowLeft');
       assert.equal(Math.round((await drawer.boundingBox()).width - drawerWidth), -15);
+      await page.keyboard.press('Control+Shift+ArrowRight');
+      assert.equal(Math.round((await drawer.boundingBox()).width - drawerWidth), 0);
       await page.keyboard.press('Control+ArrowLeft'); await drawer.waitFor({ state: 'hidden' });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await page.addInitScript(() => { window.openedMerchLinks = []; window.open = url => { window.openedMerchLinks.push(url); }; });

@@ -38,7 +38,7 @@ const letters = [
 const workLetters = [...Object.entries(actionLetters).map(([id, letter]) => ({ id, ...letter })), ...emailLetters];
 const inboxLetters = [...workLetters, ...nightLetters, ...letters, ...modeLetters];
 const personalMailLevel = level => level === 'samuel' || level === 'exodus';
-const mayMisdeliver = (letter, level) => letter.mayMisdeliver && misdelivery.levels.includes(level);
+const canMisdeliver = level => misdelivery.levels.includes(level);
 
 function nextMidnightLetter(state, options = {}) {
   const now = options.now ?? Date.now(), local = new Date(now);
@@ -85,11 +85,11 @@ function nextModeLetter(state, options) {
 }
 
 function nextMisdeliveredLetter(state, options) {
-  if (state.blockedYhwh || !misdelivery.levels.includes(options.level)) return;
+  if (state.blockedYhwh || !canMisdeliver(options.level)) return;
   const now = options.now ?? Date.now();
   const since = state.lastMisdelivery ?? state.letters[0]?.at;
   if (!Number.isFinite(since) || now - since < misdelivery.intervalMinutes * minute) return;
-  return modeLetters.find(letter => mayMisdeliver(letter, options.level) && canReceiveLetter(state, letter.id, { ...options, now }));
+  return modeLetters.find(letter => letter.mayMisdeliver && canReceiveLetter(state, letter.id, { ...options, now }));
 }
 
 function attachmentsFor(letter) {
@@ -126,7 +126,7 @@ function senderFor(state, letter) {
 
 function previewMail(level) {
   const replies = letters.filter(letter => letter.afterBlockMinutes !== undefined);
-  const personal = modeLetters.filter(letter => letter.level === level || mayMisdeliver(letter, level));
+  const personal = modeLetters.filter(letter => letter.level === level || (letter.mayMisdeliver && canMisdeliver(level)));
   const candidates = personalMailLevel(level) ? [...personal, ...replies]
     : [...workLetters, ...nightLetters, ...letters, ...personal];
   return candidates.filter(letter => canReceiveLetter({ letters: [] }, letter.id, { theme: level })).map(letter => ({

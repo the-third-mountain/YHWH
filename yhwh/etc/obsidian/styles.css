@@ -31,6 +31,8 @@
 .yhwh-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
 .yhwh-tools button, .yhwh-footer > button { font-size: var(--font-ui-smaller); padding: 4px 8px; height: 27px; }
 .yhwh-tools code { flex: 1; overflow-wrap: anywhere; }
+.yhwh-developer-mode { display: inline-flex; align-items: center; gap: 5px; padding-inline: 4px; color: var(--text-muted); cursor: pointer; }
+.yhwh-developer-mode:has(:checked) { color: var(--interactive-accent); }
 .yhwh-universe-tools button { display: inline-flex; align-items: center; gap: 5px; }
 .yhwh-universe-tools button:first-child { color: var(--yhwh-accent); }
 .yhwh-directory-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 2px; max-inline-size: 24rem; }

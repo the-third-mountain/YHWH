@@ -146,6 +146,7 @@ class Workspace:
         self.config = config
         self.library = config.library
         self.services = Services(config)
+        self.developer_mode = self.services.state("developer-mode").get("enabled", False)
         self.fonts = ConsoleFonts()
         self.chat_pending = set()
         self.open_socket = ""
@@ -382,6 +383,7 @@ class Workspace:
         parts.extend([
             ("", " Commands ", clickable(self.palette)),
             ("", " Inbox ", clickable(self.inbox)),
+            ("", " [x] ιχ " if self.developer_mode else " [ ] χρ ", clickable(self.toggle_developer_mode)),
             ("", " Settings ", clickable(self.settings)),
             ("class:muted", " Need Some Help? ", clickable(self.help_worlds)),
         ])
@@ -1534,10 +1536,20 @@ class Workspace:
             rows.extend(["", "Enable the walk in Settings → Presence."])
         self.show("Take a walk", "\n".join(rows))
 
+    def toggle_developer_mode(self):
+        def change(state):
+            state["enabled"] = not self.developer_mode
+            return True
+
+        self.services.update("developer-mode", change)
+        self.developer_mode = not self.developer_mode
+
     def inbox(self):
         state = self.services.state("inbox")
         letters = state.get("letters", {})
         commands = {"Back to workspace": partial(self.focus, "editor")}
+        if self.developer_mode:
+            commands["All emails"] = self.mail_preview_levels
         for key, message in sorted(letters.items(), key=lambda item: item[1]["at"], reverse=True):
             if letter := self.services.letters.get(key):
                 marker = "* " if not message["read"] else ""
@@ -1552,9 +1564,36 @@ class Workspace:
         commands[toggle] = block
         self.pick("Inbox" if letters else "Inbox · no letters yet", commands)
 
-    def read_letter(self, key):
+    def mail_preview_levels(self):
+        if not self.config.library.etc:
+            self.show("All emails", "Bundled correspondence is unavailable.", back=self.inbox)
+            return
+        choices = {"Back to Inbox": self.inbox}
+        choices.update({level["label"]: partial(self.mail_preview, level) for level in self.services.levels["levels"]})
+        self.pick("All emails · YHWH-ness", choices)
+
+    def mail_preview(self, level):
+        choices = {"Back to YHWH-ness": self.mail_preview_levels}
+        for index, key in enumerate(self.services.preview_mail(level), 1):
+            letter = self.services.letters[key]
+            envelope = self.services.mail_envelope(letter, level["id"], 0)
+            title = address_letter(letter, envelope, letter["title"])
+            choices[f"{index}. {title}"] = partial(self.read_letter, key, level)
+        title = f"All emails · {level['label']}"
+        if len(choices) == 1:
+            self.show(title, "No letters in this mode.", back=self.mail_preview_levels)
+        else:
+            self.pick(title, choices)
+
+    def read_letter(self, key, preview_level=None):
         letter = self.services.letters[key]
-        title, text, citation = self.services.letter(key)
+        if preview_level:
+            envelope = self.services.mail_envelope(letter, preview_level["id"], 0)
+            title, text, citation = self.services.letter_details(key, envelope)
+            back = partial(self.mail_preview, preview_level)
+        else:
+            title, text, citation = self.services.letter(key)
+            back = self.inbox
         if letter.get("source") and letter.get("level"):
             text += f"\n\n{letter['source']['label']} · {letter['source']['url']}"
         if letter.get("attachment"):
@@ -1563,7 +1602,7 @@ class Workspace:
             filename = self.config.library.etc / "assets/mail" / attachment["name"]
             text += f"\n\n{attachment['alt']}\n{filename}"
         if not (letter.get("note") or citation):
-            self.show(title, text, back=self.inbox)
+            self.show(title, text, back=back)
             return
         copy = self.config.library.json("default/text-verses.json")
         verses = self.services.cited_verses(citation or "")
@@ -1602,7 +1641,7 @@ class Workspace:
                     disclosure(citation, expanded, partial(toggle_commentary, verse_id))
                     if expanded:
                         lines.extend(["", self.services.commentary(verse) or copy["no-commentary"]])
-            self.show(title, "\n".join(lines), back=self.inbox, actions=actions)
+            self.show(title, "\n".join(lines), back=back, actions=actions)
             self.reader.buffer.cursor_position = self.reader.document.translate_row_col_to_index(cursor_row, 0)
 
         render()
@@ -1968,6 +2007,7 @@ class Workspace:
             ("preview", "Toggle source / reading", self.preview, False),
             ("follow_link", "Follow link", self.follow_link, False),
             ("inbox", "Inbox · letters from YHWH", self.inbox, True),
+            (None, "Toggle developer mode", self.toggle_developer_mode, True),
             (None, "Need Some Help? · God / Man", self.help_worlds, True),
             (None, "Leave world", self.leave_world, True),
             (None, "Books · Sinai", partial(self.books, "Sinai"), True),

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 68">
+  <title>Shan San · 山三</title>
+  <path d="M30.5 5 Q30.5 1 34.5 1 L38.5 .5 Q42 0 42 4 V55 L61 54.5 L62 21 Q62 18 65 17.5 L69.5 17 Q73 16.5 73 20 V63 Q73 66.5 69.5 67 L4 68 Q0 68 0 64 L.5 22 Q.5 18.5 4 18 L7.5 17.5 Q11 17 11 20.5 L11.5 56 L30.5 55.5 Z"/>
+  <path d="M101 14 L157 12 M109 34 L148 33 M98 56 L161 54" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+</svg>

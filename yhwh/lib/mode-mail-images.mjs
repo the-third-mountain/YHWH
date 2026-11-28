@@ -1,3 +1,4 @@
+import polygyny from '../etc/assets/mail/biblical-polygyny.png';
 import image1 from '../etc/assets/mail/yhwh-sign-of-the-dollar-01.jpg';
 import image2 from '../etc/assets/mail/yhwh-sign-of-the-dollar-02.jpg';
 import image3 from '../etc/assets/mail/yhwh-sign-of-the-dollar-03.jpg';
@@ -23,6 +24,7 @@ import root17 from '../etc/assets/mail/yhwh-getting-root-story-arc-and-ld-lm-17.
 import root18 from '../etc/assets/mail/yhwh-getting-root-story-arc-and-ld-lm-18.jpg';
 
 export default {
+  'biblical-polygyny.png': polygyny,
   'yhwh-sign-of-the-dollar-01.jpg': image1,
   'yhwh-sign-of-the-dollar-02.jpg': image2,
   'yhwh-sign-of-the-dollar-03.jpg': image3,

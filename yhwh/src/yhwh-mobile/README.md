@@ -150,8 +150,9 @@ xcodebuild -project yhwh/src/yhwh-mobile/ios/App/App.xcodeproj \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The native launcher icons use the installed desktop's third-mountain artwork;
-Android provides round and adaptive variants, while iOS applies its own mask.
+The native launcher icons use the same bold 山 as desktop. Android provides
+round and adaptive variants, and iOS applies its own mask. The shared interface
+shows the full 山三 mark alongside the Paleo-Hebrew name on Welcome and About YHWH.
 Regenerate the checked-in desktop and native exports together with
 `node yhwh/bin/icons.cjs` from the vault root (ImageMagick required only for
 regeneration). The iOS project includes
@@ -166,7 +167,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Editor, syntax, Markdown, formatting, themes | Shared Everforest editor with Live Preview, Source and Reading modes. The toolbar has Auto highlighting, language overrides, and Why? for explanations. Automatic detection uses filenames and file contents on mobile. Rules and feedback use the same flat files in private Library storage. Tap a link label to edit it, use Open link at cursor to follow it in Live Preview, or tap directly in Reading. |
 | Commands, tabs, settings, inbox, character copy | Shared UI; native settings and copy overrides persist privately |
 | New Human School | Menu → Commands opens the bundled offline quiz or cards in the current workspace folder. The native app uses the shared quiz view. |
-| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. The [Genesis series](../../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../../var/declarative/yhwh-emails-next.md). |
+| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. The main-window ιχ checkbox reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../../var/declarative/yhwh-emails-next.md). |
 | YHWH merch | About YHWH and Settings → Presence use the shared setup guides and store the two storefront URLs and checklists on this installation. Provider pages open in the platform browser. |
 | YHWH-ness and upgrade preview | Dawkins, Nietzsche, Samuel, Genesis, and Exodus are free. 曰 (Yue) is the reversible YHWH Pro preview. Yue welcomes Josh and shares his memories of Jericho and the tomb in offline chat. Samuel and Exodus receive illustrated local mail where applicable. Preview state persists on this installation. OS privilege detection and the first-root scene use the desktop host. |
 | Getting Root and LD / LM | Shared illustrated local Inbox letters. Genesis and Exodus can open the pitch in About YHWH and copy the example. Running its commands requires a Unix host with Lord installed. |

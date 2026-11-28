@@ -630,10 +630,12 @@ async function launch() {
     ipcMain.on(channel, (event, message) => { if (event.senderFrame.url === entry && terminals.has(message.id)) host.send({ ...message, type }); });
   }
   Menu.setApplicationMenu(null);
+  const icon = paths.etc('assets', development ? 'icon-development.png' : 'icon.png');
+  app.dock?.setIcon(icon);
   window = new BrowserWindow({
     ...require('../../../etc/default/window.json'),
         
-    title: ui("yhwh"), icon: require('../../../lib/paths.cjs').etc('assets', development ? 'icon-development.png' : 'icon.png'), autoHideMenuBar: true,
+    title: ui("yhwh"), icon, autoHideMenuBar: true,
     webPreferences: { preload: require('../../../lib/paths.cjs').output('default/ui/preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

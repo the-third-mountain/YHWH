@@ -10,13 +10,14 @@ export interface Settings {
   title: string;
   bg: string;
   followActive: boolean;
+  developerMode: boolean;
   autoOpen: boolean;
   folder: string;
   copy: Record<CopyKey, string>;
 }
 export const DEFAULTS: Settings = { ...defaults, edition: editionState(), copy: { ...COPY } };
 export function settings(data: Partial<Settings> | null): Settings {
-  return { ...DEFAULTS, ...data, energy: energy(data?.energy ?? 100), edition: editionState(data?.edition),
+  return { ...DEFAULTS, ...data, energy: energy(data?.energy ?? 100), edition: editionState(data?.edition), developerMode: data?.developerMode === true,
     copy: Object.fromEntries(Object.entries(COPY).map(([k, v]) =>
       [k, typeof data?.copy?.[k as CopyKey] === 'string' ? data.copy[k as CopyKey] : v])) as Settings['copy'] };
 }

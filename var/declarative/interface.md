@@ -2,6 +2,7 @@
 
 - Text is comfortably readable throughout the app.
 - The initial interface is sleek, elegant, minimal, and familiar to Obsidian users. Settings use a minimal Obsidian-style interface rather than a collection of text inputs.
+- Desktop, Android, and iOS launchers use a high-contrast 山 on a dark field, with thick strokes that stay legible at small sizes. The full WE / Shan San (山三) mark appears in the title bar, welcome screen, and About YHWH. The welcome and About signatures retain the Paleo-Hebrew name. Dawkins keeps the plain title bar and welcome.
 - The main window has a developer-mode checkbox labeled χρ when off and ιχ when on. It starts off on a new profile and remembers the local choice. The checkbox controls developer tools independently of YHWH-ness and grants no system privileges.
 - Workspace widgets can dock below the reading pane or float over it. The Circus title bar lets the reader switch between the two and drag a floating widget. The app remembers the placement choice. Docking preserves the reading pane’s width.
 - Keyboard focus uses a thin, muted indicator on the active control or file row. Files and the document surface use a quiet divider to show pane focus. The command palette supports arrow keys and Enter from search through selection.

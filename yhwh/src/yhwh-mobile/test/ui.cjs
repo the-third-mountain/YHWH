@@ -192,6 +192,7 @@ async function main() {
       assert.doesNotMatch(await page.evaluate(async () => (await window.yhwh.call('file:read', '/notes.md')).content), /Unsaved recovery draft/);
       // Save the recovered test buffer before the night-mail reload check.
       await page.evaluate(() => window.YHWH.run('save'));
+      await require('../../../test/mail-preview.cjs')(page);
       await require('../../../test/night-inbox.cjs')(page, path.join(artifacts, `${device.name}-night-name.png`));
       await require('../../../test/startup-inbox.cjs')(page, Object.fromEntries(['night', 'keyboard', 'settings', 'yahoo'].map(name => [name, path.join(artifacts, `${device.name}-startup-${name}.png`)])));
       await require('../../../test/midnight-inbox.cjs')(page, path.join(artifacts, `${device.name}-seedis.png`));

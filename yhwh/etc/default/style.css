@@ -28,7 +28,10 @@ a:hover { text-decoration: underline; }
 small, .muted { color: var(--muted); }
 kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); border: 1px solid var(--line); border-radius: 4px; color: var(--muted); white-space: nowrap; }
 .titlebar { height: 52px; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 15px; background: var(--rail); border-bottom: 1px solid var(--line); user-select: none; }
-.brand { display: flex; align-items: center; gap: 13px; padding: 0; font-size: .8125rem; letter-spacing: .18em; color: var(--muted); }
+.developer-mode { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; padding: 4px; border-radius: 5px; color: var(--muted); font-size: .875rem; cursor: pointer; }
+.developer-mode input { margin: 0; accent-color: var(--purple); cursor: inherit; }
+.developer-mode:has(:checked) { color: var(--purple); }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0; font-size: .8125rem; letter-spacing: .18em; color: var(--muted); }
 .brand .ld-mark { --ld-size: 26px; color: var(--text); opacity: .85; }
 .paleo { font-family: Phoenician, serif; font-size: 30px; letter-spacing: 4px; color: var(--gold); direction: rtl; display: inline-block; }
 .window-title { flex: 1; font-size: .875rem; color: var(--faint); padding-left: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -148,9 +151,10 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .image-view, .binary-view { height: 100%; overflow: auto; text-align: center; padding: 40px; }
 .image-view img { max-width: 100%; max-height: 90%; object-fit: contain; }
 .welcome { max-width: 620px; margin: auto; padding: 55px 35px 30px; overflow: auto; height: 100%; }
-.logo-signature { display: flex; align-items: center; gap: 24px; }
+.logo-signature { display: flex; align-items: center; gap: clamp(10px, 3.5vw, 24px); }
 .logo-signature .ld-mark { --ld-size: 56px; color: var(--text); opacity: .85; }
 .logo-signature .paleo { font-size: 36px; opacity: .8; }
+.logo-signature .shan-san-mark { --shan-san-width: clamp(50px, 14vw, 74px); color: var(--muted); }
 .welcome .logo-signature { margin: 10px 0 5px; }
 .about-signature { padding: 6px 0 20px; }
 .publisher-signature { display: flex; align-items: center; gap: 18px; padding: 4px 0 24px; }
@@ -472,6 +476,10 @@ body .verse-block .highlight-c { background-color: #3b454d !important; }
   .margin-widget .margin-header button { min-width: 36px; min-height: 36px; }
 }
 #inbox-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; scroll-padding-top: 48px; background: var(--panel); }
+.mail-catalog-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px 0; }
+.mail-catalog-tools label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.mail-catalog-tools button { color: var(--purple); background: var(--purple-bg); }
+[data-preview-letter].mail-row { grid-template-columns: minmax(75px, 170px) minmax(0, 1fr); }
 .mail-list { padding: 12px 0; }
 .mail-row { width: 100%; display: grid; grid-template-columns: minmax(90px, 170px) minmax(0, 1fr) 110px; gap: 16px; text-align: left; padding: 16px 24px; border-radius: 0; border-bottom: 1px solid var(--line); font-weight: 400; }
 .mail-row.unread { background: #9481be10; }

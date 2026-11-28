@@ -686,6 +686,7 @@ process.stdin.on('end', () => {
     if (await page.getByRole('navigation', { name: 'Chat history' }).isHidden()) await page.getByRole('button', { name: 'History', exact: true }).click();
     await page.getByRole('navigation', { name: 'Chat history' }).getByRole('button', { name: 'Tell me where you are' }).click();
     assert.match(await page.locator('.conversation-log').innerText(), /I came down/);
+    await require('../../../test/mail-preview.cjs')(page);
     await require('../../../test/night-inbox.cjs')(page, path.join(artifacts, '14-night-name.png'));
     console.log('✓ ordered night letters, exact character copy, clickable source, spacing and persisted read state');
     await require('../../../test/startup-inbox.cjs')(page, Object.fromEntries(['night', 'keyboard', 'settings', 'yahoo'].map(name => [name, path.join(artifacts, `15-startup-${name}.png`)])));

@@ -6,7 +6,7 @@ import { ancestors, config, COPY, CopyKey, isText, parent, resolvePath, Settings
 import email from '../../../etc/default/yhwh-emails.json';
 import modeMail from '../../../etc/default/mode-mail.json';
 import mailImages from '../../../lib/mode-mail-images.mjs';
-import { attachmentsFor, type MailAttachment } from '../../../lib/inbox.cjs';
+import { addressLetter, attachmentsFor, previewMail, type InboxLetter } from '../../../lib/inbox.cjs';
 import letterCopy from '../../../etc/default/words.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../../lib/circus.cjs';
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../../lib/levels.cjs';
@@ -124,6 +124,11 @@ export default class YHWH extends Plugin {
     const snapshot = JSON.parse(JSON.stringify(this.settings));
     this.saving = this.saving.catch(() => {}).then(() => this.saveData(snapshot));
     await this.saving;
+  }
+  async setDeveloperMode(enabled: boolean) {
+    this.settings.developerMode = this.current.developerMode = enabled;
+    this.changed();
+    await this.save();
   }
   async go(path: string) {
     path = resolvePath('', path);
@@ -481,39 +486,68 @@ export default class YHWH extends Plugin {
     const modal = new Modal(this.app);
     const el = modal.contentEl;
     let reading: Component | undefined;
-    const messages: {
-      id: string; title: string; textKey: string; attachment?: string; attachmentAlt?: string; attachments?: MailAttachment[];
-      to?: string; note?: string;
-      source?: { label: string; url: string }; verse?: string;
-    }[] = [...email.messages, ...modeMail.messages];
+    const messages: InboxLetter[] = [...email.messages, ...modeMail.messages];
+    let level = this.level().id;
+    type Preview = ReturnType<typeof previewMail>[number];
     const clear = () => { reading?.unload(); reading = undefined; el.empty(); };
     const list = (returnTo?: string) => {
       clear();
       modal.setTitle('YHWH emails');
+      if (this.settings.developerMode) button(el, 'All emails', 'All emails', () => catalog(true));
       const subjects = el.createEl('ul');
       for (const message of messages) {
         const control = button(subjects.createEl('li'), message.title, message.title, () => this.run(() => read(message)));
         if (message.id === returnTo) control.focus();
       }
     };
-    const read = async (message: typeof messages[number]) => {
+    const catalog = (focusLevel: boolean, returnTo?: string) => {
       clear();
-      modal.setTitle(message.title);
-      button(el, '← YHWH emails', 'Back to YHWH emails', () => list(message.id)).focus();
-      el.createEl('p', { text: `From: YHWH <${email.sender}>` });
-      if (message.to) el.createEl('p', { text: `To: ${message.to}` });
+      modal.setTitle('All emails');
+      button(el, '← YHWH emails', 'Back to YHWH emails', () => {
+        list();
+        el.querySelector<HTMLButtonElement>('button')?.focus();
+      });
+      const picker = el.createEl('label', { text: 'YHWH-ness ' }).createEl('select', { attr: { 'aria-label': 'Preview YHWH-ness' } });
+      for (const mode of unlockedLevels(Infinity)) picker.add(new Option(mode.label, mode.id));
+      picker.value = level;
+      picker.onchange = () => { level = picker.value as typeof level; catalog(true); };
+      const possible = previewMail(level);
+      if (!possible.length) el.createEl('p', { text: 'No letters in this mode.' });
+      else {
+        const subjects = el.createEl('ul');
+        for (const preview of possible) {
+          const title = addressLetter(preview.letter, preview, preview.letter.title);
+          const control = button(subjects.createEl('li'), title, title, () => this.run(() => read(preview.letter, preview)));
+          if (preview.letter.id === returnTo) control.focus();
+        }
+      }
+      if (focusLevel) picker.focus();
+    };
+    const read = async (message: InboxLetter, preview?: Preview) => {
+      clear();
+      modal.setTitle(preview ? addressLetter(message, preview, message.title) : message.title);
+      if (preview) button(el, '← All emails', 'Back to all emails', () => catalog(false, message.id)).focus();
+      else button(el, '← YHWH emails', 'Back to YHWH emails', () => list(message.id)).focus();
+      const senders = (preview?.senders || [email.sender]).map(sender => `<${sender}>`).join(' or ');
+      el.createEl('p', { text: `From: YHWH ${senders}` });
+      const to = preview?.to || message.to;
+      if (to) el.createEl('p', { text: `To: ${to}` });
+      if (message.cc) el.createEl('p', { text: `CC: ${message.cc.join(', ')}` });
+      if (message.bcc) el.createEl('p', { text: `BCC: ${message.bcc.join(', ')}` });
       reading = new Component();
       const component = reading;
       component.load();
-      const body = letterCopy[message.textKey as keyof typeof letterCopy];
+      const original = letterCopy[message.textKey as keyof typeof letterCopy];
+      const body = preview ? addressLetter(message, preview, original) : original;
       await MarkdownRenderer.render(this.app, body.replace(/^(https?:\/\/\S+)$/gm, '<$1>'), el.createDiv('markdown-rendered'), '', component);
       if (component !== reading) return;
       for (const { name, alt } of attachmentsFor(message)) {
         const src = mailImages[name];
-        if (src) el.createEl('img', { cls: 'yhwh-mail-attachment', attr: { src, alt: alt || '' } });
+        if (src) el.createEl('img', { cls: 'yhwh-mail-attachment', attr: { src, alt: alt || (name === 'biblical-polygyny.png' ? letterCopy.letterSeedisAttachmentAlt : '') } });
       }
       if (message.source) this.external(el, message.source.label, message.source.url);
-      if (message.verse) el.createEl('p', { text: message.verse + ' · We The Nameless' });
+      const verse = preview?.verse || message.verse;
+      if (verse) el.createEl('p', { text: verse + ' · We The Nameless' });
       if (message.note) el.createEl('p', { text: message.note });
     };
     modal.onClose = clear;

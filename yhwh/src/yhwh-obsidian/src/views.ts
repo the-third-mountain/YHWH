@@ -96,7 +96,9 @@ export class Navigator extends ItemView {
   }
   render() {
     const p = this.plugin, el = this.contentEl;
-    const hadFocus = el.contains(el.ownerDocument.activeElement);
+    const focused = el.ownerDocument.activeElement;
+    const hadFocus = el.contains(focused);
+    const hadDeveloperFocus = hadFocus && focused?.classList.contains('yhwh-developer-checkbox');
     el.empty(); p.heading(el, ui("files"));
     const tools = el.createDiv('yhwh-tools');
     fileButton(tools, '', ui("new-file"), 'file-plus', () => p.run(() => p.newFile()));
@@ -104,6 +106,11 @@ export class Navigator extends ItemView {
     fileButton(tools, '', ui("toggle-file-manager-in-the-workspace-ctrl-d"), 'maximize', () => p.run(() => p.toggleFilesFocus()));
     button(tools, '>_', ui("toggle-navigation-console-ctrl-b"), () => p.run(() => p.toggle(CONSOLE)));
     button(tools, ui("3d"), ui("open-3d-directory"), () => p.run(() => p.show(ATLAS)));
+    const developer = tools.createEl('label', { cls: 'yhwh-developer-mode', attr: { title: 'Developer mode' } });
+    const checkbox = developer.createEl('input', { type: 'checkbox', cls: 'yhwh-developer-checkbox', attr: { 'aria-label': 'Developer mode' } });
+    checkbox.checked = p.settings.developerMode;
+    developer.createSpan({ text: checkbox.checked ? 'ιχ' : 'χρ' });
+    checkbox.onchange = () => p.run(() => p.setDeveloperMode(checkbox.checked));
     const universe = el.createDiv({ cls: 'yhwh-tools yhwh-universe-tools', attr: { role: 'group', 'aria-label': 'Universe controls' } });
     const target = () => { const selected = this.visible[this.index]; return selected instanceof TFolder ? selected.path : p.folder; };
     const un = fileButton(universe, 'un ▾', 'un · Universe commands', 'orbit', () => {
@@ -208,7 +215,8 @@ export class Navigator extends ItemView {
       p.external(circus, ui("nietzsche-family-circus-"), circusOrigin + '/');
     } else if (p.level().id !== 'dawkins') p.copyBlock(footer, this.visible.length > 1 ? 'welcome' : 'empty');
     button(footer, ui("offerings"), ui("open-offerings"), () => p.offerings());
-    if (hadFocus) this.focusRow();
+    if (hadDeveloperFocus) checkbox.focus();
+    else if (hadFocus) this.focusRow();
   }
   focusRow() {
     this.contentEl.querySelectorAll<HTMLButtonElement>('[data-index]').forEach(b => {

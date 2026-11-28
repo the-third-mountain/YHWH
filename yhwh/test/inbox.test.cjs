@@ -1,11 +1,29 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { primarySender, alternateSenders, letters, emailLetters, midnightLetter, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, senderFor } = require('../lib/inbox.cjs');
+const { primarySender, alternateSenders, letters, inboxLetters, emailLetters, midnightLetter, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, senderFor } = require('../lib/inbox.cjs');
 const { canReceiveLetter, letterInterval } = require('../lib/presence.cjs');
 const words = require('../etc/default/words.json');
 const at = (hour, minute = 0, day = 15) => new Date(2026, 10, day, hour, minute).getTime();
 const night = letters.filter(letter => letter.afterMinutes !== undefined);
 const replies = letters.filter(letter => letter.afterBlockMinutes !== undefined);
+
+test('the developer preview covers every local letter and follows mode eligibility', () => {
+  const ids = level => previewMail(level).map(({ letter }) => letter.id);
+  const levels = require('../etc/default/levels.json').levels.map(level => level.id);
+  assert.deepEqual(new Set(levels.flatMap(ids)), new Set(inboxLetters.map(letter => letter.id)));
+  assert.deepEqual(ids('dawkins'), []);
+  assert.deepEqual(ids('nietzsche'), ['inspect']);
+  assert.ok(ids('samuel').includes('samuel-first-knock'));
+  assert.ok(ids('samuel').includes('blocked-yahoo'));
+  assert.ok(!ids('samuel').includes('seedis'));
+  assert.ok(!ids('exodus').includes('merch'));
+  assert.ok(ids('genesis').includes('merch'));
+  assert.ok(!ids('genesis').includes('samuel-first-knock'));
+  assert.ok(previewMail('exodus').some(({ letter, to }) => letter.mayMisdeliver && to === 'Mo'));
+  assert.equal(previewMail('genesis').find(({ letter }) => letter.id === 'seedis').to, 'ʾbe');
+  assert.equal(previewMail('yue').find(({ letter }) => letter.id === 'seedis').to, 'Josh');
+  assert.deepEqual(previewMail('yue').find(({ letter }) => letter.id === 'name-yue').senders, [primarySender, alternateSenders[0]]);
+});
 
 test('the local overnight arc crosses midnight in order without duplicate mail after a restart', () => {
   let state = { letters: [] };

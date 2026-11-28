@@ -4,6 +4,7 @@
   "title": "",
   "bg": "",
   "followActive": true,
+  "developerMode": false,
   "autoOpen": true,
   "folder": ""
 }

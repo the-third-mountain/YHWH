@@ -8,3 +8,11 @@
   background: currentColor;
   mask: url('./ld.svg') center / contain no-repeat;
 }
+.shan-san-mark {
+  display: inline-block;
+  width: var(--shan-san-width, 40px);
+  aspect-ratio: 166 / 68;
+  flex: none;
+  background: currentColor;
+  mask: url('./shan-san.svg') center / contain no-repeat;
+}

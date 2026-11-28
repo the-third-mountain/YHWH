@@ -19,19 +19,21 @@ export function createVerseUI({ call, modal, notice }) {
   const get = reference => call('verse:get', reference).then(unlocked);
   const styled = (verse, key) => display[verse.id]?.[key] ? DOMPurify.sanitize(marked.parseInline(display[verse.id][key])) : escape(verse[key]);
 
-  function block(initial, { commentary = false, compact = false, citeCommentary = false, embedded = false } = {}) {
+  function block(initial, { commentary = false, compact = false, citeCommentary = false, embedded = false, editable = true } = {}) {
     const element = document.createElement('article');
     element.className = `verse-block${compact ? ' verse-compact' : ''}`;
     function render(verse, expanded = commentary) {
       const summary = citeCommentary ? ui('commentary-citation', verse.reference) : ui('commentary');
+      const editButtons = editable ? `<button type="button" data-edit-commentary>${escape(ui(verse.commentary ? 'edit-commentary' : 'add-commentary'))}</button>${verse.commentaryEdited ? `<button type="button" data-reset-commentary>${escape(ui('restore'))}</button>` : ''}` : '';
       element.dataset.verseId = verse.id;
       element.innerHTML = `<header class="verse-heading">${embedded ? `<span>${escape(verse.reference)}</span>` : `<button type="button" data-open-verse title="${escape(ui('browse'))}">${escape(verse.reference)}</button>`}</header>
         <div class="verse-columns"><div class="verse-english" lang="en">${styled(verse, 'english')}</div><div class="verse-original" lang="he" dir="rtl">${styled(verse, 'original')}</div></div>
         <details class="verse-commentary" ${expanded ? 'open' : ''}><summary>${escape(summary)}${verse.commentaryEdited ? ` <small>· ${escape(ui('edited'))}</small>` : ''}</summary>
-          <div class="verse-commentary-body"><p class="verse-commentary-text">${escape(verse.commentary || ui('no-commentary'))}</p><button type="button" data-edit-commentary>${escape(ui(verse.commentary ? 'edit-commentary' : 'add-commentary'))}</button>${verse.commentaryEdited ? `<button type="button" data-reset-commentary>${escape(ui('restore'))}</button>` : ''}</div></details>`;
+          <div class="verse-commentary-body"><p class="verse-commentary-text">${escape(verse.commentary || ui('no-commentary'))}</p>${editButtons}</div></details>`;
       const browseButton = element.querySelector('[data-open-verse]');
       if (browseButton) browseButton.onclick = () => browse(verse.id).catch(error => notice(error.message));
-      element.querySelector('[data-edit-commentary]').onclick = () => {
+      const edit = element.querySelector('[data-edit-commentary]');
+      if (edit) edit.onclick = () => {
         const body = element.querySelector('.verse-commentary-body');
         body.innerHTML = `<form class="verse-commentary-form"><label>${escape(ui('commentary'))}<textarea rows="6" maxlength="200000" aria-label="${escape(ui('edit-commentary'))}">${escape(verse.commentary)}</textarea></label><div class="verse-edit-actions"><button type="button" data-cancel-commentary>${escape(ui('cancel'))}</button><button class="primary">${escape(ui('save'))}</button></div><p role="alert" hidden></p></form>`;
         body.querySelector('[data-cancel-commentary]').onclick = () => render(verse, true);

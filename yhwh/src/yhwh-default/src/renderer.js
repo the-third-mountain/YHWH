@@ -30,9 +30,7 @@ import { canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
-import polygynyAttachment from '../../../etc/assets/mail/biblical-polygyny.png';
-import mailImages from '../../../lib/mode-mail-images.mjs';
-const mailAttachments = { 'biblical-polygyny.png': polygynyAttachment, ...mailImages };
+import mailAttachments from '../../../lib/mode-mail-images.mjs';
 
 const bridge = window.yhwh;
 const interfaceZoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -537,8 +535,10 @@ function applyConfig(config) {
   if (levelChanged) {
     const brand = $('.titlebar .brand');
     brand.title = isDawkins ? 'About' : 'About YHWH';
+    brand.setAttribute('aria-label', brand.title);
     brand.querySelector('.ld-mark').hidden = isDawkins;
-    brand.querySelector('span:last-child').textContent = isDawkins ? 'About' : 'YHWH';
+    brand.querySelector('.shan-san-mark').hidden = isDawkins;
+    brand.querySelector('.brand-name').textContent = isDawkins ? 'About' : 'YHWH';
     const modeLabel = isDawkins ? 'Mode' : 'YHWH-ness';
     $('.personality label').textContent = modeLabel;
     $('#energy').setAttribute('aria-label', modeLabel);
@@ -1861,7 +1861,7 @@ function receive(id, midnightOnly = false, working = Boolean(id)) {
 function receiveOnUse(event) {
   const tab = active();
   if (tab?.focusView === 'inbox' && tab.mailPreview) return;
-  if (!event.target.closest('.developer-mode, [data-mail-catalog], [data-mail-preview]')) receive(undefined, false, true);
+  if (!event.target.closest?.('.developer-mode, [data-mail-catalog], [data-mail-preview]')) receive(undefined, false, true);
 }
 document.addEventListener('click', receiveOnUse);
 document.addEventListener('keydown', receiveOnUse);
@@ -1921,7 +1921,7 @@ function renderMailMessage(host, letter, state, { preview = false, back }) {
   const action = !preview && letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : '';
   host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← Inbox'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}</div>${attachment}${action}${sources}</article>`;
   host.querySelector('[data-mail-back]').onclick = back;
-  verseUI.hydrate(host, { citeCommentary: true, embedded: Boolean(letter.level), editable: !preview });
+  verseUI.hydrate(host, { citeCommentary: true, embedded: preview || Boolean(letter.level), editable: !preview });
 }
 function closeMailPreview(tab) {
   tab.mailPreview = null;
@@ -2310,7 +2310,9 @@ document.addEventListener('keydown', event => {
   }
   if (event.key === 'Escape' && event.target.closest('#inbox-view')) {
     event.preventDefault();
-    focusView('document');
+    if (active().mailPreview?.id) $('[data-mail-back]').click();
+    else if (active().mailPreview) closeMailPreview(active());
+    else focusView('document');
     return;
   }
   if (event.key === 'Escape' && active()?.expanded) { active().expanded = ''; update(); requestAnimationFrame(fitTerminal); }

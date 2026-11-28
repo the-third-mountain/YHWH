@@ -10,16 +10,22 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .is-mobile .titlebar { padding: 0 12px; gap: 8px; }
 .is-mobile .titlebar .window-title, .is-mobile .titlebar [data-command="help"] { display: none; }
 .is-mobile .titlebar .brand { margin-right: auto; min-width: 0; }
-.is-mobile .titlebar .brand > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-mobile .titlebar .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-mobile .titlebar [data-command="inbox"] { flex-shrink: 0; white-space: nowrap; }
+.is-mobile .developer-mode { min-width: 44px; min-height: 44px; }
 .is-mobile .personality label { font-size: .75rem; white-space: nowrap; }
 .is-mobile .personality input { width: clamp(52px, 18vw, 152px); }
 .is-mobile #mode-name { min-width: 0; }
 .is-mobile .edition-glyph { min-width: 44px; }
+@media (max-width: 650px) {
+  .is-mobile .titlebar .brand .ld-mark { display: none; }
+}
+@media (max-width: 400px) {
+  .is-mobile:not([data-level='dawkins']) .titlebar .brand-name { display: none; }
+}
 @media (max-width: 365px) {
   .is-mobile .titlebar { gap: 3px; padding-inline: 7px; }
   .is-mobile .titlebar .brand { gap: 0; }
-  .is-mobile:not([data-level='dawkins']) .titlebar .brand > span:last-child { display: none; }
 }
 .is-mobile .ribbon, .is-mobile .statusbar, .is-mobile .resize-handle, .is-mobile .terminal-panel { display: none !important; }
 .is-mobile .tab-strip { padding-left: 8px; }

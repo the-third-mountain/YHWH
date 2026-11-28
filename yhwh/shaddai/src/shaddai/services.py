@@ -158,6 +158,34 @@ class Services:
         except ValueError:
             return 100
 
+    def pending_letters(self, level_id, energy, work):
+        if level_id in ("samuel", "exodus"):
+            return tuple(letter["id"] for letter in self.mode_letters if letter["level"] == level_id)
+        if energy >= 100:
+            return (*work, *self.email_letters)
+        return ("inspect",) if energy > 0 and "inspect" in work else ()
+
+    def misdelivery_for(self, level_id):
+        config = self.mode_mail.get("misdelivery", {})
+        return config if level_id in config.get("levels", []) else None
+
+    def mail_envelope(self, letter, level_id, index):
+        profile = self.mode_mail.get("delivery", {}).get(level_id)
+        to, verse = letter.get("to", "Abe"), letter.get("verse")
+        if profile:
+            to = profile["name"]
+            if not verse or not verse.startswith(tuple(book + " " for book in profile["books"])):
+                choices = profile["verses"]
+                verse = choices[index % len(choices)]
+        return {"to": to, "verse": verse}
+
+    def preview_mail(self, level):
+        work = tuple(key for key in WALK if key in self.letters)
+        choices = self.pending_letters(level["id"], level["energy"], work)
+        if self.misdelivery_for(level["id"]):
+            choices += tuple(letter["id"] for letter in self.mode_letters if letter.get("mayMisdeliver"))
+        return tuple(dict.fromkeys(choices))
+
     def delivery(self, key):
         if not self.config["agent"]["mail"] or not self.config.library.etc:
             return
@@ -170,13 +198,9 @@ class Services:
         level = self.current_level()
         level_id = level.get("id")
         energy = level.get("energy", self.energy(values))
-        pending = (key,) if shared_config and (energy >= 100 or (energy > 0 and key == "inspect")) else ()
-        if level_id in ("samuel", "exodus"):
-            pending = tuple(letter["id"] for letter in self.mode_letters if letter["level"] == level_id)
-        elif energy >= 100:
-            pending += tuple(self.email_letters)
-        misdelivery = self.mode_mail.get("misdelivery", {})
-        misdelivery_interval = misdelivery["intervalMinutes"] * 60 if level_id in misdelivery.get("levels", []) else None
+        pending = self.pending_letters(level_id, energy, (key,) if shared_config else ())
+        misdelivery = self.misdelivery_for(level_id)
+        misdelivery_interval = misdelivery["intervalMinutes"] * 60 if misdelivery else None
         if not pending and misdelivery_interval is None:
             return
 
@@ -199,14 +223,7 @@ class Services:
             if candidate is None:
                 return False
             letter = self.letters[candidate]
-            profile = self.mode_mail.get("delivery", {}).get(level_id)
-            to, verse = letter.get("to", "Abe"), letter.get("verse")
-            if profile:
-                to = profile["name"]
-                if not verse or not verse.startswith(tuple(book + " " for book in profile["books"])):
-                    choices = profile["verses"]
-                    verse = choices[len(letters) % len(choices)]
-            letters[candidate] = {"read": False, "at": now, "to": to, "verse": verse}
+            letters[candidate] = {"read": False, "at": now, **self.mail_envelope(letter, level_id, len(letters))}
             state["last"] = now
             return True
 
@@ -230,14 +247,20 @@ class Services:
             state["letters"][key]["read"] = True
             return True
 
-        letter = self.letters[key]
         message = self.state("inbox")["letters"][key]
         self.update("inbox", mark_read)
+        return self.letter_details(key, message)
+
+    def letter_details(self, key, message):
+        letter = self.letters[key]
         title = address_letter(letter, message, letter["title"])
         body = address_letter(letter, message, self.words[letter["textKey"]])
-        date = datetime.fromtimestamp(message["at"]).astimezone().isoformat(timespec="minutes")
         to = message.get("to") or letter.get("to") or "Abe"
-        return title, f"From: {SENDER}\nTo: {to}\nDate: {date}\n\n{body}", message.get("verse", letter.get("verse"))
+        envelope = f"From: {SENDER}\nTo: {to}"
+        if "at" in message:
+            date = datetime.fromtimestamp(message["at"]).astimezone().isoformat(timespec="minutes")
+            envelope += f"\nDate: {date}"
+        return title, f"{envelope}\n\n{body}", message.get("verse", letter.get("verse"))
 
     def block(self, blocked):
         def change(state):

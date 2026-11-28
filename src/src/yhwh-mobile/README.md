@@ -23,7 +23,7 @@ Three share the shell and can switch to it from the terminal header.
 possible and practical.** Prefer shared code. For native work, add Android and
 iOS adapters together, or document the exact platform restriction here and
 provide an explicit unavailable result in the app. The same rule is recorded in
-`yhwh/AGENTS.md` and `doc/mobile.md` at the vault root.
+`src/AGENTS.md` and `doc/mobile.md` at the vault root.
 The mobile tests compare adapters against `lib/bridge-contract.cjs`; adding a
 core operation requires an explicit mobile implementation or limitation.
 
@@ -33,11 +33,11 @@ those changes when the new build is installed.
 
 ## Build and run
 
-Run these from the vault root or `yhwh/`:
+Run these from the vault root or `src/`:
 
 ```sh
 make deps
-make mobile-build     # bundles the shared core into yhwh/var/tmp/yhwh/mobile/ui
+make mobile-build     # bundles the shared core into src/var/tmp/yhwh/mobile/ui
 make mobile-check     # behavioral tests and phone/tablet browser workflows
 make mobile-sync      # rebuilds and cap syncs BOTH checked-in native projects
 make android          # sync Android, then open Android Studio
@@ -51,7 +51,7 @@ One root npm lockfile owns all dependencies. The equivalent npm scripts are
 also builds during `make build` and is checked during `make check`.
 
 The checked-in projects are `android/` and `ios/App/App.xcodeproj`. The root
-`yhwh/capacitor.config.json` points to both. Generated web copies, SDK paths,
+`src/capacitor.config.json` points to both. Generated web copies, SDK paths,
 build outputs and signing secrets stay out of version control. Do not edit
 the copied JavaScript under native `assets/public` or `App/public`.
 Gradle's `preBuild` and Xcode's first build phase also rebuild and copy the
@@ -65,13 +65,13 @@ to update the native dependency projects as well.
 For an APK after `make mobile-sync`:
 
 ```sh
-cd yhwh/src/yhwh-mobile/android   # omit yhwh/ if already inside it
+cd src/src/yhwh-mobile/android   # omit the first src/ from inside the application directory
 ./gradlew assembleDebug
 # app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `make android-apk` also copies the result to
-`yhwh/var/tmp/yhwh/mobile/yhwh-debug.apk` for installation or sharing.
+`src/var/tmp/yhwh/mobile/yhwh-debug.apk` for installation or sharing.
 
 Android requires Android Studio 2025.2.1+, its JDK 21, SDK platform 36 and build
 tools. Minimum Android API is 24; the app requires WebView 110+. On iOS use
@@ -90,7 +90,7 @@ Set `ANDROID_HOME` to use an existing compatible SDK and JDK 21.
 For an interactive native development environment, from the vault root:
 
 ```sh
-nix-shell yhwh/src/yhwh-mobile/shell.nix
+nix-shell src/src/yhwh-mobile/shell.nix
 ```
 
 The shell's SDK composition accepts the Android SDK license and downloads the
@@ -129,13 +129,13 @@ The equivalent individual steps are:
 ```sh
 make android-apk
 adb devices -l
-adb install -r yhwh/var/tmp/yhwh/mobile/yhwh-debug.apk
+adb install -r src/var/tmp/yhwh/mobile/yhwh-debug.apk
 adb shell am start -n com.thedynamiclinker.yhwh/.MainActivity
 ```
 
 The phone should appear with status `device`. If more than one device is
 connected, add `-s SERIAL` after `adb` in the install and launch commands,
-using the phone's serial from `adb devices -l`. Omit the leading `yhwh/` in
+using the phone's serial from `adb devices -l`. Omit the leading `src/` in
 the APK path when running from the application directory. `install -r`
 updates an existing installation while retaining its data.
 
@@ -154,7 +154,7 @@ for installation, device selection and activity launch commands.
 For a simulator build on a Mac:
 
 ```sh
-xcodebuild -project yhwh/src/yhwh-mobile/ios/App/App.xcodeproj \
+xcodebuild -project src/src/yhwh-mobile/ios/App/App.xcodeproj \
   -scheme App -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
@@ -163,7 +163,7 @@ The native launcher icons use the same bold 山 as desktop. Android provides
 round and adaptive variants, and iOS applies its own mask. The shared interface
 shows the full 山三 mark alongside the Paleo-Hebrew name on Welcome and About YHWH.
 Regenerate the checked-in desktop and native exports together with
-`node yhwh/bin/icons.cjs` from the vault root (ImageMagick required only for
+`node src/bin/icons.cjs` from the vault root (ImageMagick required only for
 regeneration). The iOS project includes
 the [Filesystem timestamp privacy declaration](https://capacitorjs.com/docs/apis/filesystem)
 and enables Files access to its Documents directory. Android's file provider
@@ -232,7 +232,7 @@ binary safety, serialized mutations, shared build inputs, native configuration,
 and real Chromium touch workflows for phone and tablet sizes. Set
 `YHWH_CHROMIUM=/path/to/chrome` when needed; otherwise it uses Playwright's
 Chromium or a system Chrome installation. Screenshots go to
-`yhwh/var/tmp/yhwh/mobile/screenshots`.
+`src/var/tmp/yhwh/mobile/screenshots`.
 
 Browser tests do not substitute for native device tests. Before release compile
 both projects and check system import/share, iOS Files integration, Android Back,

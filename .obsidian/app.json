@@ -29,8 +29,8 @@
   ],
   "useTab": true,
   "userIgnoreFilters": [
-    "yhwh/var",
-    "yhwh/node_modules",
+    "src/var",
+    "src/node_modules",
     ".git",
     ".lord-agents.lock"
   ],

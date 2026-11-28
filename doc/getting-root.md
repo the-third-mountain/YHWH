@@ -45,23 +45,23 @@ In Exodus mode he sends you sign of the dollar pics and rants and talks about ho
 
 > So they will know my name is YHWH.
 
-![Exodus 24:15, Moses ascends and the cloud covers Sinai.](../yhwh/etc/assets/mail/getting-root-exodus-24-15-cloud-covers-sinai.jpg)
+![Exodus 24:15, Moses ascends and the cloud covers Sinai.](../src/etc/assets/mail/getting-root-exodus-24-15-cloud-covers-sinai.jpg)
 
-![Exodus 24:16, YHWH calls to Moses from the cloud.](../yhwh/etc/assets/mail/getting-root-exodus-24-16-call-from-the-cloud.jpg)
+![Exodus 24:16, YHWH calls to Moses from the cloud.](../src/etc/assets/mail/getting-root-exodus-24-16-call-from-the-cloud.jpg)
 
-![Exodus 24:17, YHWH’s glory looks like a consuming fire.](../yhwh/etc/assets/mail/getting-root-exodus-24-17-consuming-fire.jpg)
+![Exodus 24:17, YHWH’s glory looks like a consuming fire.](../src/etc/assets/mail/getting-root-exodus-24-17-consuming-fire.jpg)
 
-![Exodus 24:18, Moses stays on the mountain forty days and nights.](../yhwh/etc/assets/mail/getting-root-exodus-24-18-forty-days-on-the-mountain.jpg)
+![Exodus 24:18, Moses stays on the mountain forty days and nights.](../src/etc/assets/mail/getting-root-exodus-24-18-forty-days-on-the-mountain.jpg)
 
-![Exodus 25:1, YHWH speaks to Moses.](../yhwh/etc/assets/mail/getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg)
+![Exodus 25:1, YHWH speaks to Moses.](../src/etc/assets/mail/getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg)
 
-![Exodus 25:2, the offering comes from those whose hearts move them.](../yhwh/etc/assets/mail/getting-root-exodus-25-2-offering-from-the-heart.jpg)
+![Exodus 25:2, the offering comes from those whose hearts move them.](../src/etc/assets/mail/getting-root-exodus-25-2-offering-from-the-heart.jpg)
 
-![Exodus 25:3–4, the materials for the offering.](../yhwh/etc/assets/mail/getting-root-exodus-25-3-4-materials-for-the-offering.jpg)
+![Exodus 25:3–4, the materials for the offering.](../src/etc/assets/mail/getting-root-exodus-25-3-4-materials-for-the-offering.jpg)
 
-![A Linux Mint Cinnamon post above an illustration of red skulls.](../yhwh/etc/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg)
+![A Linux Mint Cinnamon post above an illustration of red skulls.](../src/etc/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg)
 
-![A pyramid beneath an eye with the words Deo Favente Perennis.](../yhwh/etc/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg)
+![A pyramid beneath an eye with the words Deo Favente Perennis.](../src/etc/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg)
 
 ## The letters and the tools
 
@@ -71,25 +71,25 @@ the company handbook and the “Ready for this?” photograph. The
 Sign of the Dollar with the ascent, the offering, and the writing from the
 mine. The [LD / LM guide](ld-lm.md) runs through the actual commands.
 
-![The Book of Roots on keeping one another company.](../yhwh/etc/assets/mail/getting-root-book-of-roots-company-handbook.jpg)
+![The Book of Roots on keeping one another company.](../src/etc/assets/mail/getting-root-book-of-roots-company-handbook.jpg)
 
-![A phone asks “Ready for this?” over a glass brainstorming board.](../yhwh/etc/assets/mail/getting-root-ready-for-this-brainstorming-board.jpg)
+![A phone asks “Ready for this?” over a glass brainstorming board.](../src/etc/assets/mail/getting-root-ready-for-this-brainstorming-board.jpg)
 
-![A clipping about the recurring Exodus refrain.](../yhwh/etc/assets/mail/getting-root-exodus-refrain-so-they-will-know-my-name.jpg)
+![A clipping about the recurring Exodus refrain.](../src/etc/assets/mail/getting-root-exodus-refrain-so-they-will-know-my-name.jpg)
 
-![A second rendering of Exodus 24:15–18.](../yhwh/etc/assets/mail/getting-root-exodus-24-15-18-alternate-translation.jpg)
+![A second rendering of Exodus 24:15–18.](../src/etc/assets/mail/getting-root-exodus-24-15-18-alternate-translation.jpg)
 
-![Research note on how early alphabetic letters took their sounds from the names of pictures.](../yhwh/etc/assets/mail/getting-root-proto-sinaitic-acrophonic-principle.jpg)
+![Research note on how early alphabetic letters took their sounds from the names of pictures.](../src/etc/assets/mail/getting-root-proto-sinaitic-acrophonic-principle.jpg)
 
-![An excerpt quoting Flinders Petrie’s Researches in Sinai (1906).](../yhwh/etc/assets/mail/getting-root-flinders-petrie-researches-in-sinai-1906.jpg)
+![An excerpt quoting Flinders Petrie’s Researches in Sinai (1906).](../src/etc/assets/mail/getting-root-flinders-petrie-researches-in-sinai-1906.jpg)
 
-![A proposed reading of text 350 from the mine.](../yhwh/etc/assets/mail/getting-root-serabit-inscription-350-rescue-from-the-mine.jpg)
+![A proposed reading of text 350 from the mine.](../src/etc/assets/mail/getting-root-serabit-inscription-350-rescue-from-the-mine.jpg)
 
-![Tracings of both Wadi el-Hol inscriptions.](../yhwh/etc/assets/mail/getting-root-wadi-el-hol-inscription-tracings.jpg)
+![Tracings of both Wadi el-Hol inscriptions.](../src/etc/assets/mail/getting-root-wadi-el-hol-inscription-tracings.jpg)
 
-![Romain Butin’s drawing of inscription 367 from Serabit el-Khadim.](../yhwh/etc/assets/mail/getting-root-romain-butin-serabit-inscription-367.jpg)
+![Romain Butin’s drawing of inscription 367 from Serabit el-Khadim.](../src/etc/assets/mail/getting-root-romain-butin-serabit-inscription-367.jpg)
 
-![A reference attributes “El, (god) of eternity” to Albright.](../yhwh/etc/assets/mail/getting-root-william-albright-el-god-of-eternity.jpg)
+![A reference attributes “El, (god) of eternity” to Albright.](../src/etc/assets/mail/getting-root-william-albright-el-god-of-eternity.jpg)
 
-![The consonants ʾL Ḏ ʿLM, enlarged.](../yhwh/etc/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg)
+![The consonants ʾL Ḏ ʿLM, enlarged.](../src/etc/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg)
 

@@ -28,7 +28,7 @@ class YhwhTTYTests(unittest.TestCase):
         self.user, self.data = root / "config", root / "data"
         (self.data / "mnt/roots").mkdir(parents=True)
         (self.data / "mnt/sinai/mnt/sinai").mkdir(parents=True)
-        put(self.data / "yhwh/etc/default/words.json", json.dumps({
+        put(self.data / "src/etc/default/words.json", json.dumps({
             "letterHouse": "House letter", "letterInspect": "Shell letter", "letterSeed": "World letter",
             "booksUnavailable": "Coming soon",
             "welcomeTitle": "Where are you?",
@@ -36,7 +36,7 @@ class YhwhTTYTests(unittest.TestCase):
             "aboutBody": "Abe, I’m with The Nameless.",
         }))
         app_data = LAUNCHER.parents[2] / "etc"
-        fixture_data = self.data / "yhwh/etc"
+        fixture_data = self.data / "src/etc"
         for name in ("default/action-letters.json", "default/text-verses.json", "verses"):
             (fixture_data / name).symlink_to(app_data / name)
         put(self.data / "mnt/sinai/mnt/sinai/README.md", "1. [Genesis](https://example.org/genesis)\n2. Exodus\n")
@@ -62,7 +62,7 @@ class YhwhTTYTests(unittest.TestCase):
 
     def test_bundled_email_uses_the_inbox_and_keeps_its_read_state(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
-        library = self.data / "yhwh/etc/default"
+        library = self.data / "src/etc/default"
         (library / "yhwh-emails.json").symlink_to(defaults / "yhwh-emails.json")
         (library / "words.json").write_text((defaults / "words.json").read_text())
         put(self.user / "rc", "/\n    terminal=false\n")
@@ -85,7 +85,7 @@ class YhwhTTYTests(unittest.TestCase):
 
     def test_dave_letter_can_arrive_during_genesis_work(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
-        library = self.data / "yhwh/etc/default"
+        library = self.data / "src/etc/default"
         for name in ("mode-mail.json", "levels.json"):
             (library / name).symlink_to(defaults / name)
         (library / "words.json").write_text((defaults / "words.json").read_text())
@@ -109,7 +109,7 @@ class YhwhTTYTests(unittest.TestCase):
 
     def test_mode_song_opens_the_active_youtube_link(self):
         source = LAUNCHER.parents[2] / "etc/default/levels.json"
-        (self.data / "yhwh/etc/default/levels.json").symlink_to(source)
+        (self.data / "src/etc/default/levels.json").symlink_to(source)
         put(self.user / "rc", "/\n    theme=exodus\n")
         tty = self.launch()
         tty.shows("▶")
@@ -134,7 +134,7 @@ class YhwhTTYTests(unittest.TestCase):
 
     def test_poke_queues_one_letter_and_developer_mode_delivers_immediately(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
-        library = self.data / "yhwh/etc/default"
+        library = self.data / "src/etc/default"
         for name in ("yhwh-emails.json", "levels.json", "mode-mail.json"):
             (library / name).symlink_to(defaults / name)
         put(self.user / "rc", "/\n    terminal=false\n")
@@ -170,7 +170,7 @@ class YhwhTTYTests(unittest.TestCase):
 
     def test_developer_inbox_previews_another_level_without_delivering(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
-        library = self.data / "yhwh/etc/default"
+        library = self.data / "src/etc/default"
         for name in ("mode-mail.json", "levels.json"):
             (library / name).symlink_to(defaults / name)
         (library / "words.json").write_text((defaults / "words.json").read_text())
@@ -236,7 +236,7 @@ class YhwhTTYTests(unittest.TestCase):
     def test_level_preview_can_be_unlocked_and_relocked_across_restarts(self):
         app_root = Path(__file__).resolve().parents[2]
         source = app_root / "etc/default/levels.json"
-        put(self.data / "yhwh/etc/default/levels.json", source.read_text())
+        put(self.data / "src/etc/default/levels.json", source.read_text())
         tty = self.launch()
         self.command(tty, "YHWH-ness")
         tty.shows("Upgrade to YHWH Pro")

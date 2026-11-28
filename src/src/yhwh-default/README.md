@@ -160,7 +160,7 @@ Click **曰** beside the slider, then **Steal Upgrade** to preview YHWH Pro in �
 
 Character writing is based on sampled passages of the user's *We The Nameless*, especially Genesis 3 and 18 and Exodus 3: embodied curiosity, interruptions, bargaining, grand promises, and occasional regret. Routine controls keep their ordinary names.
 
-Character copy lives in **`yhwh/etc/default/words.json`**. The small pencil beside each passage edits that configuration file directly; the footer text is itself an edit button. These are source edits, not user-local text overrides. A read-only installed copy reports a write error; use a writable development checkout to edit installed default text. The upgrades advertisement is editable and preserves the requested wording. No subscription, dating service, sync service, or pre-order checkout is implied by it.
+Character copy lives in **`src/etc/default/words.json`**. The small pencil beside each passage edits that configuration file directly; the footer text is itself an edit button. These are source edits, not user-local text overrides. A read-only installed copy reports a write error; use a writable development checkout to edit installed default text. The upgrades advertisement is editable and preserves the requested wording. No subscription, dating service, sync service, or pre-order checkout is implied by it.
 
 Edited character text preserves line breaks and blank lines, including on the welcome screen and in dialogs. Text remains plain text; Markdown documents retain their own rendering rules.
 
@@ -170,17 +170,17 @@ Use **In the margins** in the tool ribbon, then **Browse** in the verse box, or 
 
 Bundled display markup and fonts come from the book’s ebook renderer (`bin/import-verse-style.py`), preserving source colors and historical scripts, including green Paleo-Hebrew J. Cards follow `master.tex`'s horizontal `\Verse` layout: reference between rules, English left, original text right, commentary below. Each card has its own Commentary disclosure and an inline editor. Edits save in the app profile's `verse-commentary.json` and survive relaunch and import refreshes. Empty commentary can be added, edited commentary can be cleared, and **Restore book commentary** removes the local edit. Inbox letters and the optional walk use these same cards beneath their literary adaptations.
 
-The bundled `yhwh/etc/verses/we-the-nameless.json` contains 10,196 blocks from 340 matching `.tex` files. Each record includes readable text, the four exact raw TeX fields, book/chapter/label, stable identity, source file/line, and combined/split numeric lookup information. A source manifest records file hashes and counts, including files with no verses. Alternate `14-raw.tex` and apocryphal blocks are retained; ordinary browsing and random selections use the main chapter files. Display text transcribes TeX formatting, lists and footnotes into plain text; raw TeX preserves the manuscript's full formatting and content.
+The bundled `src/etc/verses/we-the-nameless.json` contains 10,196 blocks from 340 matching `.tex` files. Each record includes readable text, the four exact raw TeX fields, book/chapter/label, stable identity, source file/line, and combined/split numeric lookup information. A source manifest records file hashes and counts, including files with no verses. Alternate `14-raw.tex` and apocryphal blocks are retained; ordinary browsing and random selections use the main chapter files. Display text transcribes TeX formatting, lists and footnotes into plain text; raw TeX preserves the manuscript's full formatting and content.
 
 To refresh the import from the vault root:
 
 ```sh
-node yhwh/bin/import-verses.cjs
+node src/bin/import-verses.cjs
 # Optional explicit source and output paths:
-node yhwh/bin/import-verses.cjs '/path/to/We The Nameless' /path/to/verses.json
+node src/bin/import-verses.cjs '/path/to/We The Nameless' /path/to/verses.json
 ```
 
-Normal builds and installed copies use the bundled JSON without access to the book checkout. Layout and control copy live in `yhwh/etc/default/text-verses.json`. Plugins can embed the same component or open its browser:
+Normal builds and installed copies use the bundled JSON without access to the book checkout. Layout and control copy live in `src/etc/default/text-verses.json`. Plugins can embed the same component or open its browser:
 
 ```js
 element.append(await app.createCitation('Genesis 18:1', { commentary: false, compact: true }));
@@ -196,7 +196,7 @@ The command palette’s About Us link opens `thedynamiclinker.com`. About YHWH l
 
 See [the application guide](../../README.md) for editable and standalone npm installations.
 
-There is one implementation of file operations (`yhwh/lib/files.cjs`) and one config evaluator (`app/config.cjs`) shared by GUI and CLI. Electron's main process owns filesystem/native dialogs/windows; the preload exposes explicit operations. The renderer owns app tabs, CodeMirror buffers, xterm displays, commands, and panel DOM. A small external Node process owns PTYs so node-pty runs with the Node ABI npm built it for instead of Electron's different ABI. No Electron addon rebuild is needed. Shared libraries, support programs, configuration and assets belong to the containing `yhwh/` application.
+There is one implementation of file operations (`src/lib/files.cjs`) and one config evaluator (`app/config.cjs`) shared by GUI and CLI. Electron's main process owns filesystem/native dialogs/windows; the preload exposes explicit operations. The renderer owns app tabs, CodeMirror buffers, xterm displays, commands, and panel DOM. A small external Node process owns PTYs so node-pty runs with the Node ABI npm built it for instead of Electron's different ABI. No Electron addon rebuild is needed. Shared libraries, support programs, configuration and assets belong to the containing `yhwh/` application.
 
 ```sh
 make test                 # Config, file operations, CLI, completion, real PTY sync
@@ -205,7 +205,7 @@ make test-ui-headless     # Same UI checks on a temporary Xvfb display
 make check                # Both
 ```
 
-The UI checks cover Markdown editing/renaming, pane toggles, app tabs, shell sync, CLI routing, JSON/HTML formatting, detection and overrides, plugins and movement, personality, source-copy editing, offering stubs, persisted settings, and compact layout. Screenshots go to `yhwh/var/tmp/yhwh/default/screenshots/`. Tests restore edited source copy and never send email or collect payments.
+The UI checks cover Markdown editing/renaming, pane toggles, app tabs, shell sync, CLI routing, JSON/HTML formatting, detection and overrides, plugins and movement, personality, source-copy editing, offering stubs, persisted settings, and compact layout. Screenshots go to `src/var/tmp/yhwh/default/screenshots/`. Tests restore edited source copy and never send email or collect payments.
 
 ## Need Some Help? and the mounted file views
 
@@ -213,7 +213,7 @@ The single grey “Need Some Help?” button in the status bar opens Man and God
 
 The command palette also exposes fan mail, an email composer for `root@thedynamiclinker.com`, and the Sinai and Horeb book lists. Preparing email opens a draft in the configured desktop mail app; sending remains in that app. The book lists are parsed on each opening from their original Markdown files, including the Genesis link; unlinked titles are marked coming soon.
 
-Edit character copy and new feature labels in `yhwh/etc/default/words.json`, using the existing pencil controls or the command palette’s Edit feature copy command. Layout templates and command labels are in `text-renderer.json`; main-process copy is in `text-main.json`. Fan-mail excerpts, attributions, and source links live in `fan-mail.json` and have an in-app edit button. Both book lists have edit buttons that open their original Markdown sources. Preserve this separation when extending these features.
+Edit character copy and new feature labels in `src/etc/default/words.json`, using the existing pencil controls or the command palette’s Edit feature copy command. Layout templates and command labels are in `text-renderer.json`; main-process copy is in `text-main.json`. Fan-mail excerpts, attributions, and source links live in `fan-mail.json` and have an in-app edit button. Both book lists have edit buttons that open their original Markdown sources. Preserve this separation when extending these features.
 
 ## Abe, seed, and desktop launchers
 

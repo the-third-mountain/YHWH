@@ -283,7 +283,7 @@ class Library:
         for home in homes:
             if not mount and (home / "mnt/roots").is_dir() and (home / "mnt/sinai").is_dir():
                 mount = home / "mnt"
-            for base in (home / "yhwh", home):
+            for base in (home / "src", home / "yhwh", home):
                 if (base / "etc/default/words.json").is_file():
                     etc = etc or base / "etc"
                     if not executable and os.access(base / "bin/yhwh", os.X_OK):

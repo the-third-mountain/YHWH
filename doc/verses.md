@@ -10,6 +10,6 @@
 - Editable character copy and commentary are escaped plain text. Render their line breaks and blank lines faithfully, without interpreting markup or applying plain-text whitespace rules to Markdown documents.
 
 - Genesis is the currently available book in the desktop verse browser and random selection. Inbox citations also render from the books used by the [mail profiles](../var/declarative/yhwh-mode-mail.md). Retain the full import for future unlocks.
-- Preserve the ebook's source profiles in both English and original text, including mixed-source spans, Hebrew direction and historical font encoding. Generate bundled display data with `yhwh/bin/import-verse-style.py`; normal builds must work without the manuscript checkout.
+- Preserve the ebook's source profiles in both English and original text, including mixed-source spans, Hebrew direction and historical font encoding. Generate bundled display data with `src/bin/import-verse-style.py`; normal builds must work without the manuscript checkout.
 - In YHWH mode, margins start hidden and open as the tab's reading focus from the left ribbon. Documents, margins, Inbox and conversation share the reading area; switching focus preserves document buffers and file/terminal navigation.
 - Inbox opens a message list, newest first, with sender, subject, preview and arrival date. Open one message at a time and mark only that message read. Preserve occasional work-triggered delivery, editable character copy, source citations and persistent read state.

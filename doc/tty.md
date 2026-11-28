@@ -35,7 +35,7 @@ read the welcome passages, or try the Pro and Elite previews. The terminal
 reader links to the original Nietzsche Family Circus. The palette uses the
 same level copy and Stripe guide as the desktop.
 
-Shaddai has its own [package and install guide](../yhwh/shaddai/README.md).
+Shaddai has its own [package and install guide](../src/shaddai/README.md).
 The package also provides the `el-shaddai` launcher.
 Put its `yhwh-tty` launcher on `PATH` to use `yhwh tty [PATH]` or
 `YHWH_INTERFACE=tty yhwh open [PATH]`.

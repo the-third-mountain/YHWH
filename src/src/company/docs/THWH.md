@@ -85,16 +85,16 @@ The **Amount of YHWH-ness** slider has three stops:
 | 50% · nietzsche | Quiet editor colors and Nietzsche Family Circus. |
 | 0% · dawkins | Black background, monospaced text, plain controls, no decoration. |
 
-The slider keeps your drafts, chat input, and position. `~/obsidian/YHWH/yhwh/bin/company/thwh` remembers the
+The slider keeps your drafts, chat input, and position. `~/obsidian/YHWH/src/bin/company/thwh` remembers the
 selection. `make thwh` passes its `THEME` value, which defaults to `yhwh`.
 `make yhwh THEME=dawkins` gives the company app the same plain appearance.
 Help → About Us / About YHWH opens the source books in your browser.
 
 ```sh
-~/obsidian/YHWH/yhwh/bin/company/thwh --theme yhwh
-~/obsidian/YHWH/yhwh/bin/company/thwh --theme nietzsche
-~/obsidian/YHWH/yhwh/bin/company/thwh --theme dawkins
-~/obsidian/YHWH/yhwh/bin/company/thwh --root /path/to/review
+~/obsidian/YHWH/src/bin/company/thwh --theme yhwh
+~/obsidian/YHWH/src/bin/company/thwh --theme nietzsche
+~/obsidian/YHWH/src/bin/company/thwh --theme dawkins
+~/obsidian/YHWH/src/bin/company/thwh --root /path/to/review
 make thwh THEME=nietzsche
 ```
 

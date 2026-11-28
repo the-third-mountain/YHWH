@@ -6,6 +6,9 @@ currently available. Changes reconcile the affected behavior with these files
 and update an existing declaration when the user changes the desired state.
 Running the same request again converges on the same result.
 
+The application package lives in [`src/`](../../src/README.md). The root
+Makefile keeps build, launch, and test targets available from the checkout root.
+
 - [Interface](interface.md), [World and conversation](world-and-conversation.md),
   and [YHWH in the interface](yhwh-character.md) describe the shared app.
 - [YHWH merch](merch.md) describes shop discovery, setup, and fulfillment.

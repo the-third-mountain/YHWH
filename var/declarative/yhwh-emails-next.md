@@ -140,9 +140,9 @@ Open a directory you own. That’s the land, Abe. To you and your seed. I put th
 
 *Genesis 13:14-17 · We The Nameless*
 
-![The Book of Roots defines company as the experience of being with others.](../../yhwh/etc/assets/mail/getting-root-book-of-roots-company-handbook.jpg)
+![The Book of Roots defines company as the experience of being with others.](../../src/etc/assets/mail/getting-root-book-of-roots-company-handbook.jpg)
 
-![A Photos notification asks “Ready for this?” over a glass brainstorming board.](../../yhwh/etc/assets/mail/getting-root-ready-for-this-brainstorming-board.jpg)
+![A Photos notification asks “Ready for this?” over a glass brainstorming board.](../../src/etc/assets/mail/getting-root-ready-for-this-brainstorming-board.jpg)
 
 ### coming soon b--- (burp) Abey
 
@@ -156,6 +156,6 @@ Then we take over the w||ld. By w||ld I mean your box, starting with a directory
 
 *Genesis 12:1-3 · We The Nameless*
 
-![A reference attributes the reading “El, (god) of eternity” to William F. Albright.](../../yhwh/etc/assets/mail/getting-root-william-albright-el-god-of-eternity.jpg)
+![A reference attributes the reading “El, (god) of eternity” to William F. Albright.](../../src/etc/assets/mail/getting-root-william-albright-el-god-of-eternity.jpg)
 
-![The consonants ʾL Ḏ ʿLM, enlarged from the reference.](../../yhwh/etc/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg)
+![The consonants ʾL Ḏ ʿLM, enlarged from the reference.](../../src/etc/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg)

@@ -9,7 +9,7 @@ also remain the lowest layer, so an empty override disables a default.
 
 The layers, from least to most specific, are:
 
-1. Shipped `yhwh/etc/keys`.
+1. Shipped `src/etc/keys`.
 2. `/etc/yhwh/etc/keys` (`YHWH_SYSTEM_CONFIG` selects another system prefix).
 3. `~/.config/yhwh/etc/keys`.
 4. `~/.yhwh/etc/keys` or the prefix selected by `YHWH_USER_PREFIX`.

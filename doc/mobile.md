@@ -6,8 +6,8 @@ both mobile builds from the same sources as the desktop app.
 
 All new features must reach all app versions to the extent possible and
 practical. Platform-specific exceptions must be documented in
-`yhwh/src/yhwh-mobile/README.md` and surfaced as unavailable, never as a
-successful no-op. The source-level requirement also lives in `yhwh/AGENTS.md`.
+`src/src/yhwh-mobile/README.md` and surfaced as unavailable, never as a
+successful no-op. The source-level requirement also lives in `src/AGENTS.md`.
 
 Mobile documents remain ordinary files, autosave defaults on with explicit Save/Save as retained, concurrent file
 changes pause saving for review, and trash remains recoverable. Mobile uses app-owned
@@ -18,7 +18,7 @@ Feature inheritance means rebuilding and distributing a new mobile release.
 It does not imply automatic application updates or file synchronization.
 
 `make android-apk` builds, syncs, and verifies the current shared UI before
-compiling and copying the debug APK to `yhwh/var/tmp/yhwh/mobile/yhwh-debug.apk`. On
+compiling and copying the debug APK to `src/var/tmp/yhwh/mobile/yhwh-debug.apk`. On
 NixOS it supplies the repository's mobile Nix toolchain, including native
 aapt2, when the caller has no configured SDK. A failed
 native build must fail the target before copying an APK from an earlier build.

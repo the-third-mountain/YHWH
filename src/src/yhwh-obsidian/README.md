@@ -14,9 +14,9 @@ From the parent YHWH checkout:
 `make obsidian-install VAULT="/path/to/vault"` uses the installer below.
 
 ```sh
-yhwh/bin/yhwh-obsidian                         # open Obsidian; use --help for commands
-yhwh/bin/yhwh-obsidian install /path/to/vault
-yhwh/bin/yhwh-obsidian install /path/to/vault --enable
+src/bin/yhwh-obsidian                         # open Obsidian; use --help for commands
+src/bin/yhwh-obsidian install /path/to/vault
+src/bin/yhwh-obsidian install /path/to/vault --enable
 ```
 
 Enable **YHWH** in **Settings → Community plugins**, or reload Obsidian after
@@ -30,7 +30,7 @@ The CLI rebuilds when development dependencies are installed, and otherwise
 uses the included build. Run `npm ci && npm run build` after source edits.
 
 For a standalone copy of this repository, run `npm ci && npm run build`, then
-`node yhwh/bin/obsidian/cli.mjs install /path/to/vault`,
+`node src/bin/obsidian/cli.mjs install /path/to/vault`,
 or simply copy the three plugin files to your vault's plugin directory.
 
 ## Use
@@ -174,7 +174,7 @@ npm run build
 `npm run test:ui` launches an installed Obsidian application with a disposable
 vault and profile; it never changes your existing vaults. Set
 `OBSIDIAN_EXECUTABLE=/path/to/obsidian` if it isn't on `PATH`.
-Screenshots are written to `yhwh/var/tmp/yhwh/obsidian/screenshots`. Add `YHWH_TEST_NETWORK=1` to
+Screenshots are written to `src/var/tmp/yhwh/obsidian/screenshots`. Add `YHWH_TEST_NETWORK=1` to
 also exercise the optional live Circus request. The automated suite separately
 tests publication against a local Git repository and a fixture for the GitHub
 API; no real release is published by tests.
@@ -188,12 +188,12 @@ presentation. All navigation interfaces call the same `go` and `open` methods.
 From the parent checkout:
 
 ```sh
-yhwh/bin/yhwh-obsidian check
-yhwh/bin/yhwh-obsidian package /tmp/yhwh-release
-yhwh/bin/yhwh-obsidian export /tmp/yhwh-source
-yhwh/bin/yhwh-obsidian publish --repo YOURNAME/yhwh --dry-run
-yhwh/bin/yhwh-obsidian publish --repo YOURNAME/yhwh --submit
-yhwh/bin/yhwh-obsidian submit --repo YOURNAME/yhwh --no-open
+src/bin/yhwh-obsidian check
+src/bin/yhwh-obsidian package /tmp/yhwh-release
+src/bin/yhwh-obsidian export /tmp/yhwh-source
+src/bin/yhwh-obsidian publish --repo YOURNAME/yhwh --dry-run
+src/bin/yhwh-obsidian publish --repo YOURNAME/yhwh --submit
+src/bin/yhwh-obsidian submit --repo YOURNAME/yhwh --no-open
 ```
 
 Create an empty **public** GitHub repository dedicated to the plugin first.
@@ -217,7 +217,7 @@ require that account step and review; no direct registry push API is assumed.
 This plugin keeps Obsidian's vault boundary and `.obsidian` configuration,
 and uses its workspace, existing themes and plugin system. It adds no separate
 Electron app, shell, operating-system file manager, donation backend or nested
-plugin framework. It doesn't modify the source apps in `yhwh/src/company`, `yhwh` or
+plugin framework. It doesn't modify the source apps in `src/src/company`, `src` or
 `yhwh-three`. These constraints keep it an ordinary installable plugin.
 
 Code: MIT. Phoenician font: SIL OFL 1.1, see `assets/OFL.txt`.

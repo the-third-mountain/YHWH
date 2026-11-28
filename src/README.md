@@ -115,8 +115,8 @@ Launching from a shell uses its current directory. Desktop menu shortcuts use
 Rerun `make develop` or `make install` to regenerate an older menu shortcut.
 
 Builds and dependencies are ignored by Git. Obsidian's excluded-file filters
-hide `yhwh/var`, dependencies and Git internals. Each human must also add
-`yhwh/var` and `yhwh/node_modules` to **Sync → Excluded folders**: Obsidian Sync's
+hide `src/var`, dependencies and Git internals. Each human must also add
+`src/var` and `src/node_modules` to **Sync → Excluded folders**: Obsidian Sync's
 per-device exclusions are not a versioned application setting. Shared prompts,
 source, configuration and documentation remain visible and versioned. See
 [the collaboration and history guide](../GENTOO.md) for the per-device setup and

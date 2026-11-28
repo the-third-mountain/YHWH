@@ -51,7 +51,7 @@ Look for this shape in larger characters.
 
 For compact lessons use `schema: nhs.deck/v1` and a Markdown table with
 **Order**, **Glyph**, and **Answer** columns plus optional fields in their own
-columns. See the [bundled curriculum](../yhwh/etc/nhs/curriculum/). Grade 0
+columns. See the [bundled curriculum](../src/etc/nhs/curriculum/). Grade 0
 is kindergarten. In the RTK table, `grade: rtk` assigns cards to 100-frame
 blocks using the Order column. The CLI and folder view ignore ordinary
 Markdown notes without an NHS schema.

@@ -51,6 +51,10 @@
   clip-path: polygon(62% 0, 100% 0, 100% 100%, 0 100%, 0 78%, 50% 42%);
 }
 
+@container (max-width: 480px) {
+  .is-mobile .wadi-el-hol::before { bottom: min(58px, 23cqh); }
+}
+
 .theme-light .yhwh > .wadi-el-hol {
   --wadi-wash: #a6764a25;
   --wadi-blend: multiply;

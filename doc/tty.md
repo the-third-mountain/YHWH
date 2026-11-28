@@ -10,8 +10,8 @@ The expanded file manager shows a Ranger-style listing with a file preview and
 a Places column when the terminal is wide enough. Use
 Ctrl+Up/Down for the terminal and Ctrl+Right/Left for the file manager to step
 between hidden, split and maximized. Add Shift for smaller moves. Alt+Shift
-still works with the default bindings. Set the
-key combinations and step in rows or columns under **Settings → Keys**. These
+still works with the default bindings. Set the key combinations and step in
+rows or columns under **Settings → Keys**. These
 shortcuts depend on the outer terminal sending the modified arrow keys.
 A mouse click opens a file or unfolds and selects a directory. A second click
 on the same directory or Enter enters it.

@@ -294,6 +294,8 @@ class Workspace:
 
     def run(self):
         for letter, direction in zip("ABCD", ("up", "down", "right", "left")):
+            # Prompt Toolkit's default Ctrl+Shift mapping swaps up and down.
+            ANSI_SEQUENCES[f"\x1b[1;6{letter}"] = Keys("c-s-" + direction)
             for code, modifiers in ((7, "c-"), (8, "c-s-")):
                 ANSI_SEQUENCES[f"\x1b[1;{code}{letter}"] = (Keys.Escape, Keys(modifiers + direction))
         # Prompt Toolkit represents these extended keys as Meta+Control pairs.

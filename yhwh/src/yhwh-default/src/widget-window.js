@@ -43,7 +43,9 @@ export function createWidgetWindow(element, { preferenceKey, floatWidth }) {
   element.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.id) return;
     const bounds = workspace.getBoundingClientRect();
-    position = { x: event.clientX - bounds.left - drag.x, y: event.clientY - bounds.top - drag.y };
+    if (!bounds.width) return;
+    const scale = bounds.width / workspace.clientWidth;
+    position = { x: (event.clientX - bounds.left - drag.x) / scale, y: (event.clientY - bounds.top - drag.y) / scale };
     place();
   });
   element.addEventListener('lostpointercapture', event => {

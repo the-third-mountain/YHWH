@@ -164,6 +164,7 @@ class YhwhTTYTests(unittest.TestCase):
         self.command(restarted, "YHWH-ness")
         restarted.shows("YHWH-ness · 曰")
         restarted.send("Genesis · Free\r".encode())
+        restarted.shows("Welcome to We.")
         restarted.shows("Where are you?")
         restarted.shows("Hey Abe, can I stay with you for a bit?")
         self.command(restarted, "About YHWH")
@@ -185,7 +186,7 @@ class YhwhTTYTests(unittest.TestCase):
         locked = self.launch()
         self.command(locked, "YHWH-ness")
         locked.shows("YHWH-ness · Exodus")
-        locked.shows("Upgrade to YHWH Pro")
+        self.assertFalse(any("Exodus · Free" in line for line in locked.shows("Upgrade to YHWH Pro")))
 
     def test_shared_config_key_exec_world_overlay_books_email_and_fonts(self):
         put(self.user / "rc", '/\n    terminal=false\n    show_hidden=false\n')

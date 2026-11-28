@@ -280,11 +280,12 @@ process.stdin.on('end', () => {
     await page.waitForFunction(() => window.YHWH.active().cwd.endsWith('/media'));
     await page.waitForFunction(() => window.YHWH.active().entries.length === 1 && window.YHWH.active().entries[0].name === 'On The Lamb');
     assert.deepEqual(await page.evaluate(() => window.YHWH.active().entries.map(entry => entry.name)), ['On The Lamb']);
-    await page.locator('#file-list [data-path]').filter({ hasText: 'On The Lamb' }).dblclick();
+    await page.locator('#file-list [data-path]').filter({ hasText: 'On The Lamb' }).click();
     const documentation = path.resolve(root, '../../../mnt/sinai/boot/kernel/Documentation');
-    await page.waitForFunction(filename => window.YHWH.active().file?.path === filename, path.join(documentation, 'FOLLOWME.md'));
+    await page.waitForFunction(filename => window.YHWH.active().file?.linkPath === filename, path.join(documentation, 'FOLLOWME.md'));
     assert.equal(await page.evaluate(() => window.YHWH.active().file.language), 'markdown');
-    assert.match(await page.locator('#location').inputValue(), /^(?:[~@])?\/boot\/kernel\/Documentation$/);
+    assert.equal(await page.evaluate(() => window.YHWH.active().file.path.endsWith('/media/On The Lamb')), true);
+    assert.match(await page.locator('#location').inputValue(), /^(?:[~@])?\/media$/);
     const loadedImages = count => page.waitForFunction(count => {
       const images = [...document.querySelectorAll('.reading-view:not([hidden]) img')];
       return images.length === count && images.every(image => image.complete && image.naturalWidth > 0);

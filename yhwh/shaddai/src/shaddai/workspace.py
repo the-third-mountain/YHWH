@@ -405,7 +405,7 @@ class Workspace:
             ("", " ‹ ", clickable(lambda: self.browser.step_history(-1))),
             ("", " › ", clickable(lambda: self.browser.step_history(1))),
             ("class:heading", " ↙ " if expanded else " ↗ ", clickable(lambda: self.maximize("files"))),
-            ("class:muted", f" {self.path_label(self.browser.cwd)} ",
+            ("class:muted", f" {self.path_label(self.browser.cwd) if expanded else label(self.browser.cwd.name or '/')} ",
              clickable(self.browser.location)),
         ]
 

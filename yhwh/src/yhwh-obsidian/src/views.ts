@@ -2,7 +2,7 @@ import { themeEnergy } from '../../../lib/levels.cjs';
 import { text as interfaceText } from '../../../lib/text.cjs';
 import interfaceCopy from '../../../etc/obsidian/text-views.json';
 const ui = interfaceText(interfaceCopy);
-import { App, FileSystemAdapter, ItemView, MarkdownRenderer, Menu, Modal, setIcon, TextFileView, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { App, FileSystemAdapter, ItemView, MarkdownRenderer, Menu, Modal, Scope, setIcon, TextFileView, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import type YHWH from './main';
 import { parent, resolvePath, words } from './core';
@@ -49,7 +49,12 @@ export class Navigator extends ItemView {
   private clickedFolder?: string;
   private expanded = new Set<string>();
   private icons = false;
-  constructor(leaf: WorkspaceLeaf, private plugin: YHWH) { super(leaf); }
+  constructor(leaf: WorkspaceLeaf, private plugin: YHWH) {
+    super(leaf);
+    this.scope = new Scope(this.app.scope);
+    this.scope.register(['Ctrl'], '1', () => { this.changeView(true); return false; });
+    this.scope.register(['Ctrl'], '2', () => { this.changeView(false); return false; });
+  }
   getViewType() { return NAV; }
   getDisplayText() { return ui("yhwh-files"); }
   getIcon() { return 'folder-open'; }
@@ -57,10 +62,6 @@ export class Navigator extends ItemView {
     this.unsubscribe = this.plugin.watch(() => this.render());
     this.registerDomEvent(this.contentEl, 'keydown', event => {
       const target = event.target as HTMLElement;
-      if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && ['1', '2'].includes(event.key)) {
-        event.preventDefault(); event.stopPropagation();
-        this.changeView(event.key === '1'); return;
-      }
       if (event.key === 'Enter' && target.closest('button:not([data-index])')) return;
       if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && target.tagName !== 'INPUT') ||
         (event.key === 'Backspace' && target.tagName !== 'INPUT')) {

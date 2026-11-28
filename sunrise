@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+lordhavemercy -f --verbose << "EOF"
+Make he 山 font less fat and put the 山三 logos further away from the opening page's LD logo and YHWH stuff. Let's replace the LD logo with 山三 once we get to Exodus mode so we can reserve the same space for both logos. They're not equally wide though so reserve enough space for both not to push the stuff next to the thinner one when we switch to the mode with the fatter one. Also use the same logo for make develop and make install mode and let's just make it be a crop of the original 山三 icon because the new font you chose is bad and makes me think we're not gonna get there with just that. If it helps, my 山三 was from excalidraw so you can also just make a 山 san logo using that somehow and then use that svg to make the app icon, black bg white fg, moderate to severe line spread or whatever the knob is called that chaotic-izes the strokes in text mode of excalidraw. Also make it the same color as the bg of the app or just transparent. Y'know. The usual things. Then fix make android-run ffs. Something about Existing package com.thedynamiclinker.yhwh signatures do not match newer version; ignoring!]
+
+make[1]: *** [Makefile:101: android-run] Error 1
+make[1]: Leaving directory '/home/jason/Desktop/stuff/obsidian/YHWH/yhwh'
+make: *** [Makefile:9: android-run] Error 2. Then also make Nietzshe family circus look like it's built into the app in the top right, neither dock or floating option now is good, small and unobtrusive and pre-load the next pairing in the background so there's no loading when the user clicks. GO!
+
+P.S. Make sure the long the long yhwh-getting-root* folder in cwd has been done and the images have been given good non "Screenshot datestamp blah blah" image names that describe what they are in the usual image filename format, and put them somewhere they belong long term so the app can use them in emails and stuff.
+EOF

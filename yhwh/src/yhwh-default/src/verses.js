@@ -1,12 +1,14 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import display from '../../../etc/verses/genesis-display.json';
+import mailDisplay from '../../../etc/verses/mail-display.json';
 import { text } from '../../../lib/text.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import copy from '../../../etc/default/text-verses.json';
 import { createWidgetWindow } from './widget-window.js';
 const ui = text(copy);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const hebrewMarks = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/g;
 
 export function createVerseUI({ call, modal, notice }) {
   const updaters = new WeakMap();
@@ -17,11 +19,16 @@ export function createVerseUI({ call, modal, notice }) {
   const library = () => catalog ||= call('verse:catalog').then(books => books.filter(item => item.book === 'Genesis'));
   const unlocked = verses => { if (verses.some(verse => verse.book !== 'Genesis')) throw new Error('Only Genesis is available. The other books are still locked.'); return verses; };
   const get = reference => call('verse:get', reference).then(unlocked);
-  const styled = (verse, key) => display[verse.id]?.[key] ? DOMPurify.sanitize(marked.parseInline(display[verse.id][key])) : escape(verse[key]);
+  function styled(verse, key) {
+    const markup = (display[verse.id] || mailDisplay[verse.id])?.[key];
+    if (markup) return DOMPurify.sanitize(marked.parseInline(markup), { ADD_TAGS: ['bdo'] });
+    return escape(key === 'original' ? verse.original.replace(hebrewMarks, '') : verse[key]);
+  }
 
   function block(initial, { commentary = false, compact = false, citeCommentary = false, embedded = false, editable = true } = {}) {
     const element = document.createElement('article');
     element.className = `verse-block${compact ? ' verse-compact' : ''}`;
+    if (/^[12] Samuel$/.test(initial.book)) element.classList.add('verse-samuel');
     function render(verse, expanded = commentary) {
       const summary = citeCommentary ? ui('commentary-citation', verse.reference) : ui('commentary');
       const editButtons = editable ? `<button type="button" data-edit-commentary>${escape(ui(verse.commentary ? 'edit-commentary' : 'add-commentary'))}</button>${verse.commentaryEdited ? `<button type="button" data-reset-commentary>${escape(ui('restore'))}</button>` : ''}` : '';

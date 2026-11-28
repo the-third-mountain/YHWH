@@ -1946,7 +1946,7 @@ function renderMailPreview(host, tab) {
     const title = addressLetter(letter, message, letter.title);
     return `<button type="button" class="mail-row" data-preview-letter="${escape(letter.id)}"><span class="mail-sender">YHWH<small title="${escape(senders.join(' or '))}">${escape(senders[0])}</small></span><span class="mail-subject">${escape(title)}</span></button>`;
   }).join('');
-  host.innerHTML = `<section data-mail-preview aria-label="All emails"><div class="mail-catalog-tools"><button type="button" data-catalog-back>← Inbox</button><label>YHWH-ness <select aria-label="Preview YHWH-ness">${options}</select></label></div><div class="mail-list" aria-label="Possible messages">${rows || '<p class="mail-empty muted">No letters in this mode.</p>'}</div></section>`;
+  host.innerHTML = `<section data-mail-preview aria-label="All emails"><div class="mail-catalog-tools"><button type="button" data-catalog-back>← Inbox</button><label>Preview mode <select>${options}</select></label></div><div class="mail-list" aria-label="Possible messages">${rows || '<p class="mail-empty muted">No letters in this mode.</p>'}</div></section>`;
   host.querySelector('[data-catalog-back]').onclick = () => closeMailPreview(tab);
   host.querySelector('select').onchange = event => {
     preview.level = event.target.value;

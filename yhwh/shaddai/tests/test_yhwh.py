@@ -106,6 +106,30 @@ class YhwhTTYTests(unittest.TestCase):
         self.assertEqual(received["letters"]["samuel-return-shipping"]["verse"], "Genesis 15:5")
         self.assertEqual(received["last_misdelivery"], received["last"])
 
+    def test_developer_inbox_previews_another_level_without_delivering(self):
+        defaults = LAUNCHER.parents[2] / "etc/default"
+        library = self.data / "yhwh/etc/default"
+        for name in ("mode-mail.json", "levels.json"):
+            (library / name).symlink_to(defaults / name)
+        (library / "words.json").write_text((defaults / "words.json").read_text())
+        put(self.user / "rc", "/\n    terminal=false\n")
+        inbox = Path(self.env["SHADDAI_PREFIX"]) / "var/inbox.json"
+        received = json.dumps({"letters": {"covenant": {"read": False, "at": 1}}, "last": 1})
+        put(inbox, received)
+        tty = self.launch()
+        tty.shows("[ ] χρ")
+        self.command(tty, "Toggle developer mode")
+        tty.shows("[x] ιχ")
+        self.command(tty, "Inbox")
+        tty.send(b"All emails\r")
+        tty.shows("All emails · YHWH-ness")
+        tty.send(b"Samuel\r")
+        tty.shows("All emails · Samuel")
+        tty.send(b"1. Dave. I heard that.\r")
+        tty.shows("To: Dave")
+        tty.shows("Dave. I can hear you knocking.")
+        self.assertEqual(inbox.read_text(), received)
+
     def test_panel_shortcuts_cycle_and_resize_from_inside_the_shell(self):
         put(self.user / "rc", "/\n    terminal=false\n")
         tty = self.launch()

@@ -21,6 +21,7 @@ WALK = {
     "inspect": "Open the terminal", "covenant": "Open another tab", "navigate": "Explore a directory",
 }
 WEB = re.compile(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)|(https?://[^\s<>]+)")
+HEBREW_MARKS = re.compile(r"[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]")
 
 
 def address_letter(letter, receipt, text):
@@ -282,6 +283,17 @@ class Services:
 
     def commentary(self, verse):
         return self.state("verse-commentary").get("commentaries", {}).get(verse["id"], {}).get("text", verse["commentary"])
+
+    @cached_property
+    def mail_display(self):
+        try:
+            return self.config.library.json("verses/mail-display.json")
+        except FileNotFoundError:
+            return {}
+
+    def mail_original(self, verse):
+        original = self.mail_display.get(verse["id"], {}).get("originalText")
+        return original if original is not None else HEBREW_MARKS.sub("", verse["original"])
 
     def cited_verses(self, reference):
         match = re.fullmatch(r"(.+) (\d+):(\d+)([a-z]|[-–](\d+))?", reference)

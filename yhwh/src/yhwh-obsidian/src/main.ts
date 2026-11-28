@@ -507,7 +507,7 @@ export default class YHWH extends Plugin {
         list();
         el.querySelector<HTMLButtonElement>('button')?.focus();
       });
-      const picker = el.createEl('label', { text: 'YHWH-ness ' }).createEl('select', { attr: { 'aria-label': 'Preview YHWH-ness' } });
+      const picker = el.createEl('label', { text: 'Preview mode ' }).createEl('select');
       for (const mode of unlockedLevels(Infinity)) picker.add(new Option(mode.label, mode.id));
       picker.value = level;
       picker.onchange = () => { level = picker.value as typeof level; catalog(true); };

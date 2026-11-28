@@ -1636,7 +1636,7 @@ class Workspace:
                 for verse in verses:
                     verse_id = verse["id"]
                     expanded = verse_id in open_commentary
-                    lines.extend(["", verse["english"], "", verse["original"], ""])
+                    lines.extend(["", verse["english"], "", self.services.mail_original(verse), ""])
                     citation = copy["commentary-citation"].replace("{{0}}", verse["reference"])
                     disclosure(citation, expanded, partial(toggle_commentary, verse_id))
                     if expanded:

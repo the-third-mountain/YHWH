@@ -5,10 +5,11 @@ module.exports = async function checkMailPreview(page) {
   const checkbox = page.getByRole('checkbox', { name: 'Developer mode' });
   const label = page.locator('label.developer-mode');
   const catalog = page.getByRole('button', { name: 'All emails', exact: true });
-  const picker = page.getByRole('combobox', { name: 'Preview YHWH-ness' });
+  const picker = page.getByRole('combobox', { name: 'Preview mode' });
   const state = () => page.evaluate(() => localStorage.getItem('yhwh:presence:v1'));
   await page.evaluate(() => window.YHWH.run('inbox'));
   assert.equal(await checkbox.isChecked(), false);
+  assert.equal(await label.evaluate(element => element.getBoundingClientRect().right <= innerWidth), true);
   assert.equal(await label.innerText(), 'χρ');
   assert.equal(await catalog.count(), 0);
   await page.clock.setFixedTime(new Date(2027, 0, 15, 22, 10));
@@ -29,7 +30,7 @@ module.exports = async function checkMailPreview(page) {
   await page.locator('[data-mail-back]').click();
   assert.equal(await picker.inputValue(), 'yue');
   await page.locator('[data-preview-letter="name-yue"]').click();
-  assert.match(await page.locator('.mail-address').innerText(), /yhw[h]?@thedynamiclinker\.com.*jewvacation@gmail\.com/);
+  assert.match(await page.locator('.mail-address').innerText(), /yhwh@thedynamiclinker\.com.*jewvacation@gmail\.com/);
   assert.equal(await state(), before);
   await label.click();
   assert.equal(await page.locator('[data-mail-preview]').count(), 0);

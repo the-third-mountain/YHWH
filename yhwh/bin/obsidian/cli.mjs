@@ -104,7 +104,7 @@ async function exportSupport(destination) {
   for (const file of ['levels.json', 'yhwh-emails.json', 'mode-mail.json', 'action-letters.json', 'words.json'])
     await copyFile(join(system, 'etc/default', file), join(destination, 'etc/default', file));
   await mkdir(join(destination,'lib'),{recursive:true});
-  for (const file of ['text.cjs', 'text.d.cts', 'levels.cjs', 'levels.d.cts', 'circus.cjs', 'circus.d.cts', 'universe-seeds.cjs', 'universe-seeds.d.cts', 'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.d.mts'])
+  for (const file of ['text.cjs', 'text.d.cts', 'levels.cjs', 'levels.d.cts', 'circus.cjs', 'circus.d.cts', 'universe-seeds.cjs', 'universe-seeds.d.cts', 'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.d.mts', 'cvnt.cjs', 'executable.cjs'])
     await copyFile(join(system,'lib',file),join(destination,'lib',file));
   const mailImages = await readFile(join(system, 'lib/mode-mail-images.mjs'), 'utf8');
   await writeFile(join(destination, 'lib/mode-mail-images.mjs'), mailImages.replaceAll('../etc/assets/mail/', '../assets/mail/'));

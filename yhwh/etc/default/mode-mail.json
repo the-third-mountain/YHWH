@@ -33,8 +33,7 @@
       "title": "Dave. I heard that.",
       "to": "Dave",
       "textKey": "letterSamuelFirstKnock",
-      "format": "markdown",
-      "note": "Original fictional correspondence from YHWH."
+      "format": "markdown"
     },
     {
       "id": "samuel-uzzah",
@@ -43,7 +42,6 @@
       "to": "Dave",
       "textKey": "letterSamuelUzzah",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "2 Samuel 6:6-7"
     },
     {
@@ -52,8 +50,7 @@
       "title": "Dave, is this thing on?",
       "to": "Dave",
       "textKey": "letterSamuelMountedReadOnly",
-      "format": "markdown",
-      "note": "Original fictional correspondence from YHWH."
+      "format": "markdown"
     },
     {
       "id": "samuel-ark-status",
@@ -61,8 +58,7 @@
       "title": "Re: can you come out",
       "to": "Dave",
       "textKey": "letterSamuelArkStatus",
-      "format": "markdown",
-      "note": "Original fictional correspondence from YHWH."
+      "format": "markdown"
     },
     {
       "id": "samuel-eli-asleep",
@@ -154,7 +150,6 @@
       "to": "Mo",
       "textKey": "letterExodusTheEye",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 7:5",
       "attachment": "yhwh-sign-of-the-dollar-01.jpg",
       "attachmentAlt": "An eye floats over a gold pyramid on the back of a dollar."
@@ -166,7 +161,6 @@
       "to": "Mo",
       "textKey": "letterExodusAnnuit",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 5:7-9",
       "attachment": "yhwh-sign-of-the-dollar-02.jpg",
       "attachmentAlt": "A seal design with an eye over a pyramid and the words Deo Favente and Perennis."
@@ -178,7 +172,6 @@
       "to": "Mo",
       "textKey": "letterExodusPerennis",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "attachment": "yhwh-sign-of-the-dollar-03.jpg",
       "attachmentAlt": "An early drawing of an unfinished pyramid labeled Perennis."
     },
@@ -189,7 +182,6 @@
       "to": "Mo",
       "textKey": "letterExodusRebelSeal",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 14:21",
       "attachment": "yhwh-sign-of-the-dollar-04.jpg",
       "attachmentAlt": "A black-and-white seal proposal depicts the crossing of the sea.",
@@ -205,7 +197,6 @@
       "to": "Mo",
       "textKey": "letterExodusADoorInTheSea",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 15:1",
       "attachment": "yhwh-sign-of-the-dollar-05.jpg",
       "attachmentAlt": "Moses raises his staff as the sea opens in a color rendering of the seal.",
@@ -221,7 +212,6 @@
       "to": "Mo",
       "textKey": "letterExodusCinnamon",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 10:23",
       "attachment": "yhwh-sign-of-the-dollar-06.jpg",
       "attachmentAlt": "A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls."
@@ -233,7 +223,6 @@
       "to": "Mo",
       "textKey": "letterExodusTheHeart",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 3:2",
       "attachment": "yhwh-sign-of-the-dollar-07.jpg",
       "attachmentAlt": "A dark Cinnamon desktop with a red panel and one small heart."
@@ -245,7 +234,6 @@
       "to": "Mo",
       "textKey": "letterExodusMidnightThroughEgypt",
       "format": "markdown",
-      "note": "Original fictional correspondence from YHWH.",
       "verse": "Exodus 11:4-8",
       "source": {
         "url": "https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142",

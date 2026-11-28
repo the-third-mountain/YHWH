@@ -25,7 +25,7 @@
     { "id": "free-bird", "title": "Brd. Miss u.", "textKey": "letterFreeBird", "format": "markdown" },
     { "id": "knowour-name", "title": "THey're gonna knowour name is YHWH Mo,", "textKey": "letterKnowourName", "format": "markdown" },
     { "id": "this-ones-god", "title": "god DAMN this one's god", "textKey": "letterThisOnesGod", "format": "markdown" },
-    { "id": "dwvd", "title": "Dude. Dwvd. sound familiar", "textKey": "letterDwvd", "format": "markdown" },
+    { "id": "dwvd", "title": "Dude. Dwvd. sound familiar", "textKey": "letterDwvd", "format": "markdown", "verse": "Genesis 49:8–10" },
     { "id": "hipeyue", "title": "Josh thinking about your hipeyue're well", "textKey": "letterHipeyue", "format": "markdown" },
     { "id": "base-ten", "title": "What's 10 in base 10!", "textKey": "letterBaseTen", "format": "markdown" },
     { "id": "jsh", "title": "jsh", "textKey": "letterJsh", "format": "markdown" },

@@ -58,6 +58,17 @@ const { spawnSync } = require('node:child_process');
     await emailModal.getByRole('button', { name: '2:22 Mo, start it at 2:22', exact: true }).click();
     assert.equal(await emailModal.getByRole('link').getAttribute('href'), 'https://youtu.be/NieC8KA0EvI?si=3_JMt1cNt0PCWy8G&t=142');
     await page.keyboard.press('Escape');
+    const developerMode = page.getByRole('checkbox', { name: 'Developer mode' });
+    assert.equal(await developerMode.isChecked(), false);
+    await developerMode.check();
+    await evaluate(() => app.commands.executeCommandById('yhwh:emails'));
+    await emailModal.getByRole('button', { name: 'All emails', exact: true }).click();
+    await emailModal.getByRole('combobox', { name: 'Preview mode' }).selectOption('yue');
+    await emailModal.getByRole('button', { name: 'seedis', exact: true }).click();
+    await emailModal.getByText('To: Josh', { exact: true }).waitFor();
+    await emailModal.getByRole('img').waitFor();
+    await page.keyboard.press('Escape');
+    await developerMode.uncheck();
     await evaluate(async () => {
       const p = app.plugins.plugins.yhwh;
       const file = app.vault.getAbstractFileByPath('Welcome.md');

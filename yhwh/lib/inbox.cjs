@@ -9,7 +9,7 @@ const midnightLetter = {
   id: 'seedis', title: 'seedis', textKey: 'letterSeedis', sender: primarySender,
   to: 'ʾbe', cc: ['𐤀be', 'אbe', 'Abe', 'abe'], bcc: ['ew'], format: 'markdown',
   attachment: 'biblical-polygyny.png',
-  note: 'Original fictional correspondence from YHWH. Delivered locally; no email is sent.',
+  note: 'Delivered locally; no email is sent.',
 };
 const letters = [
   midnightLetter,

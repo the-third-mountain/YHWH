@@ -20,16 +20,7 @@ async function build(directory) {
     await fs.writeFile(stagedFile, file.contents);
   }
   await require('../viewer-assets.cjs')(directory);
-  let html = await fs.readFile(path.join(root, 'etc/default/index.html'), 'utf8');
-  html = html.replace('width=device-width, initial-scale=1', 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content')
-    .replaceAll('../assets/', './assets/').replaceAll('../../var/tmp/yhwh/default/ui/renderer', './mobile');
-  await fs.writeFile(path.join(directory, 'index.html'), html);
-  for (const name of ['style.css', 'verse-source.css']) await fs.copyFile(path.join(root, 'etc/default', name), path.join(directory, name));
-  await fs.cp(path.join(root, 'etc/default/fonts'), path.join(directory, 'fonts'), { recursive: true });
-  await fs.cp(path.join(root, 'etc/assets'), path.join(directory, 'assets'), { recursive: true });
-  // style.css expects the same relative assets path as the desktop template.
-  const css = await fs.readFile(path.join(directory, 'style.css'), 'utf8');
-  await fs.writeFile(path.join(directory, 'style.css'), css.replaceAll('../assets/', './assets/'));
+  await require('../web-template.cjs')(directory, 'mobile', { mobile: true });
   await fs.copyFile(path.join(root, 'etc/verses/we-the-nameless.json'), path.join(directory, 'verses.json'));
   await fs.copyFile(path.join(root, 'src/yhwh-default/plugins/hello-world/main.js'), path.join(directory, 'hello-world.js'));
   return result.metafile;

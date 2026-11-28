@@ -1848,7 +1848,7 @@ const definitions = [
   ['hotkeys', 'Keyboard bindings', 'Ctrl+Alt+Shift+K', () => showHotkeys({ modal, active, call, refresh, commands, escape, notice, openFile, newTab, mobile: boot.interface === 'mobile' })],
   ['reload-keys', 'Reload configuration and keys', '', async () => { await call('config:reload'); await refresh(); notice('Configuration and keys reloaded.'); }],
   ['terminal-copy', 'Copy terminal selection', 'Ctrl+Shift+C', () => navigator.clipboard.writeText(active().terminal.getSelection())],
-  ['terminal-paste', 'Paste into terminal', 'Ctrl+Shift+V', async () => bridge.terminal('write', { id: active().terminalId, data: await navigator.clipboard.readText() })],
+  ['terminal-paste', 'Paste into terminal', 'Ctrl+Shift+V', async () => bridge.terminal('write', { id: active().terminalId, data: await (bridge.readClipboard ? bridge.readClipboard() : navigator.clipboard.readText()) })],
   ['next-tab', ui("next-tab"), ui("ctrl-tab-ctrl-pagedown"), () => activate(tabs[(tabs.indexOf(active()) + 1) % tabs.length].id)],
   ['previous-tab', ui("previous-tab"), ui("ctrl-shift-tab-ctrl-pageup"), () => activate(tabs[(tabs.indexOf(active()) + tabs.length - 1) % tabs.length].id)],
   ['new-file', ui("new-file"), ui("ctrl-n"), () => newFile()],
@@ -1957,9 +1957,11 @@ const developerKey = 'yhwh:developer-mode';
 function labelDeveloperMode() { developerMode.nextElementSibling.textContent = developerMode.checked ? 'ιχ' : 'χρ'; }
 developerMode.checked = localStorage.getItem(developerKey) === 'true';
 labelDeveloperMode();
+bridge.setDeveloperMode?.(developerMode.checked);
 developerMode.onchange = () => {
   localStorage.setItem(developerKey, String(developerMode.checked));
   labelDeveloperMode();
+  bridge.setDeveloperMode?.(developerMode.checked);
   if (!developerMode.checked) for (const tab of tabs) tab.mailPreview = null;
   if (active()?.focusView === 'inbox') renderInbox();
 };

@@ -12,4 +12,5 @@ const callChannels = [
   'terminal:open', 'terminal:close', 'terminal:run', 'shell:prefix', 'shell:covenant',
   'universe:create', 'universe:cancel', 'universe:cd', 'universe:go', 'exodus:first-root',
 ];
-module.exports = { callChannels };
+const eventChannels = ['command', 'open', 'terminal', 'navigation', 'anchor-changed', 'directory-changed', 'app-changed', 'error'];
+module.exports = { callChannels, eventChannels };

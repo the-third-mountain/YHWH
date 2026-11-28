@@ -20,6 +20,7 @@ export type Level = {
 export type EditionState = { unlocked: number; selected?: number };
 export const stripe: { title: string; status: string; steps: string[]; links: Record<string, string> };
 export const freeMaximum: number;
+export const welcomeHeading: string;
 export function themeEnergy(theme: string): number | undefined;
 export function levelAt(energy: number): Level;
 export function unlockedLevels(energy: number): Level[];

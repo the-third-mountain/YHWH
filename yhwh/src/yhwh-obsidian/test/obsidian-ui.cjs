@@ -161,6 +161,7 @@ const { spawnSync } = require('node:child_process');
     assert.equal(await page.locator('[data-type="yhwh-navigator"] .yhwh-copy').count(), 0);
     await evaluate(async () => { const p = app.plugins.plugins.yhwh; p.settings.energy = 50; await p.save(); await p.go(''); });
     assert.match(await page.locator('[data-type="yhwh-navigator"] .yhwh-footer').innerText(), /God is dead/);
+    await explorer.getByRole('region', { name: 'Nietzsche Family Circus' }).waitFor();
     await page.screenshot({ path: path.join(screenshots, '04-nietzsche.png') });
     if (process.env.YHWH_TEST_NETWORK) {
       await explorer.getByRole('button', { name: 'Load a random pairing from nietzschefamilycircus.com', exact: true }).click();
@@ -178,7 +179,9 @@ const { spawnSync } = require('node:child_process');
     await explorer.getByText('Mo. The b*sh is burning.', { exact: true }).waitFor();
     await explorer.getByRole('button', { name: 'Upgrade to YHWH Pro!' }).click();
     await page.getByRole('button', { name: 'Steal Upgrade', exact: true }).click();
-    await explorer.getByText(/YHWH level 曰/).waitFor();
+    await explorer.getByText('Welcome to 山三', { exact: true }).waitFor();
+    assert.equal(await explorer.getByRole('heading', { name: 'Welcome to We.' }).count(), 1);
+    assert.doesNotMatch(await explorer.locator('.yhwh-level-copy').innerText(), /YHWH level/);
     await evaluate(async () => {
       await app.plugins.disablePlugin('yhwh');
       await app.plugins.enablePlugin('yhwh');

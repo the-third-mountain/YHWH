@@ -19,6 +19,7 @@
 .yhwh-energy { display: flex; align-items: center; gap: 7px; margin-bottom: 16px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .yhwh-energy input { flex: 1; min-width: 0; margin: 0; accent-color: var(--yhwh-accent); }
 .yhwh-upgrade, .yhwh-level-name, .yhwh-level-copy { font-family: var(--font-interface), "YHWH Han", sans-serif; }
+.yhwh-level-copy h2 { margin: 0 0 4px; font-size: var(--font-ui-large); font-weight: 600; }
 .yhwh-level-copy p { margin: .25em 0; }
 .yhwh-welcome-link .yhwh-link { color: var(--text-muted); }
 .yhwh-level-poem {
@@ -60,6 +61,8 @@
 .yhwh-copy p { flex: 1; line-height: 1.6; white-space: pre-wrap; margin: 0 0 12px; }
 .yhwh-copy button { flex: none; font-size: 10px; color: var(--text-faint); background: transparent; box-shadow: none; border: 0; padding: 3px; height: auto; }
 .yhwh-copy-editor { display: block; width: 100%; min-height: 180px; margin-bottom: 15px; }
+.yhwh-circus-card { max-width: 26rem; margin: 12px auto; padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 9px; background: var(--background-primary); }
+.yhwh-circus-card h3 { font-size: var(--font-ui-small); margin: 0 0 10px; }
 .yhwh-circus-image { display: block; width: 100%; max-width: 350px; margin: 10px auto; border-radius: 5px; }
 .yhwh-circus-quote { text-align: center; color: var(--text-muted); font-family: var(--font-text); line-height: 1.5; }
 .yhwh-link { display: inline-block; margin: 4px 15px 12px 0; }

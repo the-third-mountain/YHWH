@@ -4,13 +4,15 @@ import display from '../../../etc/verses/genesis-display.json';
 import { text } from '../../../lib/text.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import copy from '../../../etc/default/text-verses.json';
+import { createWidgetWindow } from './widget-window.js';
 const ui = text(copy);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 export function createVerseUI({ call, modal, notice }) {
   const updaters = new WeakMap();
-  let catalog, theme, randomVerse, circusPair, generation = 0, visible = false;
-  let collapsed = localStorage.getItem('yhwh:margin:collapsed') === 'true';
+  const box = document.querySelector('#margin-box');
+  const widget = createWidgetWindow(box, { preferenceKey: 'yhwh:circus:placement', floatWidth: 1000 });
+  let catalog, theme, randomVerse, circusPair, generation = 0, surface = '', isWelcome = false;
   const library = () => catalog ||= call('verse:catalog').then(books => books.filter(item => item.book === 'Genesis'));
   const unlocked = verses => { if (verses.some(verse => verse.book !== 'Genesis')) throw new Error('Only Genesis is available. The other books are still locked.'); return verses; };
   const get = reference => call('verse:get', reference).then(unlocked);
@@ -125,14 +127,16 @@ export function createVerseUI({ call, modal, notice }) {
     await select(reference);
   }
   async function margin(refresh = false) {
-    const box = document.querySelector('#margin-box');
-    if (!box || !theme) return;
-    box.hidden = !visible || theme === 'dawkins';
+    box.hidden = !surface || theme === 'dawkins';
     if (box.hidden) { box.replaceChildren(); return; }
     const current = ++generation, mode = theme;
-    const title = mode === 'nietzsche' ? ui('circus') : ui('margin');
+    const isCircus = mode === 'nietzsche';
+    const title = ui(isCircus ? 'circus' : 'margin');
+    const collapseKey = isCircus ? 'yhwh:circus:collapsed' : 'yhwh:margin:collapsed';
+    let collapsed = localStorage.getItem(collapseKey) === 'true';
     box.setAttribute('aria-label', title);
-    box.innerHTML = `<header class="margin-header"><span>${escape(title)}</span><div>${mode === 'yhwh' ? `<button type="button" data-browse-verses>${escape(ui('browse'))}</button>` : ''}<button type="button" data-another-margin aria-label="${escape(ui(mode === 'yhwh' ? 'another-verse' : 'another-pair'))}">↻</button><button type="button" data-collapse-margin aria-label="${escape(ui('toggle-margin'))}" aria-expanded="${!collapsed}">${collapsed ? '＋' : '−'}</button></div></header><div class="margin-content" aria-live="polite" ${collapsed ? 'hidden' : ''}><p role="status">${escape(ui('loading'))}</p></div>`;
+    box.innerHTML = `<header class="margin-header" data-widget-drag><span>${escape(title)}</span><div>${surface === 'widget' ? '<button type="button" data-place-widget></button>' : ''}${isCircus ? '' : `<button type="button" data-browse-verses>${escape(ui('browse'))}</button>`}<button type="button" data-another-margin aria-label="${escape(ui(isCircus ? 'another-pair' : 'another-verse'))}">↻</button><button type="button" data-collapse-margin aria-label="${escape(ui('toggle-margin'))}" aria-expanded="${!collapsed}">${collapsed ? '＋' : '−'}</button></div></header><div class="margin-content" aria-live="polite" ${collapsed ? 'hidden' : ''}><p role="status">${escape(ui('loading'))}</p></div>`;
+    widget.set(surface === 'widget', isWelcome);
     box.querySelector('[data-browse-verses]')?.addEventListener('click', () => browse(randomVerse?.id).catch(error => notice(error.message)));
     const next = box.querySelector('[data-another-margin]');
     next.onclick = () => {
@@ -142,11 +146,11 @@ export function createVerseUI({ call, modal, notice }) {
     };
     const content = box.querySelector('.margin-content');
     box.querySelector('[data-collapse-margin]').onclick = event => {
-      collapsed = !collapsed; localStorage.setItem('yhwh:margin:collapsed', String(collapsed));
+      collapsed = !collapsed; localStorage.setItem(collapseKey, String(collapsed));
       content.hidden = collapsed; event.currentTarget.setAttribute('aria-expanded', String(!collapsed)); event.currentTarget.textContent = collapsed ? '＋' : '−';
     };
     try {
-      if (mode === 'yhwh') {
+      if (!isCircus) {
         const selected = !refresh && randomVerse ? randomVerse : await call('verse:random', 'Genesis');
         if (current !== generation) return;
         randomVerse = selected; content.replaceChildren(block(selected, { compact: true }));
@@ -154,12 +158,12 @@ export function createVerseUI({ call, modal, notice }) {
         const selected = !refresh && circusPair ? circusPair : await call('circus');
         if (current !== generation) return;
         circusPair = selected;
-        content.innerHTML = `<img class="circus-image" src="${escape(selected.image)}" alt="${escape(ui('cartoon-alt'))}"><p class="circus-quote">${escape(selected.quote)}</p><small><a href="${escape(selected.permalink || circusOrigin + '/')}">${escape(ui(selected.permalink ? 'original-pair' : 'original-site'))} ↗</a></small>`;
+        content.innerHTML = `<div class="circus-pairing"><img class="circus-image" src="${escape(selected.image)}" alt="${escape(ui('cartoon-alt'))}"><div><p class="circus-quote">${escape(selected.quote)}</p><small><a href="${escape(selected.permalink || circusOrigin + '/')}">${escape(ui(selected.permalink ? 'original-pair' : 'original-site'))} ↗</a></small></div></div>`;
       }
     } catch (error) {
       if (current !== generation) return;
       content.replaceChildren(Object.assign(document.createElement('p'), { className: 'muted', textContent: error.message }));
-      if (mode === 'nietzsche') {
+      if (isCircus) {
         content.append(Object.assign(document.createElement('a'), {
           href: circusOrigin + '/', textContent: ui('original-site') + ' ↗',
         }));
@@ -167,9 +171,17 @@ export function createVerseUI({ call, modal, notice }) {
     }
   }
   return { createCitation, hydrate, browse,
-    setMargin(mode, show) {
-      if (theme === mode && visible === show) return;
-      theme = mode; visible = show; generation++;
+    setMargin(mode, nextSurface, welcome) {
+      if (theme === mode && surface === nextSurface) {
+        if (isWelcome !== welcome) {
+          isWelcome = welcome;
+          widget.set(surface === 'widget', isWelcome);
+        }
+        return;
+      }
+      theme = mode; surface = nextSurface; isWelcome = welcome; generation++;
+      box.classList.toggle('margin-widget', surface === 'widget');
+      if (surface !== 'widget') widget.set(false, false);
       margin().catch(error => notice(error.message));
     },
   };

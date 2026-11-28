@@ -2,6 +2,7 @@
 
 - Text is comfortably readable throughout the app.
 - The initial interface is sleek, elegant, minimal, and familiar to Obsidian users. Settings use a minimal Obsidian-style interface rather than a collection of text inputs.
+- Workspace widgets can dock below the reading pane or float over it. The Circus title bar lets the reader switch between the two and drag a floating widget. The app remembers the placement choice. Docking preserves the reading pane’s width.
 - Keyboard focus uses a thin, muted indicator on the active control or file row. Files and the document surface use a quiet divider to show pane focus. The command palette supports arrow keys and Enter from search through selection.
 - The “Help from a higher power” dialog presents only God and Man. Other choices are hidden easter eggs, discoverable without overwhelming the interface.
 - A single click highlights or expands a directory without changing the working directory; a double click enters it. Folder controls feel familiar to Nemo and Obsidian users.

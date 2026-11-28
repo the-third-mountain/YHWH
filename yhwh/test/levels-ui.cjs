@@ -5,6 +5,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const run = command => page.evaluate(command => window.YHWH.run(command), command);
   const level = id => page.waitForFunction(id => document.body.dataset.level === id, id);
   const welcome = page.locator('.document-content:visible .welcome');
+  const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
   const unsteal = dialog.getByRole('button', { name: 'Unsteal Upgrade' });
@@ -24,6 +25,8 @@ module.exports = async function checkLevels(page, screenshot) {
     await page.locator('#mode-name').click();
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
+    assert.equal(await heading.innerText(), id === 'dawkins' ? 'God is a meme.' : 'Welcome to We.');
+    assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
   };
   const checkPitch = async (address) => {
     await page.locator('.titlebar [data-command="about"]').click();
@@ -38,12 +41,13 @@ module.exports = async function checkLevels(page, screenshot) {
   await choose(100, 'genesis');
   const logo = welcome.locator('.logo-signature');
   const originalLogo = await logo.boundingBox();
+  const originalHeading = await heading.boundingBox();
   const originalFont = await welcome.evaluate(element => getComputedStyle(element).fontFamily);
   await choose(0, 'dawkins');
   assert.equal(await welcome.locator('h1').innerText(), 'God is a meme.');
   assert.equal(await welcome.locator('.level-copy > :last-child').innerText(), 'The old testament god is the most unpleasant character in all fiction.');
   assert.equal(await welcome.getByRole('link', { name: 'Help poor children in Uganda', exact: true }).getAttribute('href'), 'https://www.kuwasha.net/');
-  assert.equal(await logo.isVisible(), false);
+  assert.equal(await logo.count(), 0);
   assert.doesNotMatch(await welcome.innerText(), /YHWH|LD is a two letter/i);
   assert.doesNotMatch(await page.locator('.titlebar').innerText(), /YHWH/i);
   assert.equal(await welcome.evaluate(element => getComputedStyle(element).fontFamily), originalFont);
@@ -54,7 +58,27 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.doesNotMatch(await welcome.innerText(), /four letter word/);
   assert.ok(Math.abs((await logo.boundingBox()).x - originalLogo.x) < 1);
   await checkAbout(['Lord is a four letter word.']);
-  assert.match(await page.locator('#margin-box').innerText(), /Nietzsche Family Circus/i);
+  const widget = page.getByRole('region', { name: 'Nietzsche Family Circus' });
+  await widget.waitFor();
+  const placement = await widget.getAttribute('data-placement');
+  const workspaceWidth = await page.locator('#center-panels').evaluate(element => element.clientWidth);
+  assert.equal(placement, workspaceWidth >= 1000 ? 'floating' : 'docked');
+  if (placement === 'floating') await widget.getByRole('button', { name: 'Dock', exact: true }).click();
+  assert.equal(await widget.getAttribute('data-placement'), 'docked');
+  assert.ok(Math.abs((await heading.boundingBox()).x - originalHeading.x) < 1);
+  await widget.getByRole('button', { name: 'Float', exact: true }).click();
+  assert.equal(await widget.getAttribute('data-placement'), 'floating');
+  assert.ok(Math.abs((await heading.boundingBox()).x - originalHeading.x) < 1);
+  assert.equal(await page.evaluate(() => localStorage.getItem('yhwh:circus:placement')), 'floating');
+  if (workspaceWidth >= 1000) {
+    const title = await widget.getByText('Nietzsche Family Circus', { exact: true }).boundingBox();
+    await page.mouse.move(title.x + 10, title.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(title.x - 26, title.y - 25, { steps: 4 });
+    await page.mouse.up();
+    assert.ok((await widget.getByText('Nietzsche Family Circus', { exact: true }).boundingBox()).x < title.x - 20);
+  }
+  if (placement === 'docked') await widget.getByRole('button', { name: 'Dock', exact: true }).click();
   await page.locator('#mode-name').click();
   assert.equal(await dialog.locator('[data-command="circus"]').isVisible(), true);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
@@ -66,6 +90,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.match(await welcome.innerText(), /Dave.*box/i);
   await choose(120, 'exodus');
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);
+  assert.doesNotMatch(await slider.getAttribute('aria-valuetext'), /Free/i);
   await checkPitch('Mo');
   assert.equal(await upgrade.innerText(), '曰');
   await choose(100, 'genesis');
@@ -75,7 +100,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await run('new-tab'); await run('focus-document');
   await defaultWelcome();
   await page.locator('#mode-name').click();
-  assert.equal(await dialog.locator('[data-energy="120"]').count(), 1);
+  assert.equal((await dialog.locator('[data-energy="120"]').innerText()).trim(), 'Exodus');
   assert.equal(await dialog.locator('[data-energy="140"]').count(), 0);
   assert.equal(await dialog.locator('[data-command="circus"]').count(), 0);
   assert.equal(await unsteal.count(), 0);
@@ -94,7 +119,8 @@ module.exports = async function checkLevels(page, screenshot) {
   await steal.click();
   await level('yue');
   assert.equal(await upgrade.isVisible(), false);
-  assert.match(await welcome.innerText(), /YHWH level 曰 · Pro[\s\S]*Welcome to 山三[\s\S]*Hey Josh/i);
+  assert.match(await welcome.innerText(), /Welcome to We\.[\s\S]*Welcome to 山三[\s\S]*Hey Josh/i);
+  assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
   assert.deepEqual(await welcome.locator('pre').allTextContents(), [levelAt(140).poem]);
   assert.equal(await page.locator('#file-filter').getAttribute('placeholder'), 'Filter files…');
   assert.equal(await slider.getAttribute('max'), '5');

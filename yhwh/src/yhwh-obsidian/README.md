@@ -98,8 +98,8 @@ The **Amount of YHWH-ness** slider has five free stops and one upgrade:
 
 | Mode | Behavior |
 | --- | --- |
-| Dawkins · 0% | Plain text wordmark, square controls, no character commentary. |
-| Nietzsche · 50% | Muted wordmark, the obituary, and Nietzsche Family Circus on request. |
+| Dawkins · 0% | Standard controls, two welcome quotes, and a quiet link to Kuwasha. |
+| Nietzsche · 50% | Muted wordmark, the obituary, and a docked Nietzsche Family Circus card in the navigator. The card loads a pairing on request. |
 | Samuel · 80% | YHWH is stuck in the box and calls you Dave. |
 | Genesis · 100% | Default Abe mode with the Paleo-Hebrew wordmark. |
 | Exodus · 120% | The burning b*sh calls you Mo. |

@@ -1,4 +1,4 @@
-const { levels, stripe } = require('../etc/default/levels.json');
+const { levels, stripe, welcomeHeading } = require('../etc/default/levels.json');
 const [dawkins, nietzsche, samuel, genesis, exodus, yue] = levels;
 const freeMaximum = exodus.energy;
 
@@ -65,4 +65,4 @@ function addressCopy(text, level, nameIndex = 0) {
   return names ? text?.replace(/\bAbe\b/gi, () => names[nameIndex % names.length]) : text;
 }
 
-module.exports = { stripe, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };
+module.exports = { stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };

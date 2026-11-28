@@ -1662,8 +1662,9 @@ class Workspace:
         self.show_level(self.services.current_level())
 
     def show_level(self, level):
-        title = level["label"] if level["id"] == "dawkins" else f"YHWH level {level['label']}"
-        lines = [level.get("welcome"), *level.get("lines", [])]
+        is_dawkins = level["id"] == "dawkins"
+        title = level["welcome"] if is_dawkins else self.services.levels["welcomeHeading"]
+        lines = [level.get("welcome") if not is_dawkins else None, *level.get("lines", [])]
         poems = [level.get("welcomePoem"), level.get("poem")]
         asides = level.get("asides", [])
         if asides:
@@ -1674,8 +1675,7 @@ class Workspace:
             self.level_aside_positions[level["id"]] = (position + 1) % len(asides)
         if level["id"] == "genesis":
             words = self.services.words
-            title = words["welcomeTitle"]
-            lines.insert(1, words["welcomeBody"])
+            lines[:0] = [words["welcomeTitle"], words["welcomeBody"]]
         if level.get("names"):
             lines.insert(1, self.services.address("Hey Abe, take a look around."))
         links = {"Nietzsche Family Circus": "https://www.nietzschefamilycircus.com/"} if level["id"] == "nietzsche" else None

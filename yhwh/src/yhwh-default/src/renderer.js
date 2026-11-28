@@ -29,7 +29,7 @@ import { randomUUID } from '../../../lib/random-uuid.mjs';
 import actionLetters from '../../../etc/default/action-letters.json';
 import { nightLetters, canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
-import { stripe, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
+import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
 import { primarySender, letters as startupLetters, emailLetters, modeLetters, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
 import polygynyAttachment from '../../../etc/assets/mail/biblical-polygyny.png';
 import mailImages from '../../../lib/mode-mail-images.mjs';
@@ -284,18 +284,18 @@ function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
   if (tab.welcomeLevel !== level.id) tab.welcomeAside = nextLevelAside(level);
   tab.welcomeLevel = level.id;
   const [headline, ...lines] = [level.welcome, ...(level.lines || [])].filter(Boolean);
-  const eyebrow = ['genesis', 'dawkins'].includes(level.id) ? '' : `<div class="eyebrow">${escape(levelLabel(level))}</div>`;
-  const heading = level.id === 'genesis'
-    ? `<p class="level-greeting">${escape(headline)}</p>${word('welcomeTitle', 'h1', level)}`
-    : `<h1>${escape(headline)}</h1>`;
+  const isDawkins = level.id === 'dawkins';
+  const heading = isDawkins ? headline : welcomeHeading;
+  const intro = level.id === 'genesis' ? word('welcomeTitle', 'p', level) : isDawkins ? '' : `<p>${escape(headline)}</p>`;
   const greeting = ['genesis', 'yue'].includes(level.id) ? word('welcomeBody', 'p', level) : '';
   const aside = tab.welcomeAside ? `<p class="level-aside">${escape(tab.welcomeAside)}</p>` : '';
   const copy = lines.map(line => `<p>${escape(line)}</p>`).join('');
   const link = level.welcomeLink;
   const welcomeLink = link ? `<p><a class="welcome-link" href="${escape(link.url)}">${escape(link.label)}</a></p>` : '';
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
-  tab.document.innerHTML = ui('welcome-screen', eyebrow, heading,
+  tab.document.innerHTML = ui('welcome-screen', escape(heading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
+  if (isDawkins) tab.document.querySelector('.logo-signature')?.remove();
   if (level.energy < 80) tab.document.querySelector('.welcome-bottom')?.remove();
 }
 function activate(id) {
@@ -555,9 +555,9 @@ function applyConfig(config) {
       $('#dialog[open]:has([data-circus-dialog])')?.close();
     }
   }
-  const view = active()?.focusView || 'document';
-  $('#margin-box').classList.toggle('margin-widget', view === 'document');
-  verseUI.setMargin(document.body.dataset.theme, view === 'margins' || (view === 'document' && isNietzsche));
+  const tab = active(), view = tab?.focusView || 'document';
+  const margin = view === 'margins' ? 'pane' : view === 'document' && isNietzsche ? 'widget' : '';
+  verseUI.setMargin(document.body.dataset.theme, margin, Boolean(tab && !tab.file && !tab.initialView));
   document.body.classList.toggle('theme-dark', values.theme !== 'light'); document.body.classList.toggle('theme-light', values.theme === 'light');
   const slider = $('#energy');
   const stops = unlockedLevels(edition.unlocked);
@@ -576,7 +576,6 @@ function applyConfig(config) {
   $('#divine-footnote').textContent = level.asides?.[0] && ['samuel', 'exodus'].includes(level.id) ? level.asides[0] : addressCopy(words[footerKey(level)], level, 1);
   $('.window-title').textContent = isDawkins ? '' : (level.tagline || 'Toward a pro-human AI apocalypse.');
   $('#file-filter').placeholder = level.filter || 'Filter files…';
-  const tab = active();
   if (tab && !tab.file && tab.welcomeLevel !== level.id) welcome(tab, level);
   if (levelChanged && tab?.focusView === 'chat') renderChat();
   if (levelChanged && tab?.focusView === 'inbox') renderInbox();
@@ -1526,7 +1525,7 @@ function modes() {
   const canUnsteal = Boolean(unstealUpgrade(edition));
   const choices = unlockedLevels(edition.unlocked).map(level => `<button data-energy="${level.energy}" aria-pressed="${level === current}">${escape(level.label)} ${level.edition ? `<span>${escape(level.edition)}</span>` : ''}</button>`).join('');
   const dialog = modal(current.id === 'dawkins' ? 'Mode' : ui("yhwh-ness"), `<div class="menu-list edition-menu">${choices}</div>
-    <p class="muted">${escape([current.welcome, ...(current.lines || [])].filter(Boolean).join(' '))}</p>
+    <p class="muted">${escape([current.welcome, ...(current.lines || [])].filter(Boolean).join(' ') || welcomeHeading)}</p>
     <div class="dialog-actions edition-actions">${current.id === 'nietzsche' ? `<button data-command="circus">${escape(ui('nietzsche-family-circus'))} ↗</button>` : ''}
       ${upgrade ? `<button data-command="upgrade">${escape(upgrade.offer.title)}</button>` : ''}
       ${canUnsteal ? '<button type="button" data-unsteal-upgrade>Unsteal Upgrade</button>' : ''}</div>`);

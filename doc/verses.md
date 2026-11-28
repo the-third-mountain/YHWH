@@ -6,7 +6,7 @@
 - Reusable citations display a reference between horizontal rules, English on the left, the original RTL text on the right, and optional commentary underneath. Every instance controls its own commentary visibility.
 - Commentary edits belong to the application profile, keyed by stable source/verse identity. Save atomically, preserve blank edits, and allow restoring the imported original. Reimporting or rebuilding must not erase edits or rewrite the source book.
 - The random verse box becomes Nietzsche Family Circus in Nietzsche mode and disappears in Dawkins mode. The Circus command and mode-menu link are available only in Nietzsche mode. Fetch errors stay within the box, and mode changes discard stale asynchronous results.
-- Nietzsche mode shows the Circus widget alongside the document without requiring the margins view. The margins view can still show it on its own.
+- Nietzsche mode shows the Circus widget while the document is visible. It floats in wide opening layouts and otherwise docks below the reading pane by default. Use **Float** or **Dock** in the title bar to choose a layout, or drag a floating widget by its title bar. The margins view can still show the Circus on its own.
 - Editable character copy and commentary are escaped plain text. Render their line breaks and blank lines faithfully, without interpreting markup or applying plain-text whitespace rules to Markdown documents.
 
 - Genesis is the only currently available book in the desktop verse browser, citations and random selection. Retain the full import for future unlocks; do not expose unfinished books through a typed reference. No unlock progression is implemented yet.

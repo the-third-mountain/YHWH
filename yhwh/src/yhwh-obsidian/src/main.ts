@@ -9,7 +9,7 @@ import mailImages from '../../../lib/mode-mail-images.mjs';
 import { attachmentsFor, type MailAttachment } from '../../../lib/inbox.cjs';
 import letterCopy from '../../../etc/default/words.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../../lib/circus.cjs';
-import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, type EditionState } from '../../../lib/levels.cjs';
+import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../../lib/levels.cjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
 import { NHS, NHSView } from './nhs';
@@ -368,8 +368,9 @@ export default class YHWH extends Plugin {
       this.welcomeLevel = level.id;
       this.welcomeAside = this.nextLevelAside(level);
     }
-    if (level.id !== 'genesis' && level.id !== 'dawkins') el.createEl('strong', { text: `YHWH level ${level.label}${level.edition ? ` · ${level.edition}` : ''}` });
-    const lines = [level.welcome, ...(level.lines || []), this.welcomeAside];
+    const isDawkins = level.id === 'dawkins';
+    el.createEl('h2', { text: isDawkins ? level.welcome : welcomeHeading });
+    const lines = [isDawkins ? null : level.welcome, ...(level.lines || []), this.welcomeAside];
     for (const line of lines) if (line) el.createEl('p', { text: line });
     if (level.names) el.createEl('p', { text: addressCopy('Hey Abe, take a look around.', level) });
     for (const text of [level.welcomePoem, level.poem]) {

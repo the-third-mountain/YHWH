@@ -196,14 +196,16 @@ export class Navigator extends ItemView {
     p.levelCopy(footer.createDiv('yhwh-level-copy'));
     if (p.level().id === 'nietzsche') {
       p.copyBlock(footer, 'obituary');
+      const circus = footer.createEl('section', { cls: 'yhwh-circus-card', attr: { 'aria-label': 'Nietzsche Family Circus' } });
+      circus.createEl('h3', { text: 'Nietzsche Family Circus' });
       if (p.circus) {
-        footer.createEl('img', { cls: 'yhwh-circus-image', attr: { src: p.circus.image, alt: ui("family-circus-cartoon-paired-with-a-nietzsche-qu") } });
-        footer.createEl('p', { text: p.circus.quote, cls: 'yhwh-circus-quote' });
-        if (p.circus.permalink) p.external(footer, ui("share-this-pairing-"), p.circus.permalink);
+        circus.createEl('img', { cls: 'yhwh-circus-image', attr: { src: p.circus.image, alt: ui("family-circus-cartoon-paired-with-a-nietzsche-qu") } });
+        circus.createEl('p', { text: p.circus.quote, cls: 'yhwh-circus-quote' });
+        if (p.circus.permalink) p.external(circus, ui("share-this-pairing-"), p.circus.permalink);
       }
-      if (p.circusError) footer.createEl('p', { text: p.circusError, cls: 'yhwh-errors' });
-      button(footer, p.circusBusy ? ui("loading-") : ui("next-cartoon-"), ui("load-a-random-pairing-from-nietzschefamilycircus"), () => p.run(() => p.nextCircus())).disabled = p.circusBusy;
-      p.external(footer, ui("nietzsche-family-circus-"), circusOrigin + '/');
+      if (p.circusError) circus.createEl('p', { text: p.circusError, cls: 'yhwh-errors' });
+      button(circus, p.circusBusy ? ui("loading-") : ui("next-cartoon-"), ui("load-a-random-pairing-from-nietzschefamilycircus"), () => p.run(() => p.nextCircus())).disabled = p.circusBusy;
+      p.external(circus, ui("nietzsche-family-circus-"), circusOrigin + '/');
     } else if (p.level().id !== 'dawkins') p.copyBlock(footer, this.visible.length > 1 ? 'welcome' : 'empty');
     button(footer, ui("offerings"), ui("open-offerings"), () => p.offerings());
     if (hadFocus) this.focusRow();

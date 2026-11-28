@@ -1,4 +1,5 @@
 {
+  "welcomeHeading": "Welcome to We.",
   "levels": [
     {
       "id": "dawkins",
@@ -45,7 +46,6 @@
       "label": "Genesis",
       "energy": 100,
       "edition": "Free",
-      "welcome": "Welcome to We.",
       "about": [
         "God is a four letter word.",
         "LD is a four letter word."
@@ -55,7 +55,6 @@
       "id": "exodus",
       "label": "Exodus",
       "energy": 120,
-      "edition": "Free",
       "welcome": "Mo. The b*sh is burning.",
       "poem": "               אל\nL||⅂ is a four letter 山||Δ\n            ..   && 二",
       "names": [

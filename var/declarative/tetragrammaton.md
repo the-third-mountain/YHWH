@@ -6,6 +6,8 @@
 
 The standard interface has the following copy for its five free levels.
 
+The opening page leads with **Welcome to We.** and presents the level’s greeting beneath it. Dawkins opens with **God is a meme.** and keeps its quiet presentation. The level name belongs in the adjustment meter, and Exodus is labeled **Exodus** there and in the level picker.
+
 ---
 
 Dawkins
@@ -28,7 +30,7 @@ It's Over Man.™
 
 Lord is a four letter word.
 
-Nietzsche’s level includes the Nietzsche Family Circus widget. On the opening page it sits below the welcome pane, which keeps the logo and greeting in their shared horizontal position.
+Nietzsche’s level includes the Nietzsche Family Circus widget. It floats in the margin of a wide opening pane and docks below the document on compact layouts. The opening pane retains its full width in either position, keeping the logo and greeting in their shared horizontal position.
 
 ---
 

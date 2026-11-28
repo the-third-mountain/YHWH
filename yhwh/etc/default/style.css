@@ -130,7 +130,7 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .sidebar-resize { width: 3px; margin-left: -3px; border-right: 1px solid var(--line); cursor: col-resize; }
 .resize-handle:hover { background: var(--purple); }
 .focus-area { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.center-panels { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.center-panels { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 .center-panels:empty { display: none; }
 .workspace-focus-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
 .document { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -156,10 +156,10 @@ body:is([data-theme='yhwh'], [data-theme='dawkins']) .file-manager {
 .publisher-signature .ld-mark { --ld-size: 42px; }
 .publisher-signature strong { font-size: 18px; font-weight: 550; }
 .eyebrow { color: var(--purple); font-size: .8125rem; letter-spacing: .16em; text-transform: uppercase; margin-top: 22px; }
-.welcome h1 { font-weight: 550; font-size: 32px; letter-spacing: -.8px; margin: 8px 0 12px; }
+.welcome h1 { font-size: clamp(2rem, 2.8vw, 2.75rem); font-weight: 580; line-height: 1.12; letter-spacing: -.04em; margin: 18px 0 8px; }
 .welcome p { color: var(--muted); max-width: 450px; line-height: 1.85; }
-.welcome .level-greeting { color: var(--text); font-weight: 550; margin-bottom: 0; }
-body:is([data-level='exodus'], [data-level='elite']) .welcome h1,
+.welcome-intro p { margin: 0; color: var(--text); font-weight: 500; }
+body:is([data-level='exodus'], [data-level='yue']) .welcome-intro,
 body[data-level='elite'] :is(.window-title, #file-filter) { font-family: "YHWH Han", Inter, 'Segoe UI', system-ui, sans-serif; }
 .level-copy { min-width: 0; }
 .level-copy p { margin: .25em 0; }
@@ -278,7 +278,6 @@ body:is([data-level='exodus'], [data-level='elite']) .character-copy { font-fami
 [data-merch-status]:not(:empty) { display: block; margin-top: 8px; }
 .warning { color: var(--gold) !important; }
 body[data-level='dawkins'] .titlebar .brand { letter-spacing: normal; }
-body[data-level='dawkins'] .welcome .logo-signature { display: none; }
 body[data-theme='nietzsche'] { --purple: #c9b192; --purple-bg: #3e342c; --gold: #ceaa71; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: #ffffff15; border-radius: 8px; }
@@ -422,13 +421,16 @@ body .verse-block .highlight-c { background-color: #3b454d !important; }
 .margin-box { flex-shrink: 1; min-height: 36px; max-height: 30vh; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding: 0 24px; background: var(--panel); }
 .margin-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; color: var(--muted); font-size: .75rem; }
 .margin-header > span { letter-spacing: .08em; text-transform: uppercase; }
+.margin-header > div { display: flex; align-items: center; }
 .margin-header button { font-size: .75rem; padding: 3px 6px; }
 .margin-content { overflow: auto; min-height: 0; padding: 0 4px 8px; }
 .margin-content .verse-block { max-width: 800px; margin: 0 auto; }
 .margin-content .verse-commentary { margin-top: 6px; }
-.margin-content .circus-image { float: left; width: 120px; max-height: 150px; object-fit: contain; margin: 0 20px 4px 0; }
-.margin-content .circus-quote { font-size: 1rem; margin: 8px 0; }
+.circus-pairing { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 14px; max-width: 420px; }
+.margin-content .circus-image { width: 100%; max-height: 150px; object-fit: contain; border-radius: 5px; margin: 0; }
+.margin-content .circus-quote { font-size: 1rem; line-height: 1.45; margin: 0 0 8px; }
 .margin-content small { font-size: .75rem; }
+.margin-content a { color: var(--purple); text-underline-offset: .18em; }
 .letters > article { border-bottom: 1px solid var(--line); padding: 12px 0 22px; }
 .letters .verse-block { border: none; padding: 0; }
 @media(max-width: 650px) {
@@ -446,16 +448,28 @@ body .verse-block .highlight-c { background-color: #3b454d !important; }
 #margin-box .margin-content { padding-top: 36px; }
 #margin-box .verse-compact .verse-english { font-size: 1.1rem; }
 #margin-box .verse-compact .verse-original { font-size: 1.5rem; }
-#margin-box.margin-widget { flex: 0 1 auto; min-width: 0; min-height: 36px; max-width: 44%; max-height: 40vh; padding: 0 24px; }
-#margin-box.margin-widget .margin-content { padding-top: 10px; }
-.center-panels:has(> .margin-widget:not([hidden])):has(> .document:not([hidden]) .document-content:not([hidden]) > .welcome) { flex-direction: column; }
-.document:not([hidden]):has(.document-content:not([hidden]) > .welcome) + #margin-box.margin-widget {
-  max-width: none;
-  max-height: min(34vh, 220px);
+#margin-box.margin-widget {
+  flex: 0 0 auto; order: 1; min-height: 0; max-height: min(50%, 19rem); padding: 0;
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  background: var(--panel); box-shadow: 0 6px 18px #0002;
 }
-@media (max-width: 650px) {
-  .center-panels:has(> .margin-widget:not([hidden])) { flex-direction: column; }
-  #margin-box.margin-widget { max-width: none; max-height: min(34vh, 220px); padding-inline: 14px; }
+.margin-widget .margin-header {
+  flex: none; min-height: 38px; padding: 4px 8px 4px 12px;
+  background: color-mix(in srgb, var(--purple) 8%, var(--panel));
+}
+.margin-widget .margin-header > span { color: var(--text); font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.margin-widget .margin-header button { min-width: 24px; }
+#margin-box.margin-widget .margin-content { padding: 12px; border-top: 1px solid var(--line); }
+.center-panels:has(> .margin-widget[data-placement='docked']:not([hidden])) { flex-direction: column; }
+.margin-widget[data-placement='docked'] { align-self: center; width: min(28rem, calc(100% - 24px)); margin: 0 12px 12px; }
+.margin-widget[data-placement='floating'] {
+  position: absolute; inset: auto 12px 12px auto; z-index: 4;
+  width: min(300px, calc(100% - 24px)); box-shadow: 0 12px 32px #0004;
+}
+.margin-widget[data-placement='floating'] [data-widget-drag] { cursor: grab; touch-action: none; user-select: none; }
+.margin-widget[data-placement='floating'] [data-widget-drag]:active { cursor: grabbing; }
+@media (pointer: coarse) {
+  .margin-widget .margin-header button { min-width: 36px; min-height: 36px; }
 }
 #inbox-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; scroll-padding-top: 48px; background: var(--panel); }
 .mail-list { padding: 12px 0; }

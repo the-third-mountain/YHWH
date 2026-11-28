@@ -173,7 +173,6 @@ class Workspace:
         self.search = SearchToolbar()
         self.reader_title = ""
         self.reader_links = {}
-        self.reader_actions = {}
         self.reader_return = None
         self.reader_wrap = True
         self.level_aside_positions = {}
@@ -401,7 +400,7 @@ class Workspace:
         return [
             ("class:heading", f" {label(self.reader_title)} "),
             ("", " Back ", clickable(self.close_reader)),
-            ("", " Actions " if self.reader_actions else " Links ", clickable(self.follow_link)),
+            ("", " Links ", clickable(self.follow_link)),
         ]
 
     def file_bar(self):
@@ -513,8 +512,7 @@ class Workspace:
         if self.quoted:
             return " Next key goes directly to the shell"
         if self.reading and self.pane == "editor":
-            details = ("Reading   Esc Back   Enter Toggle   Alt+G Actions" if self.reader_actions
-                       else "Reading   Esc Back   Alt+G Links")
+            details = "Reading   Esc Back   Alt+G Links"
         elif self.pane == "files":
             details = f"{len(self.browser.tree.rows) - 1} items   / Filter   │   {self.shell_paths()}"
         elif self.pane == "terminal":
@@ -1062,10 +1060,9 @@ class Workspace:
     def pick(self, title, choices):
         self.palette(title, [(None, name, action, False) for name, action in choices.items()])
 
-    def show(self, title, text, links=None, *, back=None, wrap=True, actions=None):
+    def show(self, title, text, links=None, *, back=None, wrap=True):
         self.reader_title = title
         self.reader_links = links if links is not None else web_links(text)
-        self.reader_actions = actions or {}
         self.reader_return = back
         self.reader_wrap = wrap
         self.reader.text = "\n".join(label(line.expandtabs(4)) for line in text.split("\n"))
@@ -1111,13 +1108,11 @@ class Workspace:
 
     def follow_link(self):
         links = self.reader_links if self.reading else self.document_links()
-        actions = {self.reader.document.lines[row]: action for row, action in self.reader_actions.items()} if self.reading else {}
-        if not links and not actions:
+        if not links:
             self.message = "No web links on this page"
             return
-        actions.update({label(name): partial(self.open if isinstance(url, Path) else self.external, url)
-                        for name, url in links.items()})
-        self.pick("Reading actions" if self.reading and self.reader_actions else "Open link", actions)
+        self.pick("Open link", {label(name): partial(self.open if isinstance(url, Path) else self.external, url)
+                                for name, url in links.items()})
 
     def tty_command(self, argv, *, pause=False, directory=None, finished=None):
         def run():
@@ -1618,50 +1613,20 @@ class Workspace:
         for attachment in letter.get("attachments", []):
             filename = self.config.library.etc / "assets/mail" / attachment["name"]
             text += f"\n\n{attachment['alt']}\n{filename}"
-        if not (letter.get("note") or citation):
-            self.show(title, text, back=back)
-            return
-        copy = self.config.library.json("default/text-verses.json")
-        verses = self.services.cited_verses(citation or "")
-        sources_open = True
-        open_commentary = set()
-
-        def toggle_sources():
-            nonlocal sources_open
-            sources_open = not sources_open
-
-        def toggle_commentary(verse_id):
-            open_commentary.symmetric_difference_update({verse_id})
-
-        def render(cursor_row=0):
-            lines = text.split("\n") + [""]
-            actions = {}
-
-            def disclosure(title, expanded, toggle):
-                row = len(lines)
-                lines.append(f"{'v' if expanded else '>'} {title}")
-
-                def activate():
-                    toggle()
-                    render(row)
-
-                actions[row] = activate
-
-            disclosure(copy["mail-sources"], sources_open, toggle_sources)
-            if sources_open:
-                lines.extend(["", letter.get("note", "")])
-                for verse in verses:
-                    verse_id = verse["id"]
-                    expanded = verse_id in open_commentary
-                    lines.extend(["", verse["english"], "", self.services.mail_original(verse), ""])
-                    citation = copy["commentary-citation"].replace("{{0}}", verse["reference"])
-                    disclosure(citation, expanded, partial(toggle_commentary, verse_id))
-                    if expanded:
-                        lines.extend(["", self.services.commentary(verse) or copy["no-commentary"]])
-            self.show(title, "\n".join(lines), back=back, actions=actions)
-            self.reader.buffer.cursor_position = self.reader.document.translate_row_col_to_index(cursor_row, 0)
-
-        render()
+        passages = [text]
+        if note := letter.get("note"):
+            passages.append(note)
+        if citation:
+            copy = self.config.library.json("default/text-verses.json")
+            for verse in self.services.cited_verses(citation):
+                passages.extend([verse["english"], self.services.mail_original(verse), self.services.commentary(verse)])
+            book = copy["mail-attribution-title"]
+            prefix = copy["mail-attribution-prefix"].replace("{{0}}", citation)
+            passages.append(f"{prefix}{book}.")
+            text = "\n\n".join(filter(None, passages))
+            self.show(title, text, {**web_links(text), book: copy["mail-attribution-url"]}, back=back)
+        else:
+            self.show(title, "\n\n".join(passages), back=back)
 
     def fan_mail(self):
         rows = self.config.library.json("default/fan-mail.json")
@@ -2080,11 +2045,6 @@ class Workspace:
         @keys.add("q", filter=~answering & reading)
         def close_reader(event):
             self.close_reader()
-
-        @keys.add("enter", filter=~answering & reading & Condition(
-            lambda: self.reader.document.cursor_position_row in self.reader_actions))
-        def toggle_disclosure(event):
-            self.attempt(self.reader_actions[self.reader.document.cursor_position_row])
 
         @keys.add("escape", filter=~answering & ~terminal & ~reading & ~vim & Condition(lambda: self.zoom is not None))
         def restore(event):

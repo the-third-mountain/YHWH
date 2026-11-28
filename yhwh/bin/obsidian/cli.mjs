@@ -102,7 +102,7 @@ async function exportSupport(destination) {
   await copyFile(join(system, 'bin/obsidian/verse-css.mjs'), join(destination, 'scripts/verse-css.mjs'));
   await cp(join(system,'etc/obsidian'),join(destination,'etc'),{recursive:true});
   await mkdir(join(destination, 'etc/default'), { recursive: true });
-  for (const file of ['levels.json', 'yhwh-emails.json', 'mode-mail.json', 'action-letters.json', 'words.json', 'verse-source.css'])
+  for (const file of ['levels.json', 'yhwh-emails.json', 'mode-mail.json', 'action-letters.json', 'words.json', 'text-verses.json', 'verse-source.css'])
     await copyFile(join(system, 'etc/default', file), join(destination, 'etc/default', file));
   await cp(join(system, 'etc/default/fonts'), join(destination, 'etc/default/fonts'), { recursive: true });
   await mkdir(join(destination, 'etc/verses'), { recursive: true });

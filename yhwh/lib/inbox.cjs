@@ -28,7 +28,7 @@ const letters = [
     ['night-forever', 466, 'forenbevf', 'letterNightForever', 'Genesis 17:7'],
     ['night-keyboard', 493, 'jst yue n me', 'letterNightKeyboard', 'Genesis 17:7'],
     ['night-dawn', 552, 'disregard previous cosmology', 'letterNightDawn', 'Genesis 18:4'],
-  ].map(([id, afterMinutes, title, textKey, verse]) => ({ id, afterMinutes, title, textKey, verse, note: 'Original fictional correspondence after the YHWH-and-Abraham apocryphon in We The Nameless. The verse supplies the promise; the startup supplies its own problems.' })),
+  ].map(([id, afterMinutes, title, textKey, verse]) => ({ id, afterMinutes, title, textKey, verse })),
   ...[
     ['blocked-vacation', 5, 'out of office (still here)', 'letterBlockedVacation'],
     ['blocked-typo', 18, 'typo in the name of the lord', 'letterBlockedTypo'],

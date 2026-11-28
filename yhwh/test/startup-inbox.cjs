@@ -18,7 +18,6 @@ module.exports = async function checkStartupInbox(page, screenshots) {
   await page.locator('[data-mail="house"]').click();
   assert.ok((await page.locator('.mail-envelope').innerText()).includes(primarySender));
   const sources = page.locator('.mail-source');
-  const commentary = sources.locator('.verse-commentary');
   const color = selector => sources.locator(selector).first().evaluate(node => getComputedStyle(node).color);
   await sources.locator('.verse-english').waitFor();
   assert.equal(await color('.verse-english .source-j'), 'rgb(148, 192, 145)');
@@ -37,24 +36,17 @@ module.exports = async function checkStartupInbox(page, screenshots) {
     assert.equal(await page.locator('.mail-envelope time').getAttribute('datetime'), new Date(at).toISOString());
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (letter.id === 'night-milk') await page.screenshot({ path: screenshots.night });
+    if (letter.id === 'night-deck') {
+      const credit = sources.locator('.mail-attribution');
+      const link = credit.getByRole('link', { name: 'We the Nameless', exact: true });
+      assert.equal(await credit.textContent(), 'From Genesis 15:5 -We the Nameless.');
+      assert.equal(await link.getAttribute('href'), 'https://www.amazon.com/dp/B0HNQ23QKT');
+      assert.doesNotMatch(await sources.innerText(), /In the Margins|Original fictional correspondence|The verse supplies the promise/);
+    }
     if (letter.id === 'night-runway') {
-      const citation = commentary.locator('summary');
-      const commentaryText = commentary.locator('.verse-commentary-text');
-      await citation.waitFor();
-      assert.equal(await sources.locator(':scope > summary').textContent(), 'In the Margins, Literary sources');
-      assert.equal(await sources.evaluate(node => node.open), true);
-      assert.equal(await citation.textContent(), 'From We The Nameless: Genesis 17:8');
-      assert.equal(await commentaryText.isVisible(), false);
+      await sources.locator('.verse-commentary-text').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('details.mail-source, .mail-source details').count(), 0);
       assert.equal(await color('.verse-english .source-p'), 'rgb(109, 136, 174)');
-      await citation.click();
-      assert.equal(await commentaryText.isVisible(), true);
-      await citation.click();
-      assert.equal(await commentaryText.isVisible(), false);
-      await sources.locator(':scope > summary').press('Enter');
-      assert.equal(await citation.isVisible(), false);
-      await sources.locator(':scope > summary').press('Enter');
-      assert.equal(await citation.isVisible(), true);
-      assert.equal(await commentaryText.isVisible(), false);
     }
     if (letter.id === 'night-keyboard') await page.screenshot({ path: screenshots.keyboard });
     await page.locator('[data-mail-back]').click();
@@ -137,7 +129,7 @@ module.exports = async function checkStartupInbox(page, screenshots) {
     assert.equal(await page.locator('.mail-message h1').textContent(), letter.title);
     if (letter.mayMisdeliver) {
       assert.match(await page.locator('.mail-envelope').innerText(), /to Abe/);
-      await page.locator('.mail-source .verse-commentary summary').first().waitFor();
+      await page.locator('.mail-source .verse-heading').first().waitFor();
       assert.match(await page.locator('.mail-source .verse-heading').first().innerText(), /^Genesis /);
       assert.equal((await readState()).lastMisdelivery, now);
     }

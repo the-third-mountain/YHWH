@@ -9,6 +9,7 @@ import { languages, languageID, languageLabel, fileExtension } from '../../../li
 import { linkAt } from './live-markdown.js';
 import { createVerseUI } from './verses.js';
 import verseCopy from '../../../etc/default/text-verses.json';
+const verseText = interfaceText(verseCopy);
 import { canonical, fromEvent, match as matchKey } from '../../../lib/key-names.cjs';
 import panelKeys from '../../../etc/default/panel-keys.json';
 import { showHotkeys } from './hotkeys.js';
@@ -1996,12 +1997,13 @@ function renderMailMessage(host, letter, state, { preview = false, back }) {
   const date = preview ? '' : `<time datetime="${escape(new Date(state.at).toISOString())}">${escape(new Date(state.at).toLocaleString())}</time>`;
   const attachment = mailAttachmentFigures(attachmentsFor(letter));
   const note = source?.note || letter.note, verse = state.verse || letter.verse;
-  const sources = note || verse ? `<details class="mail-source" open><summary>${escape(verseCopy['mail-sources'])}</summary>${note ? `<p>${escape(note)}</p>` : ''}${verse ? `<div data-citation="${escape(verse)}"></div>` : ''}</details>` : '';
+  const citation = verse ? `<div data-citation="${escape(verse)}"></div><footer class="mail-attribution">${escape(verseText('mail-attribution-prefix', verse))}<a href="${escape(verseCopy['mail-attribution-url'])}">${escape(verseCopy['mail-attribution-title'])}</a>.</footer>` : '';
+  const sources = note || citation ? `<div class="mail-source">${note ? `<p>${escape(note)}</p>` : ''}${citation}</div>` : '';
   const action = !preview && letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : '';
   host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← Inbox'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}</div>${attachment}${action}${sources}</article>`;
   host.querySelector('[data-mail-back]').onclick = back;
   const embedded = preview || Boolean(letter.level) || !/^Genesis /i.test(verse || '');
-  verseUI.hydrate(host, { citeCommentary: true, embedded, editable: !preview });
+  verseUI.hydrate(host, { inlineCommentary: true, embedded, editable: !preview });
 }
 function closeMailPreview(tab) {
   tab.mailPreview = null;

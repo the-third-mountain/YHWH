@@ -67,6 +67,9 @@ const { spawnSync } = require('node:child_process');
     await emailModal.getByRole('button', { name: 'seedis', exact: true }).click();
     await emailModal.getByText('To: Josh', { exact: true }).waitFor();
     await emailModal.getByRole('img').waitFor();
+    const credit = emailModal.locator('.yhwh-mail-attribution');
+    assert.match(await credit.textContent(), /^From Joshua .+ -We the Nameless\.$/);
+    assert.equal(await credit.getByRole('link', { name: 'We the Nameless', exact: true }).getAttribute('href'), 'https://www.amazon.com/dp/B0HNQ23QKT');
     await page.keyboard.press('Escape');
     await developerMode.uncheck();
     await evaluate(async () => {

@@ -606,7 +606,21 @@ process.stdin.on('end', () => {
     await page.screenshot({ path: path.join(artifacts, '12-inbox.png') });
     await page.locator('.mail-row').first().click();
     assert.match(await page.locator('#inbox-view').innerText(), /Abe/);
-    assert.equal(await page.locator('.mail-source > summary').textContent(), 'In the Margins, Literary sources');
+    const bookLink = page.locator('.mail-attribution a');
+    const bookLinkStyle = () => bookLink.evaluate(link => ({
+      color: getComputedStyle(link).color,
+      surrounding: getComputedStyle(link.parentElement).color,
+      decoration: getComputedStyle(link).textDecorationLine,
+    }));
+    const atRest = await bookLinkStyle();
+    assert.equal(atRest.color, atRest.surrounding);
+    assert.equal(atRest.decoration, 'none');
+    await bookLink.hover();
+    const hovered = await bookLinkStyle();
+    assert.notEqual(hovered.color, hovered.surrounding);
+    assert.equal(hovered.decoration, 'none');
+    await bookLink.click();
+    assert.equal(await app.evaluate(() => globalThis.openedLinks.at(-1)), 'https://www.amazon.com/dp/B0HNQ23QKT');
     await page.screenshot({ path: path.join(artifacts, '13-letter.png') });
     await page.locator('[data-mail-back]').click();
     assert.equal(await page.locator('.mail-row').first().evaluate(el => el.classList.contains('unread')), false);

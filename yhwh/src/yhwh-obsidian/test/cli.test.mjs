@@ -60,6 +60,8 @@ test('standalone export includes buildable plugin source and excludes parent vau
     const files = await readdir(destination);
     for (const file of ['src', 'scripts', 'test', 'assets', 'main.js', 'LICENSE', 'README.md']) assert.ok(files.includes(file));
     for (const file of ['.obsidian', '.git', 'root', 'data.json', 'node_modules']) assert.ok(!files.includes(file));
+    const verseCopy = JSON.parse(await readFile(join(destination, 'etc/default/text-verses.json'), 'utf8'));
+    assert.equal(verseCopy['mail-attribution-title'], 'We the Nameless');
     const installed = spawnSync(process.execPath, [join(destination, 'scripts/cli.mjs'), 'install', '--plugin-dir', join(temp, 'installed')], { encoding: 'utf8' });
     assert.equal(installed.status, 0, installed.stderr);
     assert.match(installed.stdout, /bundled plugin assets/);

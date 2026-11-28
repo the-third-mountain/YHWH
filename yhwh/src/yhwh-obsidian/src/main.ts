@@ -9,6 +9,7 @@ import mailImages from '../../../lib/mode-mail-images.mjs';
 import { addressLetter, attachmentsFor, previewMail, type InboxLetter } from '../../../lib/inbox.cjs';
 import { citedVerseDisplay } from '../../../lib/verse-display.cjs';
 import letterCopy from '../../../etc/default/words.json';
+import verseCopy from '../../../etc/default/text-verses.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../../lib/circus.cjs';
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../../lib/levels.cjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
@@ -559,9 +560,9 @@ export default class YHWH extends Plugin {
         if (src) el.createEl('img', { cls: 'yhwh-mail-attachment', attr: { src, alt: alt || (name === 'biblical-polygyny.png' ? letterCopy.letterSeedisAttachmentAlt : '') } });
       }
       if (message.source) this.external(el, message.source.label, message.source.url);
+      if (message.note) el.createEl('p', { text: message.note });
       const verse = preview?.verse || message.verse;
       if (verse) {
-        el.createEl('p', { text: verse + ' · We The Nameless' });
         for (const quote of citedVerseDisplay(verse)) {
           const block = el.createDiv({ cls: quote.samuel ? 'verse-block verse-samuel' : 'verse-block' });
           const english = block.createDiv({ attr: { lang: 'en' } });
@@ -571,8 +572,10 @@ export default class YHWH extends Plugin {
           await MarkdownRenderer.render(this.app, quote.original, hebrew, '', component);
           if (component !== reading) return;
         }
+        const credit = el.createEl('footer', { cls: 'yhwh-mail-attribution', text: verseCopy['mail-attribution-prefix'].replace('{{0}}', verse) });
+        credit.createEl('a', { text: verseCopy['mail-attribution-title'], href: verseCopy['mail-attribution-url'], attr: { target: '_blank', rel: 'noopener noreferrer' } });
+        credit.append('.');
       }
-      if (message.note) el.createEl('p', { text: message.note });
     };
     modal.onClose = clear;
     list();

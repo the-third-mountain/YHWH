@@ -20,12 +20,18 @@ into an internal object; the internal object does not become the user's only
 way into the system. The app's existing JSON settings and state are migration
 work still ahead, rather than a template for every future subsystem.
 
-An ancestor `.yhwh` directory is a prefix, just like `~/.config/yhwh`.
+An ancestor `.yhwh` directory is a prefix, just like `~/.yhwh`.
 `etc/keys`, `etc/profile`, `etc/bashrc`, and `lib/bash/completions` have the
 same meaning in either place. There is room for other interfaces and other
 tools to share that structure. The shell configuration can choose relative
 locations. A prefix is context along the path, rather than a vault that owns
 the user's working directory.
+
+The desktop and Shaddai start with the user’s Bash startup files. Their shell
+profiles are sourceable and their commands live on PATH. A prompt answered in
+chat gets a short executable name in `~/.yhwh/bin`. The file carries its English
+source and invokes Lord when run. The renderer discovers it the same way it
+discovers a program written in C, Python, or shell. [Physical shell request](../var/imperative/20261128-physical-shell)
 
 AI makes this approach accessible to people who have never used Unix. It can
 explain a pipe, write a tiny program, show where a setting lives, and help a

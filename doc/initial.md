@@ -6,7 +6,7 @@ first. Use **Terminal ▾ → Initial** in the terminal header to switch, or ope
 **Initial** from the command palette. The desktop shell keeps running while the
 tile surface is visible.
 
-The launcher shows four locations in order:
+The launcher shows these command locations:
 
 | Section | Unix equivalent | Contents |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ The launcher shows four locations in order:
 | Builtins | `/usr/bin` | Commands registered by YHWH |
 | Letters | `~/.bashrc` | Short names and optional gestures. YHWH stores these in `~/.initialrc`. |
 | Logos | `~/bin` | Reusable scripts saved as ordinary UTF-8 files |
+| Host (Unix desktop) | `$PATH` | The tab shell’s native commands, aliases and functions |
 
 Tap a tile to try it. The upper pane shows `/dev/stdout`, file listings, or
 an app menu. **Open in workspace** opens a result as a regular tab or dialog.
@@ -113,11 +114,12 @@ aliases, functions and executable names. **Run in shell** sends the entered
 command to the current PTY, where pipelines, `.`, `chmod`, and `sudo` work as
 usual. Shaddai uses the same startup files and hooks.
 
-The user prefix defaults to `~/.config/yhwh` and honors `YHWH_CONFIG_HOME`
-and `XDG_CONFIG_HOME`. Edit its `etc/profile` to configure the shell.
+The shell prefix defaults to `~/.yhwh`. Set `YHWH_USER_PREFIX` to move it, or
+set `YHWH_CONFIG_HOME` to put it alongside the app configuration. Edit
+`etc/profile` in the prefix to configure the shell.
 
 ```sh
-yhwh_home_rc=yes             # Source ~/.bashrc or ~/.zshrc on startup
+yhwh_home_rc=no              # Optional. Skip the host rc while keeping ~/.bshrc.
 yhwh_at_rc=.yhwh/etc/at      # Source this file at @ when it exists
 yhwh_bin=bin                 # Relative to @. An absolute path decouples it.
 yhwh_lib=lib
@@ -126,7 +128,11 @@ yhwh_cd() { printf 'cd %s → %s\n' "$2" "$1"; }
 ```
 
 `cwat --reload` re-sources `etc/profile` and applies the current prefix.
-The tab shell prepends the user’s `bin` and the active `@/bin` when present.
+The tab shell adds the user prefix’s `bin` to PATH and prepends the active
+`@/bin` when present. Successful desktop and Shaddai chat turns save a linked
+prompt command there. `yhwh mk NAME` saves a prompt from stdin or a file, and
+`yhwh rc` adds the prefix to the host shell’s startup files. Home Manager users
+can add `"$HOME/.yhwh/bin"` to `home.sessionPath` and apply their configuration.
 Set `yhwh_at_path=no` to opt out of the automatic @ entry. Use
 `yhwh_enter NEW OLD` and `yhwh_leave OLD NEW` for prefix-specific shell state.
 Bash and Zsh retain shell functions and aliases across directory changes.

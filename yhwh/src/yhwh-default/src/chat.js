@@ -53,7 +53,7 @@ function title({ messages, draft, files }) {
   return text.length > 80 ? text.slice(0, 79) + '…' : text || 'New chat';
 }
 
-export function mountChat(element, { active, address, level, energy, mobile, call, notice, workspaceRoot }) {
+export function mountChat(element, { active, address, level, energy, mobile, call, notice, workspaceRoot, commandSaved }) {
   element.innerHTML = `<div class="chat-header">
     <button type="button" data-history-toggle aria-expanded="false" aria-controls="yhwh-chat-history">History</button>
     <button type="button" data-new-chat>＋ New chat</button>
@@ -221,6 +221,12 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
       else { content.className = 'markdown-rendered'; content.innerHTML = renderMarkdown(message.content, null, 'chat'); }
       turn.append(speaker);
       if (message.content) turn.append(content);
+      if (message.command) {
+        const command = document.createElement('small');
+        command.textContent = `Command ${message.command.name}`;
+        command.title = [message.command.filename, ...message.command.pathErrors].join('\n');
+        turn.append(command);
+      }
       if (message.files?.length) {
         const files = document.createElement('ul');
         files.className = 'chat-message-files';
@@ -299,7 +305,13 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
       thread.inFlight = true;
       await persist(thread);
       const bytes = await attachedBytes(context);
-      const answer = await call('chat', tab.id, { id, directory, worldRoot }, context.map(({ role, content }) => ({ role, content })), bytes, selectedEnergy);
+      const reply = await call('chat', tab.id, { id, directory, worldRoot }, context.map(({ role, content }) => ({ role, content })), bytes, selectedEnergy);
+      const answer = typeof reply === 'string' ? reply : reply.answer;
+      if (reply.command) {
+        message.command = reply.command;
+        commandSaved?.();
+        if (reply.command.pathErrors.length) notice(reply.command.pathErrors[0]);
+      } else if (reply.commandError) notice(`Could not save the prompt as a command. ${reply.commandError}`);
       thread.messages.push(message, { role: 'assistant', content: answer });
       thread.draft = '';
       thread.files = [];

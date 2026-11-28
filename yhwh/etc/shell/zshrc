@@ -1,4 +1,5 @@
-if [[ "$YHWH_NO_SHELL_RC" != 1 && "${yhwh_home_rc:-no}" == yes && -r "$YHWH_ZDOTDIR/.zshrc" ]]; then . "$YHWH_ZDOTDIR/.zshrc"; fi
+ZDOTDIR=${YHWH_ZDOTDIR:-$HOME}
+if [[ ${YHWH_NO_SHELL_RC:-} != 1 && ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
 if [[ -f "$YHWH_PREFIX_SHELL" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --zsh)"
 fi

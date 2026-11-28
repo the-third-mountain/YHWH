@@ -25,13 +25,14 @@ function start({ id, cwd, env = {}, guest }) {
     if (/bash/.test(name)) args = ['--rcfile', require('../../lib/paths.cjs').etc('shell', 'bashrc'), '-i'];
     else if (/zsh/.test(name)) {
       temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'yhwh-zsh-'));
-      environment.YHWH_ZDOTDIR = process.env.ZDOTDIR || os.homedir();
+      environment.YHWH_ZDOTDIR = environment.ZDOTDIR || environment.HOME || os.homedir();
       fs.copyFileSync(require('../../lib/paths.cjs').etc('shell', 'zshrc'), path.join(temporary, '.zshrc'));
       environment.ZDOTDIR = temporary;
       args = ['-i'];
-    } else if (/fish/.test(name)) args = ['-i', '--init-command', 'function __yhwh_cwd --on-event fish_prompt; printf "\\e]7;file://localhost%s\\a\\e]133;A\\a" "$PWD"; end'];
+    } else if (/fish/.test(name)) args = ['-i', '--init-command', 'fish_add_path --path --append "$YHWH_USER_PREFIX/bin"; function __yhwh_cwd --on-event fish_prompt; printf "\\e]7;file://localhost%s\\a\\e]133;A\\a" "$PWD"; end'];
     else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', 'function global:prompt { [Console]::Write("`e]7;file://localhost" + $PWD.Path + "`a`e]133;A`a"); "PS $($PWD)> " }'];
     else if (/^(sh|dash|ash|ksh)$/.test(name)) {
+      environment.YHWH_HOST_ENV = environment.ENV;
       environment.ENV = require('../../lib/paths.cjs').etc('shell', 'shrc');
       args = ['-i'];
     }
@@ -79,6 +80,7 @@ function start({ id, cwd, env = {}, guest }) {
         }
       }
       session.tail = '';
+      send({ type: 'prompt', id });
       flush(session);
     }
   });

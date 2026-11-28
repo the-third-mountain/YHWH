@@ -62,7 +62,18 @@ async function main(args=process.argv.slice(2)) {
     return 0;
   }
   if(command==='--version'){console.log(require('../package.json').version);return 0;}
-  if(command==='commands'){console.log([...new Set(['open','inbox','keys','un','nu','cd','go','cvnt',...anchor.commands,...workflows,...prompts.commands,...files,...commands().keys()])].sort().join('\n'));return 0;}
+  if(command==='commands'){console.log([...new Set(['open','inbox','keys','un','nu','cd','go','cvnt','rc',...anchor.commands,...workflows,...prompts.commands,...files,...commands().keys()])].sort().join('\n'));return 0;}
+  if (command === 'rc') {
+    if (rest.length) {
+      if (rest.length !== 1 || !['-h', '--help'].includes(rest[0])) throw new Error('Usage: yhwh rc');
+      console.log('Usage: yhwh rc\nAdd the user prefix’s bin directory to the host shell’s startup files.');
+      return 0;
+    }
+    const result = await require('./user-prefix.cjs').installPath();
+    for (const file of result.files) console.log(file);
+    for (const message of result.errors) console.error(`yhwh rc: ${message}`);
+    return result.errors.length ? 1 : 0;
+  }
   if (command === 'cvnt') return require('./cvnt.cjs').main(rest, execute);
   if (anchor.commands.includes(command)) { await anchor.cli(command, rest); return 0; }
   if (command === 'un') {

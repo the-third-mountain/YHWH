@@ -71,7 +71,8 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
     return node;
   }
 
-  for (const [id, label, path] of kinds) {
+  const locations = mobile ? kinds : [...kinds, ['PATH', 'Host', '$PATH']];
+  for (const [id, label, path] of locations) {
     const tab = button(label, () => {
       category = id;
       search.value = '';

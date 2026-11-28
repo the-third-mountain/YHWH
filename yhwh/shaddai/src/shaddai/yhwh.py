@@ -17,6 +17,15 @@ def config_home():
                 Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "yhwh").expanduser().absolute()
 
 
+def user_prefix():
+    return Path(os.environ.get("YHWH_USER_PREFIX") or os.environ.get("YHWH_CONFIG_HOME") or
+                Path.home() / ".yhwh").expanduser().absolute()
+
+
+def settings_file(prefix, scope):
+    return prefix.joinpath("etc/settings.d", *("@" + part for part in Path(scope).absolute().parts[1:]), "rc")
+
+
 def trusted_file(path):
     try:
         info = path.stat()
@@ -81,16 +90,18 @@ def assignment_name(key):
 
 class Prefixes:
     def __init__(self, path, *, global_only=False):
-        self.user = config_home()
+        self.user = user_prefix()
+        config = config_home()
         system = Path(os.environ.get("YHWH_SYSTEM_CONFIG") or "/etc/yhwh").absolute()
-        self.locations = [(system, system), (self.user, self.user)]
+        self.locations = [(prefix, prefix) for prefix in dict.fromkeys((system, config, self.user))]
         if not global_only:
             physical = path.resolve()
             imported = {parent for parent in (physical, *physical.parents) if oci_root(parent)}
             for parent in reversed((path, *path.parents)):
                 if oci_root(parent) or (imported and parent.resolve() in imported):
                     break
-                self.locations.append((parent / ".yhwh", parent))
+                if parent / ".yhwh" not in (config, self.user):
+                    self.locations.append((parent / ".yhwh", parent))
         self.target = path
         self.environment = dict(os.environ)
         self.values = {}
@@ -134,27 +145,41 @@ class Prefixes:
 
     def read(self, filename, base, profile=False):
         try:
-            if not trusted_file(filename):
-                return
-            self.files.append(filename)
             assigned = set()
             env = self.environment
             if profile:
+                if not trusted_file(filename):
+                    return
+                self.files.append(filename)
                 env = {**env, "YHWH_PREFIX": str(filename.parent.parent)}
                 code = ". " + quote(str(filename))
             else:
-                entries = sections(filename.read_text())
-                expanded = shell_output("\n".join(
-                    f'printf "%s\\0" "{scope}" >&__OUTPUT__' for scope, _ in entries), base, env)
                 target = self.target
-                matches = [(scope, lines) for (_, lines), value in zip(entries, expanded)
-                           if target.is_relative_to(scope := Path(os.path.abspath(base / value)))]
-                lines = [line for _, block in sorted(matches, key=lambda item: len(str(item[0]))) for line in block]
-                if not lines:
+                matches = []
+                try:
+                    if trusted_file(filename):
+                        self.files.append(filename)
+                        entries = sections(filename.read_text())
+                        expanded = shell_output("\n".join(
+                            f'printf "%s\\0" "{scope}" >&__OUTPUT__' for scope, _ in entries), base, env)
+                        matches.extend((scope, lines, lines) for (_, lines), value in zip(entries, expanded)
+                                       if target.is_relative_to(scope := Path(os.path.abspath(base / value))))
+                except (OSError, ValueError) as error:
+                    self.warnings.append(f"{filename}: {error}")
+                if (filename.parent / "etc/settings.d").is_dir():
+                    for scope in reversed((target, *target.parents)):
+                        source = settings_file(filename.parent, scope)
+                        try:
+                            if trusted_file(source):
+                                self.files.append(source)
+                                matches.append((scope, [". " + quote(str(source))], source.read_text().splitlines()))
+                        except (OSError, ValueError) as error:
+                            self.warnings.append(f"{source}: {error}")
+                if not matches:
                     return
-                assigned = {match[1] for line in lines
+                assigned = {match[1] for _, _, lines in matches for line in lines
                             if (match := re.match(r"^\s*(?:export\s+)?([a-zA-Z_]\w*)=", line))}
-                code = "\n".join(lines)
+                code = "\n".join(line for _, lines, _ in sorted(matches, key=lambda item: len(str(item[0]))) for line in lines)
             result = dict(entry.split("=", 1) for entry in shell_output(
                 "set -ae\n" + code + "\ncommand env -0 >&__OUTPUT__", base, env) if "=" in entry)
             for key in sorted(result, key=lambda key: key.startswith("yhwh_")):
@@ -223,13 +248,12 @@ def key_files(folder, prefix, relative=Path(), ancestors=frozenset()):
 
 
 def save_setting(scope, key, value):
-    if not re.fullmatch(r"[a-zA-Z_]\w*", key) or any(c in str(scope) + value for c in "\r\n"):
+    if not re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", key) or any(c in value for c in "\0\r\n"):
         raise ValueError("Use the rc editor for multiline settings.")
-    filename = config_home() / "rc"
+    filename = settings_file(config_home(), scope)
     filename.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     trusted_file(filename)
-    literal = re.sub(r'([\\"$`])', r'\\\1', str(scope))
-    data = f"\n# Saved from Shaddai settings\n{literal}\n    {key}={quote(value)}\n"
+    data = f"\n{key}={quote(value)}\n"
     fd = os.open(filename, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "a") as stream:
         stream.write(data)

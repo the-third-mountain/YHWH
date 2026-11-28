@@ -11,7 +11,9 @@ const cvnt = path.resolve(__dirname, '../bin/cvnt');
 async function fixture(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-prompt-test-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
-  const env = { ...process.env, PATH: directory + path.delimiter + process.env.PATH, TMPDIR: directory };
+  const env = { ...process.env, PATH: directory + path.delimiter + process.env.PATH, TMPDIR: directory, HOME: directory, SHELL: 'bash' };
+  delete env.YHWH_USER_PREFIX;
+  delete env.YHWH_CONFIG_HOME;
   const run = async (program, args, input = '', cwd = directory) => {
     const streams = await fs.mkdtemp(path.join(directory, 'stdio-'));
     const inputPath = path.join(streams, 'stdin'), stdoutPath = path.join(streams, 'stdout'), stderrPath = path.join(streams, 'stderr');
@@ -53,6 +55,28 @@ test('LD quotes a colliding heredoc and LM loads identical English without evalu
   assert.equal(direct.code, 0, direct.stderr);
   assert.equal(loaded.stdout, `-f ${directory}\n${source}`);
   assert.equal(direct.stdout, loaded.stdout);
+});
+
+test('mk installs a short PATH command without running it and rc preserves managed startup files', async t => {
+  const { cli, directory, run, write } = await fixture(t);
+  await write('.bashrc', '# Keep my settings');
+  await write('managed', '# Managed elsewhere\n');
+  await fs.symlink('managed', path.join(directory, '.bash_profile'));
+  await write('ff', '#!/bin/sh\nexit 23\n', { mode: 0o700 });
+  const text = 'Fix focus\nYHWH_EOF\n$(echo literal)';
+  const first = await cli(['mk', '--auto'], text);
+  assert.equal(first.code, 0, first.stderr);
+  assert.equal(first.stdout, 'ff1\n');
+  assert.match(first.stderr, /\.bash_profile is managed or shared/);
+  assert.equal((await cli(['mk', '--auto'], text)).stdout, first.stdout);
+  assert.equal(await fs.readlink(path.join(directory, '.bash_profile')), 'managed');
+  assert.equal(await fs.readFile(path.join(directory, 'managed'), 'utf8'), '# Managed elsewhere\n');
+  assert.equal((await fs.readFile(path.join(directory, '.bashrc'), 'utf8')).match(/# YHWH commands/g).length, 1);
+  const result = await run('bash', ['--noprofile', '-ic', 'ff1']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stdout, `-f ${directory}\n${text}\n`);
+  assert.equal((await cli(['mk', 'ff1', '--', 'different prompt'])).code, 1);
+  assert.equal((await run('bash', ['--noprofile', '-ic', 'ff1'])).stdout, result.stdout);
 });
 
 test('prompt preparation is text-only and input sources retain their order', async t => {

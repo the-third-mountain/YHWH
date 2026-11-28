@@ -1,8 +1,9 @@
 # Keyboard bindings are files
 
 The desktop, Three and Shaddai clients read bindings from ordinary prefix directories.
-The default user prefix is `${XDG_CONFIG_HOME:-~/.config}/yhwh`; `YHWH_CONFIG_HOME`
-can select another. On first launch the graphical clients copy shipped bindings into their
+The default shell prefix is `~/.yhwh`. The existing app configuration lives in
+`${XDG_CONFIG_HOME:-~/.config}/yhwh`; `YHWH_CONFIG_HOME` can select another location.
+On first launch the graphical clients copy shipped bindings into the app configuration’s
 `etc/keys` directory without replacing custom files. Unmodified copies of the retired terminal-tab defaults are upgraded to the current app-tab/toggle bindings; masks, custom modules, executables and symlinks remain untouched. The installed defaults
 also remain the lowest layer, so an empty override disables a default.
 
@@ -11,7 +12,8 @@ The layers, from least to most specific, are:
 1. Shipped `yhwh/etc/keys`.
 2. `/etc/yhwh/etc/keys` (`YHWH_SYSTEM_CONFIG` selects another system prefix).
 3. `~/.config/yhwh/etc/keys`.
-4. Each existing ancestor `.yhwh/etc/keys`, starting at `/` and ending at the
+4. `~/.yhwh/etc/keys` or the prefix selected by `YHWH_USER_PREFIX`.
+5. Each existing ancestor `.yhwh/etc/keys`, starting at `/` and ending at the
    current directory. A deeper directory overrides its ancestors.
 
 No directory is created in a browsed project. A `.yhwh` prefix is optional.
@@ -144,24 +146,21 @@ Profiles execute with `YHWH_PREFIX` set to their prefix; legacy relative asset
 paths retain their previous base-directory behavior. `etc/profile` and legacy
 rc files follow the existing owner/permissions rules for shell configuration.
 On Unix, desktop and Shaddai start Bash by default. New tabs source
-`~/.bshrc` followed by prefix profiles, prefix bashrc files, and completion
-files in hierarchy order. To share an existing Bash setup, put this in
-`~/.bshrc`.
-
-```bash
-. "$HOME/.bashrc"
-```
-
-The Initial lists the active Bash aliases, functions, builtins and PATH
-programs. `YHWH_NO_SHELL_RC=1` skips the home rc. The existing
-`yhwh_home_rc=yes` option sources `~/.bashrc` when there is no `~/.bshrc`.
-`YHWH_SHELL` selects a different shell. Windows defaults to PowerShell.
+`~/.bashrc`, then `~/.bshrc`, then prefix profiles, prefix bashrc files, and
+completion files in hierarchy order. If `.bshrc` used to source `.bashrc`, remove
+the duplicate source line. `YHWH_NO_SHELL_RC=1` skips both home files.
+Set `yhwh_home_rc=no` in the launch environment or a prefix profile to skip
+the host rc while keeping `.bshrc`. `YHWH_SHELL` selects a different shell.
+Windows defaults to PowerShell. The Initial lists active aliases, shell functions,
+builtins and executable programs on PATH.
 Bash-specific prefix completions are loaded only in Bash.
 
-This moves new configuration toward shell files and exported variables while
-preserving the current settings interface and explicit file saves. Existing
-JSON-based editor settings, themes, plugins, and application state have not all
-been migrated.
+The desktop Settings editor and Shaddai’s shared settings write ordinary shell
+assignments under the app configuration directory in `etc/settings.d`. The global
+file is `rc` (`rc.three` for Three). A scope such as `/home/abe` has its own file at
+`etc/settings.d/@home/@abe/rc`. Specific scopes override broader ones. Later
+assignments at the same scope override earlier assignments and the equivalent
+legacy `rc` section. Existing legacy files remain readable and editable.
 
 To source a file on each successful `cd`, set `yhwh_cd_rc=.yhwh/etc/cd` in
 your shell profile. Relative paths are resolved in the new working directory.

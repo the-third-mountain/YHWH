@@ -58,13 +58,16 @@ PDF pages scroll continuously with the mouse wheel, keyboard or touch. Hold Ctrl
 
 All of these are optional:
 
-1. `/etc/yhwh/rc`
-2. `${XDG_CONFIG_HOME:-~/.config}/yhwh/rc`
-3. `.yhwh/rc` in ancestors, from the filesystem root down to the current directory (and a matching file-specific section)
+1. `/etc/yhwh`
+2. `${XDG_CONFIG_HOME:-~/.config}/yhwh`
+3. `~/.yhwh` or `YHWH_USER_PREFIX`
+4. `.yhwh` in ancestors, from the filesystem root down to the current directory (and a matching file-specific section)
 
 Browsing never creates a `.yhwh`, `.obsidian`, or other metadata directory. Chromium's application state lives under the user config directory's `state/`, or `YHWH_DATA_DIR`. Override the config directories with `YHWH_CONFIG_HOME` or `YHWH_SYSTEM_CONFIG`.
 
-An unindented line is a path. Its indented lines are ordinary Bash statements. Comments and empty lines work. A scope applies to itself and descendants, using complete path components. Within one file, general scopes run before specific scopes; equally specific scopes run in source order. Later files override earlier files. A child local config wins over an ancestor.
+Each prefix can contain `etc/profile` and a legacy `rc`. Settings saves to the app configuration’s `etc/settings.d/rc`, or `etc/settings.d/@path/@component/rc` for a directory scope. Three uses `rc.three`. These files contain ordinary shell assignments and can be sourced directly.
+
+In a legacy `rc`, an unindented line is a path. Its indented lines are ordinary Bash statements. Comments and empty lines work. A scope applies to itself and descendants, using complete path components. General scopes run before specific scopes. Equally specific legacy sections run in source order, followed by the sourceable settings file for that scope. A child local config wins over an ancestor.
 
 ```sh
 # ~/.config/yhwh/rc

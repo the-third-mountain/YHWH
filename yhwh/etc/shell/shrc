@@ -1,5 +1,9 @@
 # ENV for a host POSIX shell. Select Bash or Zsh for in-process name discovery.
-if [ "${YHWH_NO_SHELL_RC:-}" != 1 ] && [ "${yhwh_home_rc:-no}" = yes ] && [ -r "$HOME/.shrc" ]; then . "$HOME/.shrc"; fi
+if [ "${YHWH_NO_SHELL_RC:-}" != 1 ] && [ "${yhwh_home_rc:-yes}" != no ]; then
+    __yhwh_home_rc=${YHWH_HOST_ENV:-$HOME/.shrc}
+    [ ! -f "$__yhwh_home_rc" ] || [ ! -r "$__yhwh_home_rc" ] || . "$__yhwh_home_rc"
+    unset __yhwh_home_rc
+fi
 if [ -f "${YHWH_PREFIX_SHELL:-}" ]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --sh)"
 fi

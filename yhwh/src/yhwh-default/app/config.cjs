@@ -3,10 +3,27 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { isImported } = require('../../../lib/universes.cjs');
+const { userPrefix } = require('../../../lib/user-prefix.cjs');
 
 const defaults = require('../../../etc/default/defaults.json');
 const userDirectory = () => process.env.YHWH_CONFIG_HOME || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'yhwh');
 const within = (target, scope) => { const relative = path.relative(scope, target); return !relative || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)); };
+
+function ancestors(target) {
+  const result = [];
+  for (let directory = target;; directory = path.dirname(directory)) {
+    result.unshift(directory);
+    if (directory === path.dirname(directory)) return result;
+  }
+}
+
+function settingsFile(prefix, scope, name = 'rc') {
+  scope = path.resolve(scope);
+  const root = path.parse(scope).root;
+  const parts = scope.slice(root.length).split(path.sep).filter(Boolean);
+  if (process.platform === 'win32') parts.unshift(encodeURIComponent(root));
+  return path.join(prefix, 'etc/settings.d', ...parts.map(part => '@' + part), name);
+}
 
 function sections(text) {
   const result = [];
@@ -54,8 +71,9 @@ async function readableRc(filename) {
 
 async function configLocations(target, { system = process.env.YHWH_SYSTEM_CONFIG || '/etc/yhwh', user = userDirectory(), globalOnly = false } = {}) {
   const locations = [{ directory: system, base: system }, { directory: user, base: user }];
+  const prefix = userPrefix();
+  if (!locations.some(({ directory }) => path.resolve(directory) === prefix)) locations.push({ directory: prefix, base: prefix });
   if (globalOnly) return locations;
-  const ancestors = [];
   const physical = await fs.realpath(target).catch(() => target);
   const foreignPrefixes = new Set();
   // A guest's shell profiles should only be evaluated inside the guest.
@@ -64,16 +82,37 @@ async function configLocations(target, { system = process.env.YHWH_SYSTEM_CONFIG
       if (await isImported(directory)) foreignPrefixes.add(directory);
     }
   }
-  for (let directory = target;; directory = path.dirname(directory)) {
-    ancestors.unshift(directory);
-    if (directory === path.dirname(directory)) break;
-  }
-  for (const directory of ancestors) {
+  for (const directory of ancestors(target)) {
     const real = foreignPrefixes.size && await fs.realpath(directory).catch(() => directory);
     if (foreignPrefixes.has(real) || await isImported(directory)) break;
-    locations.push({ directory: path.join(directory, '.yhwh'), base: directory });
+    const local = path.join(directory, '.yhwh');
+    if (local !== prefix && local !== path.resolve(user)) locations.push({ directory: local, base: directory });
   }
   return locations;
+}
+
+async function scopedSettings(filename, directory, name, target, base, env, files, warnings) {
+  const matching = [];
+  try {
+    if (await readableRc(filename)) {
+      files.push(filename);
+      const entries = sections(await fs.readFile(filename, 'utf8'));
+      const code = 'set -e\n' + entries.map(entry => `__yhwh_scope="${entry.scope}"\nprintf '%s\\0' "$__yhwh_scope" >&3`).join('\n');
+      const expanded = (await shell(code, { cwd: base, env })).split('\0');
+      matching.push(...entries.map((entry, i) => ({ ...entry, scope: path.resolve(base, expanded[i]) }))
+        .filter(entry => within(target, entry.scope)));
+    }
+  } catch (error) { warnings.push(`${filename}: ${error.message}`); }
+  const hasSettings = await fs.stat(path.join(directory, 'etc/settings.d')).then(stat => stat.isDirectory(), () => false);
+  for (const scope of hasSettings ? ancestors(target) : []) {
+    const source = settingsFile(directory, scope, name);
+    try {
+      if (!(await readableRc(source))) continue;
+      files.push(source);
+      matching.push({ scope, source, lines: (await fs.readFile(source, 'utf8')).split(/\r?\n/) });
+    } catch (error) { warnings.push(`${source}: ${error.message}`); }
+  }
+  return matching.sort((a, b) => a.scope.length - b.scope.length);
 }
 
 async function resolveConfig(target, options = {}) {
@@ -85,22 +124,18 @@ async function resolveConfig(target, options = {}) {
     for (const name of options.variant === 'three' ? ['etc/profile', 'rc', 'rc.three'] : ['etc/profile', 'rc']) {
       const filename = path.join(directory, name);
       try {
-        if (!await readableRc(filename)) continue;
-        files.push(filename);
         if (name === 'etc/profile') {
+          if (!await readableRc(filename)) continue;
+          files.push(filename);
           const output = await shell(`set -ae\n. ${quote(filename)}\nenv -0 >&3`, { cwd: base, env: { ...environment, YHWH_PREFIX: directory } });
           const next = Object.fromEntries(output.split('\0').filter(Boolean).map(item => { const i = item.indexOf('='); return [item.slice(0, i), item.slice(i + 1)]; }));
           for (const [key, value] of Object.entries(next)) if (value !== environment[key] && !['PWD', 'OLDPWD', 'SHLVL', '_', 'YHWH_PREFIX'].includes(key)) { const setting = key.replace(/^yhwh_/, ''); values[setting] = value; origins[setting] = directory; }
           environment = next;
           continue;
         }
-        const entries = sections(await fs.readFile(filename, 'utf8'));
-        const code = 'set -e\n' + entries.map(entry => `__yhwh_scope="${entry.scope}"\nprintf '%s\\0' "$__yhwh_scope" >&3`).join('\n');
-        const expanded = (await shell(code, { cwd: base, env: environment })).split('\0');
-        const matching = entries.map((entry, i) => ({ ...entry, scope: path.resolve(base, expanded[i]) }))
-          .filter(entry => within(target, entry.scope)).sort((a, b) => a.scope.length - b.scope.length || a.line - b.line);
+        const matching = await scopedSettings(filename, directory, name, target, base, environment, files, warnings);
         if (!matching.length) continue;
-        const output = await shell(`set -ae\n${matching.flatMap(entry => entry.lines).join('\n')}\nenv -0 >&3`, { cwd: base, env: environment });
+        const output = await shell(`set -ae\n${matching.flatMap(entry => entry.source ? `. ${quote(entry.source)}` : entry.lines).join('\n')}\nenv -0 >&3`, { cwd: base, env: environment });
         const next = Object.fromEntries(output.split('\0').filter(Boolean).map(item => { const i = item.indexOf('='); return [item.slice(0, i), item.slice(i + 1)]; }));
         const assigned = new Set(matching.flatMap(entry => entry.lines).map(line => line.match(/^\s*(?:export\s+)?([a-zA-Z_][a-zA-Z0-9_]*)=/)?.[1]).filter(Boolean));
         // Keep shell variables available for later files. Only changed variables
@@ -133,16 +168,15 @@ const { quote } = require('../../../lib/shell.cjs');
 
 async function saveSettings(values, scope = path.parse(os.homedir()).root, options = {}) {
   const directory = userDirectory();
-  await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   const lines = Object.entries(values).map(([key, value]) => {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) throw new Error('Invalid setting name.');
-    if (String(value).includes('\n')) throw new Error('Use the rc editor for multiline settings.');
-    return `    ${key}=${quote(value)}`;
+    if (/[\0\r\n]/.test(String(value))) throw new Error('Use the rc editor for multiline settings.');
+    return `${key}=${quote(value)}`;
   });
-  if (/[\r\n]/.test(scope)) throw new Error('Use the rc editor for a scope containing a newline.');
-  const literalScope = scope.replace(/[\\"$`]/g, char => `\\${char}`);
-  // Appending an ordinary section preserves hand-written shell and comments.
-  await fs.appendFile(path.join(directory, options.variant === 'three' ? 'rc.three' : 'rc'), `\n# Saved from YHWH settings\n${literalScope}\n${lines.join('\n')}\n`, { mode: 0o600 });
+  const filename = settingsFile(directory, scope, options.variant === 'three' ? 'rc.three' : 'rc');
+  await fs.mkdir(path.dirname(filename), { recursive: true, mode: 0o700 });
+  await readableRc(filename);
+  await fs.appendFile(filename, `\n${lines.join('\n')}\n`, { mode: 0o600 });
 }
 
-module.exports = { defaults, sections, resolveConfig, configLocations, userDirectory, saveSettings, quote, within };
+module.exports = { defaults, sections, resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile, quote, within };

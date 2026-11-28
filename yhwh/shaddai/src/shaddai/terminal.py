@@ -107,11 +107,15 @@ class Shell:
                                 "YHWH_ZDOTDIR": self.environment.get("ZDOTDIR") or str(Path.home()),
                                 "ZDOTDIR": self.startup.name}
         elif startup and self.hooked and not argv:
-            self.environment = {**self.environment, "ENV": str(startup / "shrc")}
-        elif interactive and name == "bash":
+            self.environment = {**self.environment, "YHWH_HOST_ENV": self.environment.get("ENV", ""), "ENV": str(startup / "shrc")}
+        elif name == "bash" and not argv:
             self.startup = TemporaryDirectory(prefix="shaddai-shell-")
             rcfile = Path(self.startup.name) / "bashrc"
-            rcfile.write_text('[[ ! -r "$HOME/.bshrc" ]] || . "$HOME/.bshrc"\n' + "\n".join(interactive) + "\n")
+            rcfile.write_text('if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then\n'
+                              '    if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi\n'
+                              '    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi\n'
+                              'fi\n' + "\n".join(interactive) + "\n"
+                              'case ":$PATH:" in *":$YHWH_USER_PREFIX/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$YHWH_USER_PREFIX/bin" ;; esac\n')
             self.argv[1:1] = ["--rcfile", str(rcfile)]
         self.on_directory = on_directory
         self.on_anchor = on_anchor

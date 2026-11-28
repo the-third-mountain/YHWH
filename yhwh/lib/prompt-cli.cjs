@@ -6,6 +6,7 @@ const readline = require('node:readline');
 const tty = require('node:tty');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
+const { userPrefix, initPrefix, installPath } = require('./user-prefix.cjs');
 const exec = promisify(execFile);
 
 const help = {
@@ -22,6 +23,7 @@ const help = {
   do: '[SOURCE ...]              Make requested changes in this Git checkout and keep durable rules in doc/law/.',
   ld: '[SOURCE ...]              Link text files and context into one executable English script.',
   lm: '[SOURCE ...]              Run English, Sudocode, or the contents of a script produced by ld.',
+  mk: 'NAME [SOURCE ...]        Install a linked prompt as a command. Use --auto for a short name.',
 };
 
 const sourceHelp = 'Source inputs can be literal arguments, existing files, - for stdin, or -f FILE (also --file FILE). Without sources, read stdin. Use -- for literal arguments starting with a dash.';
@@ -198,6 +200,54 @@ function link(text) {
   return `${linkedPrefix}${marker}'\n${text.endsWith('\n') ? text : text + '\n'}${marker}\n`;
 }
 
+const reserved = new Set('if fi do for in case esac then else elif while until select done time function coproc cd ls rm cp mv ln dd ed ex sh nm un dn up o man pwd env cat set jobs bg fg let map type :'.split(' '));
+
+async function publish(text, { name, env = process.env, cwd = process.cwd(), names = [] } = {}) {
+  if (process.platform === 'win32') throw new Error('Publishing an executable English command requires a Unix shell.');
+  if (typeof text !== 'string' || !text.trim() || text.includes('\0')) throw new Error('Give yhwh some prompt text.');
+  if (name !== undefined && !/^[a-z][a-z0-9_-]{0,31}$/.test(name)) throw new Error('Use a command name starting with a lowercase letter.');
+  const prefix = userPrefix(env);
+  await initPrefix(prefix);
+  const bin = path.join(prefix, 'bin');
+  const words = text.trimStart().split('\n', 1)[0].toLowerCase().match(/[a-z]+/g) || [];
+  const short = words.length >= 2 ? words.slice(0, 3).map(word => word[0]).join('') : words[0]?.slice(0, 3) || 'yp';
+  const choices = name === undefined ? [short, ...Array.from({ length: 36 ** 2 - 1 }, (_, i) => {
+    const suffix = (i + 1).toString(36);
+    return short.slice(0, Math.max(1, 3 - suffix.length)) + suffix;
+  })] : [name];
+  const taken = new Set([...reserved, ...names]);
+  const folders = env.PATH === undefined ? [] : [...new Set(env.PATH.split(path.delimiter).map(folder => path.resolve(cwd, folder)))].filter(folder => folder !== bin);
+  const source = link(text);
+  const temp = await files.mkdtemp(path.join(bin, '.prompt-'));
+  try {
+    const staged = path.join(temp, 'command');
+    await files.writeFile(staged, source, { mode: 0o700 });
+    for (const candidate of choices) {
+      if (taken.has(candidate)) continue;
+      const filename = path.join(bin, candidate);
+      const collision = await Promise.all(folders.map(async folder => {
+        const other = path.join(folder, candidate);
+        try {
+          await files.access(other, fs.constants.X_OK);
+          return (await files.stat(other)).isFile();
+        } catch { return false; }
+      }));
+      if (collision.some(Boolean)) continue;
+      try { await files.link(staged, filename); }
+      catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        const entry = await files.lstat(filename);
+        if (!entry.isFile() || !(entry.mode & 0o100) || entry.size !== Buffer.byteLength(source) || await files.readFile(filename, 'utf8') !== source) continue;
+      }
+      let pathErrors;
+      try { pathErrors = (await installPath({ env, prefix })).errors; }
+      catch (error) { pathErrors = [error.message]; }
+      return { name: candidate, filename, pathErrors };
+    }
+  } finally { await files.rm(temp, { recursive: true, force: true }); }
+  throw new Error(name ? `Command already exists: ${name}` : 'Choose a name with yhwh mk NAME.');
+}
+
 function unlink(text) {
   if (!text.startsWith(linkedPrefix)) return text;
   const lines = text.slice(text.indexOf('\n') + 1).split('\n');
@@ -235,6 +285,17 @@ async function main(command, args) {
     return 0;
   }
   const take = flag => flags.includes(flag) && Boolean(args.splice(args.indexOf(flag), 1).length);
+  if (command === 'mk') {
+    const automatic = args[0] === '--auto';
+    const name = args.shift();
+    if (!name) throw new Error('Use yhwh mk NAME [SOURCE ...] or yhwh mk --auto [SOURCE ...].');
+    const runtime = await require('./tab-anchor.cjs').readShell(process.env.YHWH_TAB_ANCHOR);
+    const saved = await publish(promptText(await sources(args)), { name: automatic ? undefined : name, names: runtime.slice(6),
+      env: { ...process.env, PATH: runtime[2] ?? process.env.PATH } });
+    for (const warning of saved.pathErrors) console.error(`yhwh rc: ${warning}`);
+    console.log(saved.name);
+    return 0;
+  }
   const quiz = command === 'ask' || (['ex', 'nm', 'names'].includes(command) && take('--test'));
   const noRefine = command === 'gen' && take('--no-refine');
   const parts = await sources(args, { includePipe: command === 'add' });
@@ -286,4 +347,4 @@ async function infer(command, args) {
   return 0;
 }
 
-module.exports = { main, infer, commands: Object.keys(help) };
+module.exports = { main, infer, publish, commands: Object.keys(help) };

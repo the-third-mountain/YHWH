@@ -132,13 +132,16 @@ test('retired defaults upgrade without changing customized, executable or symlin
   assert.equal(await fs.readFile(source, 'utf8'), legacy);
 });
 
-test('Bash tabs read .bshrc and opt in to existing .bashrc aliases and functions', async t => {
+test('Bash tabs read the host bashrc before bshrc and discover its live commands', async t => {
   const base = await fixture(t);
   const etc = path.resolve(__dirname, '../../../etc/shell');
-  await write(path.join(base, '.bashrc'), 'alias from_bashrc="printf shared"\n');
-  await write(path.join(base, '.bshrc'), '. "$HOME/.bashrc"\nfrom_bshrc() { printf " functions"; }\n');
-  const { stdout } = await exec('bash', ['--rcfile', path.join(etc, 'bashrc'), '-ic', 'from_bashrc; from_bshrc'], {
-    cwd: base, env: { ...process.env, HOME: base, HISTFILE: '/dev/null', YHWH_NO_SHELL_RC: '0', YHWH_SHELL_LIB: path.join(etc, 'session') },
-  });
-  assert.equal(stdout, 'shared functions');
+  await write(path.join(base, '.bashrc'), 'export HOST_RC=shared\nalias from_bashrc="printf shared"\n');
+  await write(path.join(base, '.bshrc'), 'from_bshrc() { printf " %s" "${HOST_RC:-skip}"; }\n');
+  const env = { ...process.env, HOME: base, HISTFILE: '/dev/null', yhwh_home_rc: 'yes', YHWH_USER_PREFIX: path.join(base, 'commands'), YHWH_NO_SHELL_RC: '0', YHWH_SHELL_LIB: path.join(etc, 'session') };
+  const bash = (script, extra = {}) => exec('bash', ['--rcfile', path.join(etc, 'bashrc'), '-ic', script], { cwd: base, env: { ...env, ...extra } });
+  const normal = await bash('from_bashrc; from_bshrc; printf "\\n%s" "$PATH"');
+  assert.match(normal.stdout, /^shared shared\n/);
+  assert.ok(normal.stdout.split('\n')[1].split(path.delimiter).includes(path.join(base, 'commands/bin')));
+  assert.equal((await bash('from_bshrc', { yhwh_home_rc: 'no' })).stdout, ' skip');
+  assert.equal((await bash('command -v from_bashrc || command -v from_bshrc || :', { YHWH_NO_SHELL_RC: '1' })).stdout, '');
 });

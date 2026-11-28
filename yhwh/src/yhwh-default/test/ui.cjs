@@ -34,6 +34,10 @@ const root = path.resolve(__dirname, variant === 'three' ? '../../yhwh-three' : 
   const sourceWords = await fs.readFile(require('../../../lib/paths.cjs').etc('default', 'words.json'), 'utf8');
   const wordsFile = path.join(temp, 'words.json'); await fs.writeFile(wordsFile, sourceWords);
   const env = { ...process.env, YHWH_INTERFACE: variant, YHWH_DATA_DIR: path.join(temp, 'profile'), YHWH_THREE_DATA_DIR: path.join(temp, 'profile-three'), YHWH_CONFIG_HOME: config, YHWH_SYSTEM_CONFIG: path.join(temp, 'system'), YHWH_NODE: process.execPath, YHWH_SHELL: require('node:child_process').execFileSync('which', ['bash'], { encoding: 'utf8' }).trim(), YHWH_NO_SHELL_RC: '1', HISTFILE: '/dev/null' };
+  env.HOME = path.join(temp, 'home');
+  env.SHELL = env.YHWH_SHELL;
+  env.YHWH_USER_PREFIX = config;
+  await fs.mkdir(env.HOME);
   const mailFile = path.join(temp, 'mail.eml'), mailFixture = path.join(temp, 'sendmail-fixture');
   await fs.writeFile(mailFixture, `#!/usr/bin/env node\nprocess.stdin.pipe(require('node:fs').createWriteStream(${JSON.stringify(mailFile)}));\n`, { mode: 0o755 });
   const chatFixture = path.join(temp, 'codex-fixture');
@@ -694,6 +698,9 @@ process.stdin.on('end', () => {
     await page.locator('#yhwh-chat-form textarea').fill('Tell me where you are');
     await page.locator('#yhwh-chat-form textarea').press('Enter');
     await page.waitForFunction(() => document.querySelector('.conversation-log').textContent.includes('I came down.'));
+    const promptCommand = (await page.locator('.conversation-log article[data-role=user] small').last().textContent()).replace(/^Command /, '');
+    assert.match(promptCommand, /^[a-z][a-z0-9]{0,2}$/);
+    assert.match(await fs.readFile(path.join(config, 'bin', promptCommand), 'utf8'), /\nTell me where you are\n/);
     await run('chat'); await run('chat');
     assert.match(await page.locator('.conversation-log').innerText(), /Tell me where you are/);
     await page.getByRole('button', { name: /New chat/ }).click();
@@ -726,7 +733,9 @@ process.stdin.on('end', () => {
     await page.locator('[data-category=appearance]').click();
     await page.locator('#settings-form input[name=ui_font_size]').fill('18');
     await page.locator('#settings-form input[name=font_size]').fill('18'); await page.locator('#settings-form .primary').click(); await page.locator('#dialog').waitFor({ state: 'hidden' });
-    assert.match(await fs.readFile(path.join(config, variant === 'three' ? 'rc.three' : 'rc'), 'utf8'), /font_size='18'/);
+    const savedRc = path.join(config, 'etc/settings.d', variant === 'three' ? 'rc.three' : 'rc');
+    assert.match(await fs.readFile(savedRc, 'utf8'), /font_size='18'/);
+    assert.equal((await exec(env.YHWH_SHELL, ['--noprofile', '--norc', '-c', '. "$1"; printf "%s" "$font_size"', 'bash', savedRc])).stdout, '18');
     assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).fontSize), '18px');
     console.log('✓ folder tree, terminal-first Ctrl+L, quiet help, categorized settings, inbox, walk and persistent chat draft');
     const win = await app.browserWindow(page); await win.evaluate(win => win.setSize(900, 650));

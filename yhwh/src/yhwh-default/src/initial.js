@@ -12,7 +12,7 @@ const draftKey = 'yhwh:initial:draft';
 const locations = { Initials: '~/.initialrc', Words: '~/bin', Atomics: '/bin', Builtins: '/usr/bin' };
 const gridDraftKey = 'yhwh:initial:grid';
 
-export function installInitial(app, { home, mobile, call, promptPath, displayPath }) {
+export function installInitial(app, { home, mobile, platform, call, promptPath, displayPath }) {
   let dialog, liveTimer, docked = false;
   const scratch = { source: '' };
   try { scratch.source = localStorage.getItem(draftKey) || ''; } catch {}
@@ -156,9 +156,19 @@ export function installInitial(app, { home, mobile, call, promptPath, displayPat
   async function refreshShellCommands() {
     const tab = app.active(), names = await prefix('commands');
     if (app.active() !== tab) return;
+    if (names.length === shellCommands.length && names.every((name, i) => name === shellCommands[i])) return;
     shellCommands = names;
     workbench.renderCatalog();
   }
+  let refreshTimer;
+  function scheduleShellCommands() {
+    if (mobile || !workbench.shell.getClientRects().length) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => refreshShellCommands().catch(showError), 120);
+  }
+  app.on('shell-commands', scheduleShellCommands);
+  window.addEventListener('focus', scheduleShellCommands);
+  workbench.shell.querySelector('[data-search]').addEventListener('input', scheduleShellCommands);
   for (const event of ['navigate', 'tab', 'anchor']) app.on(event, () => {
     shellCommands = [];
     if (docked && !mobile) refreshShellCommands().catch(showError);
@@ -194,10 +204,15 @@ export function installInitial(app, { home, mobile, call, promptPath, displayPat
       'home-rc': () => openPrefix('home-rc', false), 'at-rc': () => openPrefix('at-rc', false) });
   }
   async function showPath() {
-    const { path } = await prefix('layout');
+    const { path, guest } = await prefix('layout');
+    const install = !mobile && !guest && platform !== 'win32';
     modal('PATH', `<pre class="initial-output">${escape(mobile ? '~/bin:/bin:/usr/bin' : path)}</pre>
-      <div class="initial-tools">${buttons([['etc/profile', 'profile']])}</div>`, { back: shelf });
-    bind({ profile: () => openPrefix('profile', false) });
+      <div class="initial-tools">${buttons([['etc/profile', 'profile'], ...(install ? [['Install on host PATH', 'install']] : [])])}</div>`, { back: shelf });
+    bind({ profile: () => openPrefix('profile', false), install: async () => {
+      const { bin, errors } = await prefix('install-path');
+      if (errors.length) throw new Error(errors.join('\n'));
+      app.notice(`${displayPath(bin)} is on PATH in new host shells.`);
+    } });
   }
 
   function switchInterface() {

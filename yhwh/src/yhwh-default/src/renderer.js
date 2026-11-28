@@ -2143,6 +2143,7 @@ async function showChat() {
   if (!chatPanel) {
     chatPanel = addPanel({ id: 'yhwh-chat', title: 'Conversation', area: 'center', render(element) {
       chatView = mountChat(element, { active, address, level: currentLevel, energy: currentEnergy, call, notice,
+        commandSaved: () => emit('shell-commands', active()),
         mobile: boot.interface === 'mobile',
         workspaceRoot(directory) {
           if (boot.interface === 'mobile') return null;
@@ -2179,6 +2180,7 @@ function terminalMessage(message) {
   if (!tab) { if (startingTerminals.has(message.id)) { if (!pendingTerminal.has(message.id)) pendingTerminal.set(message.id, []); pendingTerminal.get(message.id).push(message); } else if (message.type === 'error') notice(message.message); return; }
   const session = tab.terminals.find(item => item.id === message.id);
   if (message.type === 'data') session.terminal.write(message.data);
+  if (message.type === 'prompt' && tab === active()) emit('shell-commands', tab);
   if (message.type === 'cwd') session.cwd = message.cwd;
   if (message.type === 'exit') {
     if (session.guest && message.code) session.terminal.write(`\r\nChroot exited with status ${message.code}.\r\n`);
@@ -2525,7 +2527,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   // A small public surface for plugins and interactive inspection. No Node in
   // the renderer; disk operations still cross the explicit preload boundary.
   window.YHWH = { ...pluginAPI(), commands, tabs, active, run, refresh, newTab, openFile, setAnchor, focusTerminal: revealTerminal, universe: initialUniverse };
-  window.YHWH.initial = installInitial(window.YHWH, { home: boot.home, mobile: boot.interface === 'mobile', call, promptPath, displayPath });
+  window.YHWH.initial = installInitial(window.YHWH, { home: boot.home, mobile: boot.interface === 'mobile', platform: boot.platform, call, promptPath, displayPath });
   window.dispatchEvent(new Event('yhwh:ready'));
   if (boot.interface === 'three') {
     try { const { install } = await import(boot.effectsURL); window.YHWH.three = install(window.YHWH); }

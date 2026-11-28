@@ -7,6 +7,12 @@ const { randomUUID } = require('node:crypto');
 const commands = ['@-get', '@-set'];
 const read = filename => fs.readFile(filename, 'utf8');
 
+async function readShell(filename) {
+  if (!filename || !path.isAbsolute(filename) || path.basename(filename) !== '@') return [];
+  const state = await read(path.join(path.dirname(filename), 'shell')).catch(() => '');
+  return state ? state.split('\0') : [];
+}
+
 async function write(filename, anchor) {
   const temporary = path.join(path.dirname(filename), randomUUID());
   try {
@@ -56,4 +62,4 @@ async function cli(command, args) {
   await write(filename, directory);
 }
 
-module.exports = { commands, create, read, write, cli };
+module.exports = { commands, create, read, readShell, write, cli };

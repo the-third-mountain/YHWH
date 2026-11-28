@@ -6,7 +6,7 @@ const os = require('node:os');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const exec = promisify(execFile);
-const { resolveConfig, saveSettings, quote } = require('../app/config.cjs');
+const { resolveConfig, saveSettings, settingsFile, quote } = require('../app/config.cjs');
 const files = require('../../../lib/files.cjs');
 const root = path.resolve(__dirname, '..');
 async function fixture(t) { const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-test-')); t.after(() => fs.rm(directory, { recursive: true, force: true })); return directory; }
@@ -60,10 +60,17 @@ async function rc(directory, text) { await fs.mkdir(directory, { recursive: true
   const base = await fixture(t), user = path.join(base, 'config'), target = path.join(base, 'literal $name $(printf surprise)');
   await fs.mkdir(target);
   const previous = process.env.YHWH_CONFIG_HOME; process.env.YHWH_CONFIG_HOME = user;
-  try { await saveSettings({ title: "Abe's directory" }, target); }
+  await rc(user, `${base}\n    show_hidden=true\n`);
+  try {
+    await saveSettings({ title: "Abe's directory" }, target);
+    await saveSettings({ show_hidden: 'false' }, '/');
+  }
   finally { if (previous === undefined) delete process.env.YHWH_CONFIG_HOME; else process.env.YHWH_CONFIG_HOME = previous; }
   const config = await resolveConfig(target, { system: path.join(base, 'missing'), user });
   assert.deepEqual(config.warnings, []); assert.equal(config.values.title, "Abe's directory");
+  assert.equal(config.values.show_hidden, 'true');
+  const { stdout } = await exec('bash', ['--noprofile', '--norc', '-c', '. "$1"; printf "%s" "$title"', 'bash', settingsFile(user, target)]);
+  assert.equal(stdout, "Abe's directory");
  });
  test('extensionless files follow desktop MIME detection or their shebang; language overrides are declarative', async t => {
   const base = await fixture(t), plain = path.join(base, 'boop'), script = path.join(base, 'executable');
@@ -162,12 +169,22 @@ test('MIME attachments stay outside the editor, while PDF preview survives a mis
   await fs.writeFile(path.join(other, '.at'), 'abe() { printf "from-at\\n"; }\n');
   const anchorFile = path.join(state, '@');
   await fs.writeFile(anchorFile, base);
-  const child = spawn(process.execPath, [path.join(root, '../../bin/default/terminal-host.cjs')], { env: { ...process.env, YHWH_SHELL: 'bash', YHWH_NO_SHELL_RC: '1', YHWH_SYSTEM_CONFIG: path.join(base, 'system'), YHWH_CONFIG_HOME: profile, HISTFILE: '/dev/null' }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  const tools = path.join(base, 'tools');
+  await fs.mkdir(tools);
+  await fs.writeFile(path.join(tools, 'lordhavemercy'), '#!/bin/sh\nprintf "linked prompt: "\ncat\n', { mode: 0o700 });
+  await fs.writeFile(path.join(base, '.bashrc'), 'export PATH="$HOME/tools:$PATH"\nalias abealias="printf alias-active"\n');
+  const env = { ...process.env, HOME: base, SHELL: 'bash', YHWH_SHELL: 'bash', YHWH_NO_SHELL_RC: '0', yhwh_home_rc: 'yes', YHWH_SYSTEM_CONFIG: path.join(base, 'system'), YHWH_CONFIG_HOME: profile, YHWH_USER_PREFIX: profile, HISTFILE: '/dev/null' };
+  const child = spawn(process.execPath, [path.join(root, '../../bin/default/terminal-host.cjs')], { env, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
   t.after(() => { if (child.connected) child.disconnect(); });
   const messages = []; let stderr = ''; child.stderr.on('data', data => stderr += data); child.on('message', message => messages.push(message));
   async function until(predicate) { for (let i = 0; i < 150; i++) { if (predicate()) return; if (child.exitCode !== null) throw new Error(stderr || 'Shell host exited'); await new Promise(resolve => setTimeout(resolve, 40)); } throw new Error('Timed out waiting for shell event'); }
   child.send({ type: 'start', id: 'one', cwd: base, env: { YHWH_TAB_ANCHOR: anchorFile } });
-  await until(() => messages.some(message => message.data?.includes('133;A')));
+  await until(() => messages.some(message => message.type === 'prompt'));
+  assert.ok((await require('../../../lib/tab-anchor.cjs').readShell(anchorFile)).includes('abealias'));
+  const { publish } = require('../../../lib/prompt-cli.cjs');
+  const command = await publish('Use my shell', { env, cwd: base });
+  child.send({ type: 'run', id: 'one', source: command.name });
+  await until(() => messages.map(message => message.data || '').join('').includes('linked prompt: Use my shell'));
   child.send({ type: 'write', id: 'one', data: `cd -- ${quote(other)}\r` });
   await until(() => messages.some(message => message.type === 'cwd' && message.cwd === other));
   messages.length = 0;

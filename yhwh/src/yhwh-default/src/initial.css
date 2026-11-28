@@ -190,6 +190,7 @@
 }
 .initial-launcher { display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
 .initial-launcher .initial-categories { margin: 0 0 5px; }
+.initial-launcher .initial-categories:has([data-kind="PATH"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .initial-launcher .initial-categories button { padding: 3px; min-height: 42px; display: grid; justify-items: center; align-content: center; }
 .initial-launcher .initial-categories small { color: var(--muted); font: .68rem/1.2 ui-monospace, monospace; }
 .initial-search { display: flex; align-items: center; gap: 5px; }

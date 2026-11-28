@@ -8,11 +8,13 @@ const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const files = require('../../../lib/files.cjs');
 const { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } = require('../../../lib/editor-language.mjs');
-const { resolveConfig, configLocations, userDirectory, saveSettings } = require('./config.cjs');
+const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile } = require('./config.cjs');
 const keys = require('../../../lib/keys.cjs');
 const { freeEnergy, freeMaximum, levelAt, unlockedLevels, songEmbedURL } = require('../../../lib/levels.cjs');
 const { mail } = require('./mail.cjs');
 const { chat } = require('./chat.cjs');
+const { publish } = require('../../../lib/prompt-cli.cjs');
+const { userPrefix, initPrefix, installPath } = require('../../../lib/user-prefix.cjs');
 const paths = require('../../../lib/paths.cjs');
 const tabAnchor = require('../../../lib/tab-anchor.cjs');
 const folderMenu = require('./folder-menu.cjs');
@@ -81,8 +83,11 @@ async function configFor(target) {
   const previous = configCache.get(target);
   const locations = await configLocations(path.resolve(target), configOptions);
   async function stamp(values = {}) {
-    const configurations = ['etc/profile', 'rc', ruleFile, ...(three ? ['rc.three'] : [])];
-    const tracked = [...locations.flatMap(location => configurations.map(name => path.join(location.directory, name))), ...locations.map(location => location.directory), ...[values.stylesheet, values.bg].filter(Boolean)];
+    const variants = three ? ['rc', 'rc.three'] : ['rc'];
+    const scopes = ancestors(path.resolve(target));
+    const tracked = locations.flatMap(({ directory }) => [directory, ...['etc/profile', ruleFile, ...variants].map(name => path.join(directory, name)),
+      ...scopes.flatMap(scope => variants.map(name => settingsFile(directory, scope, name)))]);
+    tracked.push(...[values.stylesheet, values.bg].filter(Boolean));
     return (await Promise.all(tracked.map(async filename => { try { const stat = await fs.stat(filename); return `${filename}:${stat.mtimeMs}:${stat.size}:${stat.mode}`; } catch { return filename; } }))).join('|');
   }
   const signature = await stamp(previous?.config.values);
@@ -246,18 +251,20 @@ async function startTerminal(focus, id) {
     if (focus.cwd !== focus.guest.cwd) host.send({ type: 'cd', id, cwd: '/' + path.relative(focus.guest.cwd, focus.cwd) });
     return;
   }
-  host.send({ type: 'start', id, cwd, env: { ...config.environment, YHWH_TAB: focus.id, YHWH_TAB_ANCHOR: focus.anchor.filename, YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root, YHWH_PREFIX_SHELL: path.join(root, '../../bin/prefix-shell.cjs'), YHWH_INTERFACE: three ? 'three' : 'default', YHWH_THREE_DATA_DIR: three ? profile : '', PATH: `${path.join(root, '../../bin')}${path.delimiter}${path.join(root, 'bin')}${path.delimiter}${config.environment.PATH || process.env.PATH}` } });
+  host.send({ type: 'start', id, cwd, env: { ...config.environment, YHWH_USER_PREFIX: userPrefix(), YHWH_TAB: focus.id, YHWH_TAB_ANCHOR: focus.anchor.filename, YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root, YHWH_PREFIX_SHELL: path.join(root, '../../bin/prefix-shell.cjs'), YHWH_INTERFACE: three ? 'three' : 'default', YHWH_THREE_DATA_DIR: three ? profile : '', PATH: `${path.join(root, '../../bin')}${path.delimiter}${path.join(root, 'bin')}${path.delimiter}${config.environment.PATH || process.env.PATH}` } });
+}
+
+async function shellState(focus) {
+  return !focus?.guest && focus?.terminalId ? tabAnchor.readShell(focus.anchor.filename) : [];
 }
 
 async function shellPrefix(focus, action) {
   if (!focus) throw new Error('Closed tab.');
   const guestRoot = focus.guest?.cwd;
-  const user = guestRoot ? path.join(guestRoot, 'etc/yhwh') : userDirectory();
+  const user = guestRoot ? path.join(guestRoot, 'etc/yhwh') : userPrefix();
   const anchor = await tabAnchor.read(focus.anchor.filename);
   const config = await configFor(guestRoot ? userDirectory() : focus.cwd);
-  const runtime = !focus.guest && focus.terminalId
-    ? (await fs.readFile(path.join(path.dirname(focus.anchor.filename), 'shell'), 'utf8').catch(() => '')).split('\0')
-    : [];
+  const runtime = await shellState(focus);
   const live = runtime[1] === anchor && runtime.length >= 7;
   const guestLocation = filename => path.join(guestRoot, path.posix.resolve('/', filename));
   const guestLayout = focus.guestLayout;
@@ -266,8 +273,13 @@ async function shellPrefix(focus, action) {
     return [name, guestRoot && filename ? guestLocation(filename) : path.resolve(anchor, filename || name)];
   }));
   const profileFile = path.join(user, guestRoot ? 'profile' : 'etc/profile');
-  const pathValue = live ? runtime[2] : guestRoot ? guestLayout?.[0] ?? '/usr/local/bin:/usr/bin:/bin' : config.environment.PATH || '';
+  const pathValue = live ? runtime[2] : guestRoot ? guestLayout?.[0] ?? '/usr/local/bin:/usr/bin:/bin'
+    : [config.environment.PATH, path.join(user, 'bin')].filter(Boolean).join(path.delimiter);
   if (action === 'layout') return { anchor, user, dirs, profile: profileFile, path: pathValue, guest: Boolean(guestRoot) };
+  if (action === 'install-path') {
+    if (guestRoot) throw new Error('Run yhwh rc from a host shell.');
+    return installPath();
+  }
   const ensure = directory => guestRoot
     ? universes.guestPath(guestRoot, path.relative(guestRoot, directory), true)
     : fs.mkdir(directory, { recursive: true }).then(() => directory);
@@ -325,6 +337,7 @@ async function shellPrefix(focus, action) {
 async function launch() {
   await fs.mkdir(profile, { recursive: true });
   await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(userDirectory(), name), { recursive: true })));
+  if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(error => process.stderr.write(`yhwh: ${error.message}\n`));
   const configured = await defaultDirectory();
   const initial = await request(process.argv, process.cwd(), configured);
   const initialConfig = await resolveConfig(initial.path, configOptions);
@@ -531,7 +544,15 @@ async function launch() {
         PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].filter(Boolean).join(path.delimiter) };
       const app = { configDirectory: await fs.realpath(userDirectory()), environment,
         dispatch: (action, args) => agentAction(focus, tabId, directory, action, args) };
-      return await chat({ directory, energy, messages, attachments, app }, { signal: controller.signal });
+      const answer = await chat({ directory, energy, messages, attachments, app }, { signal: controller.signal });
+      const prompt = messages.at(-1).content;
+      if (!prompt.trim() || process.platform === 'win32') return { answer };
+      try {
+        const runtime = await shellState(focuses.get(tabId));
+        const command = await publish(prompt, { cwd: directory, names: runtime.slice(6),
+          env: { ...process.env, PATH: runtime[2] ?? environment.PATH } });
+        return { answer, command };
+      } catch (error) { return { answer, commandError: error.message }; }
     } finally { conversations.delete(thread.id); refreshApp(); }
   });
   handle('file:read', async filename => {
@@ -589,7 +610,12 @@ async function launch() {
     if (['ls', 'pwd'].includes(command.trim())) return { directory, stdout: command.trim() === 'pwd' ? `/${directory}\n` : keys.listing(view.bindings), code: 0 };
     return keys.program(process.env.YHWH_BASH || 'bash', ['--noprofile', '--norc', '-c', command], { cwd: await worlds.physical(focus), env: { ...config.environment, YHWH_KEYS_NAMESPACE: directory, YHWH_PREFIX: config.userDirectory }, input: keys.listing(view.bindings) });
   });
-  handle('config:open', async () => { await fs.mkdir(userDirectory(), { recursive: true }); const filename = path.join(userDirectory(), three ? 'rc.three' : 'rc'); await fs.appendFile(filename, '', { mode: 0o600 }); return filename; });
+  handle('config:open', async () => {
+    const filename = settingsFile(userDirectory(), path.parse(os.homedir()).root, three ? 'rc.three' : 'rc');
+    await fs.mkdir(path.dirname(filename), { recursive: true });
+    await fs.writeFile(filename, '', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
+    return filename;
+  });
   handle('words:save', async words => {
     const filename = require('../../../lib/paths.cjs').etc('default', 'words.json');
     const original = JSON.parse(await fs.readFile(filename, 'utf8'));

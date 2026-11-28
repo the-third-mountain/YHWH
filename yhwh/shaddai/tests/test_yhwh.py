@@ -8,6 +8,7 @@ from time import time
 import unittest
 
 from test_workspace import LAUNCHER, WorkspaceTTY, F10
+from shaddai.yhwh import settings_file
 
 
 def put(path, content, mode=0o644):
@@ -338,6 +339,10 @@ class YhwhTTYTests(unittest.TestCase):
         put(self.user / "rc", '/\n    show_hidden=false\n')
         backend = put(self.work.parent / "reply", "#!/bin/sh\ncat >/dev/null\nprintf 'Reply for %s\\n' \"${PWD##*/}\"\n", 0o755)
         prefix = Path(self.env["SHADDAI_PREFIX"])
+        home = self.work.parent / "home"
+        home.mkdir()
+        self.env.update(HOME=str(home), SHELL="bash", YHWH_USER_PREFIX=str(self.user),
+                        YHWH_COMMAND=str(LAUNCHER.parents[2] / "bin/yhwh"))
         put(prefix / "etc/config.toml", f'[agent]\nbackend="command"\ncommand=[{json.dumps(str(backend))}]\n')
         tty = self.launch()
         self.command(tty, "Settings")
@@ -350,13 +355,15 @@ class YhwhTTYTests(unittest.TestCase):
         tty.shows("Apply settings to")
         tty.send(os.fsencode(self.work) + b"\r")
         tty.shows(note.name)
-        self.assertIn(f"\n{self.work}\n    show_hidden=true\n", (self.user / "rc").read_text())
+        self.assertIn("\nshow_hidden=true\n", settings_file(self.user, self.work).read_text())
+        self.assertEqual((self.user / "rc").read_text(), '/\n    show_hidden=false\n')
         self.command(tty, "Conversation")
         tty.shows("Write to YHWH")
         tty.send(b"Write to YHWH\r")
         tty.shows("Message")
         tty.send(b"Hello Abe\r")
         tty.shows("Reply received")
+        self.assertIn("\nHello Abe\n", (self.user / "bin/ha").read_text())
         self.command(tty, "Conversation")
         tty.send(b"Read conversation\r")
         tty.shows("Reply for work")

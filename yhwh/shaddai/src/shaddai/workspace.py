@@ -893,7 +893,8 @@ class Workspace:
         anchor = self.anchor_file(self.tab)
         env = {**self.config.yhwh.environment,
                "YHWH_TAB": self.tab.identifier, "YHWH_INTERFACE": "tty", "YHWH_TTY_SOCKET": self.open_socket,
-               "YHWH_TAB_ANCHOR": str(anchor), "YHWH_CWAT": str(self.tab.anchor), "YHWH_ROOT": "/"}
+               "YHWH_TAB_ANCHOR": str(anchor), "YHWH_CWAT": str(self.tab.anchor), "YHWH_ROOT": "/",
+               "YHWH_USER_PREFIX": str(self.config.yhwh.user)}
         if (yhwh := library.command) and Path(yhwh).name == "yhwh" and Path(yhwh).is_absolute():
             env["PATH"] = os.pathsep.join((str(Path(yhwh).parent), env.get("PATH", os.defpath)))
         startup = library.etc / "shell" if library.etc else None
@@ -1289,7 +1290,7 @@ class Workspace:
 
         self.pick(f"--prefix {label(prefix)}", {
             **{name: partial(folder, name, prefix, True) for name in ("bin", "lib", "etc")},
-            **{f"~/.config/yhwh/{name}": partial(folder, name, self.config.yhwh.user) for name in ("bin", "lib", "etc")},
+            **{f"{self.path_label(self.config.yhwh.user)}/{name}": partial(folder, name, self.config.yhwh.user) for name in ("bin", "lib", "etc")},
             "etc/profile": profile,
             "~/.bshrc": lambda: self.open(Path.home() / ".bshrc"),
             "PATH": lambda: self.run_shell('printf "%s\\n" "$PATH"'),
@@ -1802,6 +1803,8 @@ class Workspace:
         state = self.services.conversation(directory)
         settings = self.config["agent"].copy()
         env = self.config.yhwh.environment.copy()
+        command = self.config.library.command
+        command_env = {**os.environ, "YHWH_TAB_ANCHOR": str(self.anchor_file(self.tab))}
         energy = self.services.current_level().get("energy", self.services.energy(self.config.yhwh.values))
         self.chat_pending.add(directory)
         self.message = "Waiting for Codex. You can keep working."
@@ -1811,6 +1814,19 @@ class Workspace:
                 messages = await self.services.chat(directory, draft, state.get("messages", []), settings, env, energy)
                 self.services.record_reply(directory, draft, messages[-2:])
                 self.message = "Reply received. Open Conversation to read it."
+                if command:
+                    try:
+                        child = await asyncio.create_subprocess_exec(command, "mk", "--auto", "-", cwd=directory, env=command_env,
+                                                                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                                                                     stderr=asyncio.subprocess.PIPE)
+                        output, errors = await child.communicate(draft.encode())
+                        if child.returncode:
+                            raise ValueError(errors.decode(errors="replace").strip())
+                        self.message = f"Reply received. Command {output.decode().strip()}."
+                        if errors:
+                            self.message += " " + errors.decode(errors="replace").splitlines()[0]
+                    except (OSError, ValueError) as error:
+                        self.message += f" Could not save the prompt as a command. {error}"
             except (OSError, ValueError, TimeoutError) as error:
                 self.message = (str(error) or "Conversation timed out") + ". Draft kept."
             finally:

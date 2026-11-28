@@ -107,11 +107,14 @@ __yhwh_reload() {
     if [ "${YHWH_GUEST:-}" = 1 ]; then
         [ ! -r /etc/yhwh/profile ] || . /etc/yhwh/profile
     else
-        local profile="${YHWH_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yhwh}/etc/profile"
-        if [ -r "$profile" ]; then
-            export YHWH_PREFIX="${profile%/etc/profile}"
-            . "$profile"
+        if [ -f "${YHWH_PREFIX_SHELL:-}" ]; then
+            local mode=
+            if [ -n "${ZSH_VERSION:-}" ]; then mode=--zsh
+            elif [ -z "${BASH_VERSION:-}" ]; then mode=--sh
+            fi
+            eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" "$mode")"
         fi
+        . "${YHWH_SHELL_LIB%/*}/path"
     fi
     unset __yhwh_previous_at
     __yhwh_at
@@ -236,6 +239,7 @@ __yhwh_prompt() {
 
 if [ "${YHWH_GUEST:-}" != 1 ]; then
     __yhwh_prepend "${YHWH_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yhwh}/bin"
+    if [ -n "${YHWH_SHELL_LIB:-}" ]; then . "${YHWH_SHELL_LIB%/*}/path"; fi
 fi
 __yhwh_previous_pwd=$PWD
 __yhwh_at

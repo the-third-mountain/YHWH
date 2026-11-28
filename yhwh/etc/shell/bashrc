@@ -1,11 +1,6 @@
-# Put Bash configuration here via ~/.bshrc, optionally sourcing ~/.bashrc.
-if [[ "$YHWH_NO_SHELL_RC" != 1 ]]; then
-    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc
-    elif [[ "${yhwh_home_rc:-no}" == yes && -r ~/.bashrc ]]; then . ~/.bashrc
-    fi
-fi
-[[ -f "$YHWH_BUNDLED_COMPLETION" ]] && . "$YHWH_BUNDLED_COMPLETION"
-if [[ -f "$YHWH_PREFIX_SHELL" ]]; then
+if [[ -n ${YHWH_SHELL_LIB:-} ]]; then . "${YHWH_SHELL_LIB%/*}/bash-home"; fi
+[[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"
+if [[ -f "${YHWH_PREFIX_SHELL:-}" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL")"
 fi
 

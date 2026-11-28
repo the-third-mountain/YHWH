@@ -336,7 +336,8 @@ function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
   const link = level.welcomeLink;
   const welcomeLink = link ? `<p><a class="welcome-link" href="${escape(link.url)}">${escape(link.label)}</a></p>` : '';
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
-  tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
+  const inscriptions = level.id === 'yue' ? '<div class="wadi-el-hol" aria-hidden="true"></div>' : '';
+  tab.document.innerHTML = inscriptions + ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
   tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
 }
@@ -660,7 +661,9 @@ function applyConfig(config) {
   if (tab && !tab.file && tab.welcomeLevel !== level.id) welcome(tab, level);
   if (levelChanged && tab?.focusView === 'chat') renderChat();
   if (levelChanged && tab?.focusView === 'inbox') renderInbox();
-  $('#workspace').style.backgroundImage = config.background ? `linear-gradient(#1b1b20ce,#1b1b20ce), url("${config.background}")` : '';
+  const workspace = $('#workspace');
+  workspace.classList.toggle('custom-background', Boolean(config.background));
+  workspace.style.backgroundImage = config.background ? `linear-gradient(#1b1b20ce,#1b1b20ce), url("${config.background}")` : '';
   $('#user-theme').textContent = config.css || '';
   const documentName = tab?.file?.name || basename(tab?.cwd || '');
   document.title = values.title || (isDawkins ? documentName || level.label : ui("-yhwh", documentName));

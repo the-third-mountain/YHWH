@@ -4,7 +4,7 @@ _yhwh_complete() {
     if (( COMP_CWORD == 1 )); then
         while IFS= read -r line; do [[ $line == "$current"* ]] && COMPREPLY+=("$line"); done < <(yhwh commands 2>/dev/null)
     elif [[ $command == open ]]; then
-        mapfile -t COMPREPLY < <(compgen -W 'default three obsidian' -- "$current")
+        mapfile -t COMPREPLY < <(compgen -W 'default three obsidian sinammon' -- "$current")
     elif [[ $command =~ ^(begin|review|run|add|commit)$ ]]; then
         while IFS= read -r line; do [[ $line == "$current"* ]] && COMPREPLY+=("$line"); done < <(yhwh _complete "$command" 2>/dev/null)
     fi

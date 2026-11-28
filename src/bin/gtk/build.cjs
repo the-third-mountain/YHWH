@@ -18,7 +18,7 @@ async function fingerprint() {
       hash.update(JSON.stringify([relative, String(stat.mtimeNs), String(stat.ctimeNs), String(stat.size)]));
     }
   }
-  for (const relative of ['bin/sinammon/build.cjs', 'bin/viewer-assets.cjs', 'bin/web-template.cjs', 'package-lock.json',
+  for (const relative of ['bin/gtk/build.cjs', 'bin/viewer-assets.cjs', 'bin/web-template.cjs', 'package-lock.json',
     'lib', 'etc/default', 'etc/assets', 'src/yhwh-default/src', interfaceDir + '/src']) await include(relative);
   hash.update(require('esbuild').version);
   hash.update(require('pdfjs-dist/package.json').version);

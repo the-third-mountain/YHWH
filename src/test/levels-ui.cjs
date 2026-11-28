@@ -5,6 +5,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const run = command => page.evaluate(command => window.YHWH.run(command), command);
   const level = id => page.waitForFunction(id => document.body.dataset.level === id, id);
   const welcome = page.locator('.document-content:visible .welcome');
+  const inscriptions = page.locator('.document-content:visible > .wadi-el-hol');
   const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
@@ -29,6 +30,7 @@ module.exports = async function checkLevels(page, screenshot) {
     const text = await welcome.innerText();
     assert.match(text, /Welcome to We\.[\s\S]*Where are you\?[\s\S]*Hey Abe, can I stay with you for a bit\?/);
     assert.doesNotMatch(text, /YHWH level YHWH|four letter word/i);
+    assert.equal(await inscriptions.count(), 0);
   };
   const checkAbout = async notes => {
     await page.locator('.titlebar [data-command="about"]').click();
@@ -152,6 +154,12 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await dialog.getByRole('link', { name: /Create Payment Links/ }).isVisible(), true);
   await steal.click();
   await level('yue');
+  assert.equal(await inscriptions.isVisible(), true);
+  await inscriptions.evaluate(async layer => {
+    const image = new Image();
+    image.src = getComputedStyle(layer, '::before').backgroundImage.slice(5, -2);
+    await image.decode();
+  });
   assert.deepEqual(await layout(), originalLayout);
   assert.equal(await upgrade.isVisible(), false);
   assert.equal(await page.locator('#mode-song').isVisible(), false);

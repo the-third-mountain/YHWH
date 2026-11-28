@@ -1,6 +1,10 @@
 YHWH: make builds and opens the default interface without installing.
 
 make build           Build the graphical interfaces, including the shared Android/iOS UI
+make sinammon        Open the GTK 3 / Cinnamon CJS app (OPEN=PATH)
+make sinammon-build  Build the Sinammon UI for WebKitGTK
+make sinammon-install  Build Sinammon and add it to the current user’s desktop menu (also make sinnamon)
+make sinammon-check  Verify the GTK runtime and shared shell backend
 make mobile-build    Build the Android/iOS UI from the shared core
 make mobile-sync     Build and copy the latest UI/plugins into both native apps
 make mobile-check    Mobile storage/model tests and phone/tablet browser workflows

@@ -8,6 +8,7 @@ await mkdir(out, { recursive: true });
 await build({ absWorkingDir: root, entryPoints: ['src/main.ts'], outfile: join(out, 'main.js'), bundle: true, format: 'cjs', target: 'es2020', external: ['obsidian', 'node:*'], loader: { '.md': 'text', '.jpg': 'dataurl', '.png': 'dataurl' } });
 const font = await readFile(paths.etc('assets/Phoenician.ttf'));
 const css = await readFile(paths.etc('obsidian/styles.css'), 'utf8');
+const inscriptionsCSS = await readFile(paths.etc('assets/wadi-el-hol.css'), 'utf8');
 const schoolCSS = await readFile(join(paths.root, 'lib/nhs/view.css'), 'utf8');
 const license = await readFile(paths.etc('assets/OFL.txt'), 'utf8');
 const han = await readFile(paths.etc('default/fonts/yhwh-han.woff2'));
@@ -17,5 +18,5 @@ const monoLicense = await readFile(paths.etc('default/fonts/OFL-mono-for-yhwh.tx
 const sourceCSS = await verseCSS(paths.etc('default/verse-source.css'));
 await writeFile(join(out, 'styles.css'), `/* ${license.replaceAll('*/','* /')} */\n@font-face{font-family:YHWH-Phoenician;src:url(data:font/ttf;base64,${font.toString('base64')}) format('truetype');font-display:swap}
 /* ${hanLicense.replaceAll('*/','* /')} */\n@font-face{font-family:"YHWH Han";src:url(data:font/woff2;base64,${han.toString('base64')}) format('woff2');font-display:swap}
-/* ${monoLicense.replaceAll('*/','* /')} */\n@font-face{font-family:"Mono for YHWH";src:url(data:font/woff2;base64,${mono.toString('base64')}) format('woff2');font-display:swap}\n${css}\n${schoolCSS}\n${sourceCSS}`);
+/* ${monoLicense.replaceAll('*/','* /')} */\n@font-face{font-family:"Mono for YHWH";src:url(data:font/woff2;base64,${mono.toString('base64')}) format('woff2');font-display:swap}\n${css}\n${inscriptionsCSS}\n${schoolCSS}\n${sourceCSS}`);
 console.log('Built Obsidian plugin:', out);

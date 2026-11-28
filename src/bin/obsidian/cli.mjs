@@ -137,9 +137,10 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 await build({absWorkingDir:root,entryPoints:['src/main.ts'],outfile:'main.js',bundle:true,format:'cjs',target:'es2020',external:['obsidian','node:*'],loader:{'.md':'text','.jpg':'dataurl','.png':'dataurl'}});
 const font=await readFile(new URL('../assets/Phoenician.ttf',import.meta.url));
 const css=await readFile(new URL('../etc/styles.css',import.meta.url),'utf8');
+const inscriptionsCSS=await readFile(new URL('../assets/wadi-el-hol.css',import.meta.url),'utf8');
 const schoolCSS=await readFile(new URL('../lib/nhs/view.css',import.meta.url),'utf8');
 const sourceCSS=await verseCSS(fileURLToPath(new URL('../etc/default/verse-source.css',import.meta.url)));
-await writeFile(new URL('../styles.css',import.meta.url),'@font-face{font-family:YHWH-Phoenician;src:url(data:font/ttf;base64,'+font.toString('base64')+')}\\n'+css+'\\n'+schoolCSS+'\\n'+sourceCSS);
+await writeFile(new URL('../styles.css',import.meta.url),'@font-face{font-family:YHWH-Phoenician;src:url(data:font/ttf;base64,'+font.toString('base64')+')}\\n'+css+'\\n'+inscriptionsCSS+'\\n'+schoolCSS+'\\n'+sourceCSS);
 `);
   // Export a normal lockfile using npm rather than a second dependency format.
   const lock=await json(join(system,'package-lock.json'));

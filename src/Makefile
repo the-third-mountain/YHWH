@@ -50,6 +50,18 @@ three: three-build
 three-check: three-build
 	$(NODE) --test src/yhwh-three/test/*.test.cjs
 	$(NODE) bin/default/headless.cjs src/yhwh-three/test/ui.cjs
+.PHONY: sinammon sinammon-build sinammon-install sinammon-check sinnamon sinnamon-install
+sinammon-build: deps
+	$(NODE) bin/build.cjs sinammon
+sinammon: deps
+	cd "$(WORKSPACE)" && "$(APP_DIR)/bin/sinammon" $(if $(OPEN),-- "$(OPEN)",)
+sinammon-install: sinammon-build
+	$(NODE) bin/sinammon --check-runtime
+	$(NODE) bin/gtk/install.cjs
+sinnamon sinnamon-install: sinammon-install
+sinammon-check: sinammon-build
+	$(NODE) bin/sinammon --check-runtime
+	$(NODE) --test src/yhwh-sinammon/test/*.test.cjs
 obsidian:
 	./bin/yhwh-obsidian --help
 obsidian-build: deps

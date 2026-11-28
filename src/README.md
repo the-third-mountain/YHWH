@@ -13,6 +13,7 @@ src/yhwh-default/    desktop files, editor and shell
 src/yhwh-three/      spatial desktop interface
 src/yhwh-obsidian/   Obsidian plugin
 src/yhwh-mobile/     Android and iOS native shells using the shared editor/UI
+src/yhwh-sinammon/   GTK 3 and Cinnamon CJS shell using the shared editor/UI
 src/company/         preserved company and paired-review rehearsal interface
 var/tmp/yhwh/        disposable builds, packages and test screenshots
 ```
@@ -25,6 +26,11 @@ opens Android Studio; `make ios` opens Xcode on macOS. See the
 and the requirement to carry new features across all app versions wherever
 possible and practical. Shared source changes reach newly built releases;
 installed devices still need an app update.
+
+On Linux, `make sinammon-install` adds **Sinammon** to your desktop menu.
+`make sinammon` opens it from the checkout. The GTK launcher picks up shared
+source changes on restart and reads the same shell prefix as the desktop app.
+[Sinammon guide](src/yhwh-sinammon/README.md)
 
 **Nu**, **Cd**, and **Go** create, enter, and chroot into universes from Files or
 the `yhwh` command. Bundled Empty and Lord workshop starters are available

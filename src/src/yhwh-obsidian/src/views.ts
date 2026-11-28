@@ -4,6 +4,7 @@ import interfaceCopy from '../../../etc/obsidian/text-views.json';
 const ui = interfaceText(interfaceCopy);
 import { App, FileSystemAdapter, ItemView, MarkdownRenderer, Menu, Modal, Scope, setIcon, TextFileView, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
+import mailImages from '../../../lib/mode-mail-images.mjs';
 import type YHWH from './main';
 import { parent, resolvePath, words } from './core';
 import { ATLAS } from './atlas';
@@ -145,7 +146,12 @@ export class Navigator extends ItemView {
     const hadDeveloperFocus = hadFocus && focused?.classList.contains('yhwh-developer-checkbox');
     el.empty();
     const controls = p.heading(el, ui("files"));
-    const isNietzsche = p.level().id === 'nietzsche';
+    const level = p.level();
+    if (level.id === 'yue' && !el.style.getPropertyValue('--yhwh-background')) {
+      const inscriptions = el.createDiv({ cls: 'wadi-el-hol', attr: { 'aria-hidden': 'true' } });
+      inscriptions.style.setProperty('--wadi-image', `url("${mailImages['getting-root-wadi-el-hol-inscription-tracings.jpg']}")`);
+    }
+    const isNietzsche = level.id === 'nietzsche';
     const circusToggle = button(controls, 'Circus', 'Nietzsche Family Circus', () => {
       this.circusOpen = !this.circusOpen;
       circus.hidden = !this.circusOpen;

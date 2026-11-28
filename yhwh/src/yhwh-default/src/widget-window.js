@@ -35,7 +35,7 @@ export function createWidgetWindow(element, { preferenceKey, floatWidth }) {
     update();
   });
   element.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || element.dataset.placement !== 'floating' || !event.target.closest('[data-widget-drag]') || event.target.closest('button')) return;
+    if (drag || event.button !== 0 || element.dataset.placement !== 'floating' || !event.target.closest('[data-widget-drag]') || event.target.closest('button')) return;
     const bounds = element.getBoundingClientRect();
     drag = { id: event.pointerId, x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     element.setPointerCapture(event.pointerId);
@@ -49,7 +49,7 @@ export function createWidgetWindow(element, { preferenceKey, floatWidth }) {
     place();
   });
   element.addEventListener('lostpointercapture', event => {
-    if (event.pointerId === drag?.id) drag = undefined;
+    if (event.target === element && event.pointerId === drag?.id) drag = undefined;
   });
   const observer = new ResizeObserver(update);
   observer.observe(workspace);

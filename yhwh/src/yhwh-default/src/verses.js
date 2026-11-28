@@ -11,6 +11,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': 
 export function createVerseUI({ call, modal, notice }) {
   const updaters = new WeakMap();
   const box = document.querySelector('#margin-box');
+  const readingStack = box.parentElement, centerPanels = document.querySelector('#center-panels');
   const widget = createWidgetWindow(box, { preferenceKey: 'yhwh:circus:placement', floatWidth: 1000 });
   let catalog, theme, randomVerse, circusPair, generation = 0, surface = '', isWelcome = false;
   const library = () => catalog ||= call('verse:catalog').then(books => books.filter(item => item.book === 'Genesis'));
@@ -129,8 +130,7 @@ export function createVerseUI({ call, modal, notice }) {
   async function margin(refresh = false) {
     box.hidden = !surface || theme === 'dawkins';
     if (box.hidden) { box.replaceChildren(); return; }
-    const current = ++generation, mode = theme;
-    const isCircus = mode === 'nietzsche';
+    const current = ++generation, isCircus = theme === 'nietzsche';
     const title = ui(isCircus ? 'circus' : 'margin');
     const collapseKey = isCircus ? 'yhwh:circus:collapsed' : 'yhwh:margin:collapsed';
     let collapsed = localStorage.getItem(collapseKey) === 'true';
@@ -180,6 +180,8 @@ export function createVerseUI({ call, modal, notice }) {
         return;
       }
       theme = mode; surface = nextSurface; isWelcome = welcome; generation++;
+      const parent = surface === 'pane' ? centerPanels : readingStack;
+      if (box.parentElement !== parent) parent.append(box);
       box.classList.toggle('margin-widget', surface === 'widget');
       if (surface !== 'widget') widget.set(false, false);
       margin().catch(error => notice(error.message));

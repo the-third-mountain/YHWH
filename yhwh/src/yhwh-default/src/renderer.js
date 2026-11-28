@@ -26,11 +26,10 @@ import { yhwhAddress } from '../../../lib/mail-message.cjs';
 import { quote as shellQuote } from '../../../lib/shell.cjs';
 import { installInitial } from './initial.js';
 import { randomUUID } from '../../../lib/random-uuid.mjs';
-import actionLetters from '../../../etc/default/action-letters.json';
-import { nightLetters, canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
+import { canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
-import { primarySender, letters as startupLetters, emailLetters, modeLetters, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
+import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
 import polygynyAttachment from '../../../etc/assets/mail/biblical-polygyny.png';
 import mailImages from '../../../lib/mode-mail-images.mjs';
 const mailAttachments = { 'biblical-polygyny.png': polygynyAttachment, ...mailImages };
@@ -1812,13 +1811,17 @@ function readPresence() {
   try { return JSON.parse(localStorage.getItem(presenceKey)) || {}; } catch { return {}; }
 }
 let presence = { letters: [], steps: [], enabled: false, ...readPresence() };
-const letters = [
-  ...Object.entries(actionLetters).map(([id, letter]) => ({ id, ...letter })),
-  ...nightLetters,
-  ...startupLetters,
-  ...emailLetters,
-  ...modeLetters,
-];
+const developerMode = $('#developer-mode');
+const developerKey = 'yhwh:developer-mode';
+function labelDeveloperMode() { developerMode.nextElementSibling.textContent = developerMode.checked ? 'ιχ' : 'χρ'; }
+developerMode.checked = localStorage.getItem(developerKey) === 'true';
+labelDeveloperMode();
+developerMode.onchange = () => {
+  localStorage.setItem(developerKey, String(developerMode.checked));
+  labelDeveloperMode();
+  if (!developerMode.checked) for (const tab of tabs) tab.mailPreview = null;
+  if (active()?.focusView === 'inbox') renderInbox();
+};
 function savePresence() { localStorage.setItem(presenceKey, JSON.stringify(presence)); updateInboxBadge(); }
 function updateInboxBadge() {
   const count = presence.letters.filter(letter => !letter.read).length;
@@ -1829,7 +1832,7 @@ function receive(id, midnightOnly = false, working = Boolean(id)) {
   const { id: level } = currentLevel();
   const options = { now: Date.now(), inbox: active().config.values.inbox !== 'false', theme: level, level };
   if (startNight(presence, options.now)) savePresence();
-  const personal = ['samuel', 'exodus'].includes(options.level);
+  const personal = personalMailLevel(level);
   const misdelivered = working && !midnightOnly ? nextMisdeliveredLetter(presence, options) : undefined;
   let letter = personal ? undefined : nextMidnightLetter(presence, options);
   if (personal && !midnightOnly) {
@@ -1852,11 +1855,16 @@ function receive(id, midnightOnly = false, working = Boolean(id)) {
   presence.letters.push({ id: letter.id, sender, ...envelope, read: false, at: options.now });
   presence.lastLetter = options.now;
   savePresence();
-  if (active().focusView === 'inbox' && !active().mailId) renderInbox();
+  if (active().focusView === 'inbox' && !active().mailId && !active().mailPreview) renderInbox();
 }
 // Ordinary letters need actual use; seedis also has a visible-app midnight timer.
-document.addEventListener('click', () => receive(undefined, false, true));
-document.addEventListener('keydown', () => receive(undefined, false, true));
+function receiveOnUse(event) {
+  const tab = active();
+  if (tab?.focusView === 'inbox' && tab.mailPreview) return;
+  if (!event.target.closest('.developer-mode, [data-mail-catalog], [data-mail-preview]')) receive(undefined, false, true);
+}
+document.addEventListener('click', receiveOnUse);
+document.addEventListener('keydown', receiveOnUse);
 // Wake at local midnight even if the user isn't typing. Hidden/suspended apps
 // never backfill this letter later in the day. Recheck the clock on resume.
 let midnightTimer;
@@ -1897,29 +1905,74 @@ function mailAttachmentFigures(attachments) {
     return bundled ? `<figure class="mail-attachment"><figcaption>${escape(alt || words.letterSeedisAttachmentAlt)}</figcaption><img src="${escape(new URL(bundled, import.meta.url).href)}" alt="${escape(alt || words.letterSeedisAttachmentAlt)}" loading="lazy"></figure>` : '';
   }).join('');
 }
+function renderMailMessage(host, letter, state, { preview = false, back }) {
+  const source = letter.source;
+  const title = addressLetter(letter, state, letter.title);
+  const text = addressLetter(letter, state, words[letter.textKey] || '');
+  const edit = preview ? '' : editButton(letter.textKey);
+  const body = letter.format === 'markdown' ? `<div class="mail-markdown">${mailMarkdown(text)}</div>${edit}` : `<p><span class="character-copy">${escape(text)}</span> ${edit}</p>`;
+  const shopLinks = letter.id === 'merch' ? merch.links() : '';
+  const senders = state.senders || [state.sender || primarySender];
+  const recipients = `<span>to ${escape(state.to || letter.to || 'Abe')}</span>${letter.cc ? `<span>CC: ${letter.cc.map(escape).join(', ')}</span>` : ''}${letter.bcc ? `<span>BCC: ${letter.bcc.map(escape).join(', ')}</span>` : ''}`;
+  const date = preview ? '' : `<time datetime="${escape(new Date(state.at).toISOString())}">${escape(new Date(state.at).toLocaleString())}</time>`;
+  const attachment = mailAttachmentFigures(attachmentsFor(letter));
+  const note = source?.note || letter.note, verse = state.verse || letter.verse;
+  const sources = note || verse ? `<details class="mail-source" open><summary>${escape(verseCopy['mail-sources'])}</summary>${note ? `<p>${escape(note)}</p>` : ''}${verse ? `<div data-citation="${escape(verse)}"></div>` : ''}</details>` : '';
+  const action = !preview && letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : '';
+  host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← Inbox'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}</div>${attachment}${action}${sources}</article>`;
+  host.querySelector('[data-mail-back]').onclick = back;
+  verseUI.hydrate(host, { citeCommentary: true, embedded: Boolean(letter.level), editable: !preview });
+}
+function closeMailPreview(tab) {
+  tab.mailPreview = null;
+  renderInbox();
+  $('[data-mail-catalog]')?.focus();
+}
+function renderMailPreview(host, tab) {
+  const preview = tab.mailPreview;
+  const messages = previewMail(preview.level);
+  const selected = messages.find(({ letter }) => letter.id === preview.id);
+  if (selected) {
+    renderMailMessage(host, selected.letter, selected, { preview: true, back: () => {
+      preview.id = null;
+      renderInbox();
+      host.querySelector(`[data-preview-letter="${CSS.escape(selected.letter.id)}"]`)?.focus();
+    } });
+    return;
+  }
+  const options = unlockedLevels(Infinity).map(({ id, label }) => `<option value="${escape(id)}" ${id === preview.level ? 'selected' : ''}>${escape(label)}</option>`).join('');
+  const rows = messages.map(message => {
+    const { letter, senders } = message;
+    const title = addressLetter(letter, message, letter.title);
+    return `<button type="button" class="mail-row" data-preview-letter="${escape(letter.id)}"><span class="mail-sender">YHWH<small title="${escape(senders.join(' or '))}">${escape(senders[0])}</small></span><span class="mail-subject">${escape(title)}</span></button>`;
+  }).join('');
+  host.innerHTML = `<section data-mail-preview aria-label="All emails"><div class="mail-catalog-tools"><button type="button" data-catalog-back>← Inbox</button><label>YHWH-ness <select aria-label="Preview YHWH-ness">${options}</select></label></div><div class="mail-list" aria-label="Possible messages">${rows || '<p class="mail-empty muted">No letters in this mode.</p>'}</div></section>`;
+  host.querySelector('[data-catalog-back]').onclick = () => closeMailPreview(tab);
+  host.querySelector('select').onchange = event => {
+    preview.level = event.target.value;
+    renderInbox();
+    host.querySelector('select').focus();
+  };
+  for (const row of host.querySelectorAll('[data-preview-letter]')) row.onclick = () => {
+    preview.id = row.dataset.previewLetter;
+    renderInbox();
+    $('#inbox-view').scrollTop = 0;
+    host.querySelector('[data-mail-back]').focus({ preventScroll: true });
+  };
+}
 function renderInbox() {
   const host = $('#mail-content'), tab = active();
-  const available = [...presence.letters].sort((a, b) => b.at - a.at).map(state => ({ state, letter: letters.find(item => item.id === state.id) })).filter(item => item.letter);
+  const available = [...presence.letters].sort((a, b) => b.at - a.at).map(state => ({ state, letter: inboxLetters.find(item => item.id === state.id) })).filter(item => item.letter);
   const selected = available.find(item => item.letter.id === tab.mailId);
   $('#mail-unread').textContent = `· ${available.filter(item => !item.state.read).length} unread`;
+  if (developerMode.checked && tab.mailPreview) { renderMailPreview(host, tab); return; }
   if (selected) {
     const { letter, state } = selected;
-    const source = letter.source;
-    const title = addressLetter(letter, state, letter.title);
-    const text = addressLetter(letter, state, words[letter.textKey] || '');
-    const body = letter.format === 'markdown' ? `<div class="mail-markdown">${mailMarkdown(text)}</div>${editButton(letter.textKey)}` : `<p><span class="character-copy">${escape(text)}</span> ${editButton(letter.textKey)}</p>`;
-    const shopLinks = letter.id === 'merch' ? merch.links() : '';
-    const recipients = `<span>to ${escape(state.to || letter.to || 'Abe')}</span>${letter.cc ? `<span>CC: ${letter.cc.map(escape).join(', ')}</span>` : ''}${letter.bcc ? `<span>BCC: ${letter.bcc.map(escape).join(', ')}</span>` : ''}`;
-    const attachment = mailAttachmentFigures(attachmentsFor(letter));
-    const note = source?.note || letter.note, verse = state.verse || letter.verse;
-    const sources = note || verse ? `<details class="mail-source" open><summary>${escape(verseCopy['mail-sources'])}</summary>${note ? `<p>${escape(note)}</p>` : ''}${verse ? `<div data-citation="${escape(verse)}"></div>` : ''}</details>` : '';
-    host.innerHTML = `<article class="mail-message"><button type="button" data-mail-back>← Inbox</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">&lt;${escape(state.sender || primarySender)}&gt;</span>${recipients}<time datetime="${escape(new Date(state.at).toISOString())}">${escape(new Date(state.at).toLocaleString())}</time></div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}</div>${attachment}${letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : ''}${sources}</article>`;
-    host.querySelector('[data-mail-back]').onclick = () => {
+    renderMailMessage(host, letter, state, { back: () => {
       tab.mailId = null;
       renderInbox();
       host.querySelector(`[data-mail="${CSS.escape(letter.id)}"]`)?.focus();
-    };
-    verseUI.hydrate(host, { citeCommentary: true, embedded: Boolean(letter.level) });
+    } });
   } else {
     const rows = available.map(({ letter, state }) => {
       const title = addressLetter(letter, state, letter.title);
@@ -1927,7 +1980,14 @@ function renderInbox() {
       const sender = state.sender || primarySender;
       return `<button type="button" class="mail-row ${state.read ? '' : 'unread'}" data-mail="${escape(letter.id)}"><span class="mail-sender">${state.read ? '' : '● '}YHWH<small title="${escape(sender)}">${escape(sender)}</small></span><span class="mail-subject">${escape(title)} <span class="mail-preview">— ${escape(preview)}</span></span><time datetime="${escape(new Date(state.at).toISOString())}">${escape(new Date(state.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</time></button>`;
     }).join('');
-    host.innerHTML = `<div class="mail-list" aria-label="Messages">${rows || `<p class="mail-empty muted">${escape(address('No letters. A quiet miracle, Abe.', 1))}</p>`}</div>`;
+    const catalog = developerMode.checked ? '<div class="mail-catalog-tools"><button type="button" data-mail-catalog>All emails</button></div>' : '';
+    host.innerHTML = `${catalog}<div class="mail-list" aria-label="Messages">${rows || `<p class="mail-empty muted">${escape(address('No letters. A quiet miracle, Abe.', 1))}</p>`}</div>`;
+    const opener = host.querySelector('[data-mail-catalog]');
+    if (opener) opener.onclick = () => {
+      tab.mailPreview = { level: currentLevel().id, id: null };
+      renderInbox();
+      host.querySelector('select').focus();
+    };
     for (const row of host.querySelectorAll('[data-mail]')) row.onclick = () => {
       tab.mailId = row.dataset.mail;
       presence.letters.find(item => item.id === tab.mailId).read = true;

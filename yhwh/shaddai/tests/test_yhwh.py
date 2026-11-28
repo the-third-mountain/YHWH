@@ -186,7 +186,8 @@ class YhwhTTYTests(unittest.TestCase):
         locked = self.launch()
         self.command(locked, "YHWH-ness")
         locked.shows("YHWH-ness · Exodus")
-        self.assertFalse(any("Exodus · Free" in line for line in locked.shows("Upgrade to YHWH Pro")))
+        locked.wait_for(lambda lines: any("Upgrade to YHWH Pro" in line for line in lines)
+                        and not any("Exodus · Free" in line for line in lines))
 
     def test_shared_config_key_exec_world_overlay_books_email_and_fonts(self):
         put(self.user / "rc", '/\n    terminal=false\n    show_hidden=false\n')

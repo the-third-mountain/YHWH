@@ -1,6 +1,19 @@
 export type MailAttachment = { name: string; alt?: string };
-export function attachmentsFor(letter: {
+export type InboxLetter = {
+  id: string;
+  title: string;
+  textKey: string;
+  level?: string;
+  to?: string;
+  cc?: string[];
+  bcc?: string[];
+  note?: string;
+  verse?: string;
+  source?: { label: string; url: string };
   attachment?: string;
   attachmentAlt?: string;
   attachments?: MailAttachment[];
-}): MailAttachment[];
+};
+export function attachmentsFor(letter: Pick<InboxLetter, 'attachment' | 'attachmentAlt' | 'attachments'>): MailAttachment[];
+export function previewMail(level: string): { letter: InboxLetter; to: string; verse?: string; senders: string[] }[];
+export function addressLetter(letter: InboxLetter, receipt: { to?: string }, text: string): string;

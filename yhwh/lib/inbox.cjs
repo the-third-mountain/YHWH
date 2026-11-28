@@ -1,8 +1,9 @@
 // Local literary mail, shared by the desktop, Three and mobile renderers.
 const { sender: primarySender, messages: emailLetters } = require('../etc/default/yhwh-emails.json');
 const { songOfTheSea, misdelivery, delivery, messages: modeLetters } = require('../etc/default/mode-mail.json');
+const actionLetters = require('../etc/default/action-letters.json');
 const alternateSenders = ['jewvacation@gmail.com', 'yhwvacation@gmail.com', 'admin@yahoo.com'];
-const { canReceiveLetter } = require('./presence.cjs');
+const { canReceiveLetter, nightLetters } = require('./presence.cjs');
 const minute = 60000;
 const midnightLetter = {
   id: 'seedis', title: 'seedis', textKey: 'letterSeedis', sender: primarySender,
@@ -34,6 +35,10 @@ const letters = [
     ['blocked-yahoo', 37, 'ABE. acquisition closed', 'letterBlockedYahoo'],
   ].map(([id, afterBlockMinutes, title, textKey], index) => ({ id, afterBlockMinutes, title, textKey, sender: alternateSenders[index], verse: 'Genesis 17:5', note: 'Fictional local mail. New names, grand promises, and an entirely imaginary Yahoo acquisition.' })),
 ];
+const workLetters = [...Object.entries(actionLetters).map(([id, letter]) => ({ id, ...letter })), ...emailLetters];
+const inboxLetters = [...workLetters, ...nightLetters, ...letters, ...modeLetters];
+const personalMailLevel = level => level === 'samuel' || level === 'exodus';
+const mayMisdeliver = (letter, level) => letter.mayMisdeliver && misdelivery.levels.includes(level);
 
 function nextMidnightLetter(state, options = {}) {
   const now = options.now ?? Date.now(), local = new Date(now);
@@ -84,7 +89,7 @@ function nextMisdeliveredLetter(state, options) {
   const now = options.now ?? Date.now();
   const since = state.lastMisdelivery ?? state.letters[0]?.at;
   if (!Number.isFinite(since) || now - since < misdelivery.intervalMinutes * minute) return;
-  return modeLetters.find(letter => letter.mayMisdeliver && canReceiveLetter(state, letter.id, { ...options, now }));
+  return modeLetters.find(letter => mayMisdeliver(letter, options.level) && canReceiveLetter(state, letter.id, { ...options, now }));
 }
 
 function attachmentsFor(letter) {
@@ -112,11 +117,23 @@ function addressLetter(letter, receipt, text) {
 function senderFor(state, letter) {
   if (letter.sender) return letter.sender;
   if (!state.blockedYhwh) return primarySender;
-  // Ordinary work mail is blocked. His two night-time tangents migrate.
+  // Ordinary work mail is blocked. The timed night sequences migrate.
   if (letter.afterMinutes !== undefined || letter.id.startsWith('name-')) {
     const index = letters.findIndex(item => item.id === letter.id);
     return alternateSenders[(Math.max(0, index)) % alternateSenders.length];
   }
 }
 
-module.exports = { primarySender, alternateSenders, letters, emailLetters, modeLetters, songOfTheSea, midnightLetter, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };
+function previewMail(level) {
+  const replies = letters.filter(letter => letter.afterBlockMinutes !== undefined);
+  const personal = modeLetters.filter(letter => letter.level === level || mayMisdeliver(letter, level));
+  const candidates = personalMailLevel(level) ? [...personal, ...replies]
+    : [...workLetters, ...nightLetters, ...letters, ...personal];
+  return candidates.filter(letter => canReceiveLetter({ letters: [] }, letter.id, { theme: level })).map(letter => ({
+    letter,
+    ...deliveryFor(letter, level, 0),
+    senders: [...new Set([senderFor({}, letter), senderFor({ blockedYhwh: true }, letter)].filter(Boolean))],
+  }));
+}
+
+module.exports = { primarySender, alternateSenders, actionLetters, letters, inboxLetters, emailLetters, modeLetters, songOfTheSea, midnightLetter, personalMailLevel, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };

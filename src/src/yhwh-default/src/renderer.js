@@ -108,7 +108,7 @@ function panePath(tab, target) {
     { name: 'files', root: $('#files'), context: 'files' },
     { name: 'terminal', root: $('#terminal-panel'), context: 'terminal' },
   ].filter(pane => visible(pane.root));
-  const origin = panes.find(pane => pane.root.contains(target));
+  const origin = target && panes.find(pane => pane.root.contains(target));
   return [...new Set([origin, ...tab.focusPath.map(name => panes.find(pane => pane.name === name)), ...panes].filter(Boolean))];
 }
 function bindingFor(config, combo, context) {
@@ -654,7 +654,7 @@ function applyConfig(config) {
     upgradeButton.title = upgrade.offer.title;
     upgradeButton.setAttribute('aria-label', upgrade.offer.title);
   }
-  $('#divine-footnote').textContent = level.asides?.[0] && ['samuel', 'exodus'].includes(level.id) ? level.asides[0] : addressCopy(words[footerKey(level)], level, 1);
+  $('#divine-footnote').textContent = level.id === 'exodus' && level.asides?.[0] ? level.asides[0] : addressCopy(words[footerKey(level)], level, 1);
   $('.window-title').textContent = isDawkins ? '' : (level.tagline || 'Toward a pro-human AI apocalypse.');
   $('#file-filter').placeholder = level.filter || 'Filter files…';
   if (tab && !tab.file && tab.welcomeLevel !== level.id) welcome(tab, level);
@@ -836,10 +836,10 @@ async function openFile(filename, tab = active(), options = {}) {
       adjacent: {
         async list() {
           const entries = await call('directory:list', tab.id, parent(file.path));
-          const images = entries.filter(entry => !entry.directory && (entry.path === file.path || imageName(entry.name)))
+          const images = [file, ...entries.filter(entry => !entry.directory && entry.path !== file.path && imageName(entry.name))]
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
           const index = images.findIndex(entry => entry.path === file.path);
-          return index < 0 ? [] : [images[index - 1]?.path, images[index + 1]?.path];
+          return [images[index - 1]?.path, images[index + 1]?.path];
         },
         open: path => openFile(path, tab, { keepDirectory: true }),
       },
@@ -2554,6 +2554,9 @@ function ownsNativeKey(event) {
   if (target.closest('input, textarea, select, [contenteditable="true"]'))
     return !/^F\d+$/.test(event.key);
   if (['Enter', ' '].includes(event.key) && target.closest('button, summary, a[href], [role="button"]')) return true;
+  if (!event.ctrlKey && !event.metaKey && !event.altKey
+      && /^(Arrow|Home$|End$|Page| $)/.test(event.key)
+      && target.closest('.reading-view, #inbox-view, [data-panel="yhwh-chat"]')) return true;
   return (event.ctrlKey || event.metaKey) && ['a', 'c', 'x'].includes(event.key.toLowerCase())
     && !window.getSelection()?.isCollapsed;
 }
@@ -2577,14 +2580,14 @@ document.addEventListener('keydown', event => {
   document.body.classList.toggle('mod-follow', event.ctrlKey || event.metaKey);
   if (keysBlocked(event)) return;
   const tab = active(), combo = fromEvent(event);
-  const pane = panePath(tab, event.target)[0], context = pane?.context;
+  const pane = panePath(tab, event.target)[0];
+  const context = pane?.root.contains(event.target) ? pane.context : '';
   const binding = bindingFor(tab.config, combo, context);
   const field = event.target.closest('input, textarea, select');
   if (binding && binding.kind !== 'disabled') {
     const native = ownsNativeKey(event);
     if (event.target.closest('.initial-workbench input') && binding.kind !== 'panel') return;
     if (binding.when && native && !(context === 'terminal' || context === 'editor' && !field)) return;
-    if (!binding.when && field && ['tab-1', 'tab-2'].includes(binding.command) && context === 'files') return;
     dispatchBinding(event, binding, tab, context);
     return;
   }

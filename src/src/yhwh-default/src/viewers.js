@@ -34,10 +34,11 @@ export function mountViewer(host, file, { source, external, adjacent, mobile }) 
   };
   function leaveFullscreen() {
     root.classList.remove('viewer-fullscreen');
-    if (document.fullscreenElement === root) document.exitFullscreen().catch(() => {});
+    if (root.contains(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
+    if (video?.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
   }
   const toggleFullscreen = async () => {
-    if (document.fullscreenElement === root || root.classList.contains('viewer-fullscreen')) { leaveFullscreen(); return; }
+    if (root.contains(document.fullscreenElement) || root.classList.contains('viewer-fullscreen')) { leaveFullscreen(); return; }
     try {
       if (root.requestFullscreen) { await root.requestFullscreen(); if (signal.aborted) leaveFullscreen(); return; }
       if (video?.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return; }
@@ -65,6 +66,7 @@ export function mountViewer(host, file, { source, external, adjacent, mobile }) 
       video.preload = 'metadata';
       video.setAttribute('aria-label', file.name);
       video.onloadedmetadata = () => { heading.hidden = true; };
+      video.onplaying = () => { heading.hidden = true; };
       video.onerror = () => error('This video could not be played here. Try opening it in another app.');
       root.append(video);
       video.src = url;
@@ -223,12 +225,10 @@ function mountImage(root, tools, url, file, heading, error, adjacent, signal) {
       case 'ArrowLeft': case 'ArrowRight': {
         const direction = event.key === 'ArrowLeft' ? -1 : 1;
         if (event.shiftKey) stage.scrollLeft += direction * 60;
-        else if (!neighbors[direction < 0 ? 0 : 1]) return false;
         else if (!event.repeat) step(direction);
         break;
       }
       case 'ArrowUp': case 'ArrowDown':
-        if (stage.scrollHeight <= stage.clientHeight) return false;
         stage.scrollTop += event.key === 'ArrowUp' ? -60 : 60; break;
       case '+': case '=': changeZoom(1); break;
       case '-': changeZoom(-1); break;

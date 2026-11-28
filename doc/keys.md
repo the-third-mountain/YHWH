@@ -189,6 +189,13 @@ Reopening starts a new shell, since the closed shell process has exited.
 Pane focus uses Ctrl+Alt+1/2/3. Linux Ctrl bindings are literal; a `meta` file
 can define a separate Command binding on macOS.
 
+Desktop, Three, and mobile keep a keyboard PATH per tab. App-wide bindings
+still apply throughout the workspace. Pane shortcuts try the focused pane first
+and then the visible panes in order of recent use. Opening an image, video,
+or PDF puts that viewer first. Closing a pane restores focus from the PATH.
+Closing the active tab returns to the most recently used open tab. Text fields,
+the terminal, and modal dialogs retain their normal input behavior.
+
 Android and iOS share the new key capture, search, bundled defaults and tab
 behavior when their hardware keyboard delivers the combination. The mobile
 adapter explicitly reports that custom executables, arbitrary imported JS,

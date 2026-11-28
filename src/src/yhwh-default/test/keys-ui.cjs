@@ -96,7 +96,12 @@ const path = require('node:path');
     await page.waitForFunction(id => window.YHWH.tabs[1].id === id, third);
     await page.keyboard.press('Control+Tab'); await page.waitForFunction(id => window.YHWH.active().id === id, second);
     await page.keyboard.press('Control+Shift+Tab'); await page.waitForFunction(id => window.YHWH.active().id === id, third);
-    await page.keyboard.press('Control+w'); await page.waitForFunction(() => window.YHWH.tabs.length === 2);
+    // Close the middle tab after visiting the first. The first is more recent
+    // than the second, even though the second is the next tab in strip order.
+    await page.locator(`#tabs [data-tab="${first}"]`).click();
+    await page.locator(`#tabs [data-tab="${third}"]`).click();
+    await page.keyboard.press('Control+w');
+    await page.waitForFunction(id => window.YHWH.tabs.length === 2 && window.YHWH.active().id === id, first);
     await page.keyboard.press('Control+Shift+t'); await page.waitForFunction(() => window.YHWH.tabs.length === 3);
     const current = await page.evaluate(() => window.YHWH.active().id);
     await page.locator(`#tabs [data-tab="${first}"]`).click({ button: 'middle' });

@@ -440,7 +440,7 @@ process.stdin.on('end', () => {
     assert.equal(terminal.background, 'rgb(34, 34, 34)');
     await page.locator('#file-filter').focus();
     await page.keyboard.press('Control+l');
-    await page.waitForFunction(() => document.activeElement === document.querySelector('#location'));
+    assert.equal(await page.locator('#file-filter').evaluate(el => el === document.activeElement), true);
     await run('focus-terminal');
     await page.waitForFunction(() => document.activeElement === window.YHWH.active().terminal.textarea);
     await page.keyboard.press('Control+l');

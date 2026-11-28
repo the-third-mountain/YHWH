@@ -265,6 +265,9 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
   font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height, 0));
   transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
 }
+.pdf-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdf-text-layer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdf-text-layer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
 .pdf-text-layer ::selection { background: #468aff66; color: transparent; }
 .pdf-text-layer ::highlight(yhwh-pdf-match) { background: #ffba3c85; color: transparent; }
 .xterm .xterm-viewport { background: transparent !important; }

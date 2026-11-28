@@ -48,11 +48,11 @@ Click the big filename heading to rename the real file, including its extension.
 
 Filename, desktop MIME detection, and shebang determine highlighting. Extensionless files are not assumed to be Markdown. The bottom-right language menu can override the result just for the open file, for a filename, or for an extension, globally or under the current directory.
 
-Attachments such as images, video/audio, Excel/ODS, CSV/TSV and other non-text files open with the system’s preferred application (`xdg-open` on Linux through Electron’s native opener). MIME detection uses shared-mime-info, with libmagic and filename fallbacks. This honors the user's file associations and leaves the current document and unsaved buffer in place. Failed launches report the system error. Ordinary text and source code remain editable.
+Images, videos, and PDFs open in the workspace. All three viewers have fullscreen and **Open in system app**. Image zoom starts at Fit. Use Left and Right to browse sibling images, `+` and `-` to zoom, `0` to fit, `1` for actual size, and `R` or Shift+R to rotate. Drag a zoomed image to pan. Video uses native controls. Space or K toggles playback, Left and Right seek, Up and Down adjust volume, M mutes, and F toggles fullscreen. Video formats depend on the installed Electron runtime.
 
-PDF is the optional built-in viewer. The first open asks **Preview here** or **System app**, with **Remember for all PDFs**. Settings → Files & editor → Open PDFs offers Ask each time, Preview here, or System app (`pdf_open=ask`, `preview`, or `external` in rc). A single click on a PDF row uses that preference; Ctrl+click or double-click opens it externally. Enter, Open file and linked PDFs use the preference. Preview is read-only, limited to 64 MiB, and offers an external-open action; larger PDFs open externally. Editable text is limited to 16 MiB. PDF editing, arbitrary HTML execution, remote image fetching, backlinks/indexing, and a complete Obsidian CLI/API are not implemented.
+PDF pages scroll continuously. Use Ctrl+F to search, the page number to jump, or the outline picker when the document has one. Select text on the page to copy it. Ctrl+wheel over an image or PDF zooms around the pointer. Elsewhere it scales the interface. Settings → Files & editor → Open PDFs offers Preview here, Ask each time, or System app (`pdf_open=preview`, `ask`, or `external` in rc). Ctrl+click or double-click on a PDF row opens it externally. PDFs above 64 MiB use the system opener. The viewer uses a read-only copy of the file.
 
-PDF pages scroll continuously with the mouse wheel, keyboard or touch. Hold Ctrl and roll the wheel up to zoom in or down to zoom out. Over the PDF pages, this zooms around the pointer and updates the PDF zoom selector. Elsewhere it scales the whole YHWH interface. Page and zoom controls stay above the document, and the page indicator follows scrolling. Pages fit the available width at 100%. Higher zoom permits horizontal scrolling. Only nearby pages retain rendered canvases.
+Audio, Excel/ODS, CSV/TSV, and other attachments use the system’s preferred application. MIME detection uses shared-mime-info, libmagic, and filename fallbacks. External opens leave the current document in place and report launch errors. Editable text is limited to 16 MiB.
 
 ## Hierarchical configuration
 
@@ -117,7 +117,7 @@ Settings saves ordinary sections to user `rc`, preserving handwritten sections a
     autosave=true
     theme=light
     mode=genesis
-    pdf_open=ask
+    pdf_open=preview
     line_width='820px'
     file_types='[{"extension":"note","language":"markdown"},{"filename":"^boop$","language":"python"}]'
     settings_fields='theme,energy,font_size,editor_font,show_hidden,stylesheet,plugins,layout'

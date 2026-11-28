@@ -45,7 +45,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
     tab.editor.dispatch({ changes: { from: tab.editor.state.doc.length, insert: ' Preserve this draft.' } });
     return tab.file.path;
   });
-  for (const name of ['preview.xlsx', 'preview.xls', 'preview.ods', 'preview.csv', 'preview.tsv', 'preview.svg', 'preview.webm', 'preview.wav']) {
+  for (const name of ['preview.xlsx', 'preview.xls', 'preview.ods', 'preview.csv', 'preview.tsv', 'preview.wav']) {
     await open(path.join(directory, name));
     assert.equal(await app.evaluate(() => globalThis.openedFiles.at(-1)), path.join(directory, name));
     assert.equal(await page.evaluate(() => window.YHWH.active().file.path), currentFile);
@@ -59,10 +59,29 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await fileList.press('Control+a');
   await page.waitForFunction(() => document.querySelectorAll('#file-list [aria-selected="true"]').length === 2);
   assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), videos);
-  await app.evaluate(() => { globalThis.openedFiles.length = 0; });
   await fileList.press('Enter');
-  await page.waitForFunction(() => !window.YHWH.active().openingSelection);
-  assert.deepEqual(await app.evaluate(() => globalThis.openedFiles), videos);
+  await page.waitForFunction(id => !window.YHWH.tabs.find(tab => tab.id === id).openingSelection, owner);
+  assert.deepEqual(await page.evaluate(id => {
+    const { tabs } = window.YHWH;
+    return tabs.slice(tabs.findIndex(tab => tab.id === id) + 1).map(tab => tab.file?.path);
+  }, owner), videos);
+  const player = page.locator('.viewer-video:visible');
+  await player.waitFor();
+  await page.waitForFunction(() => document.querySelector('.viewer-video:focus video')?.readyState >= 1);
+  await page.keyboard.press('m');
+  assert.equal(await player.locator('video').evaluate(video => video.muted), true);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => document.querySelector('.viewer-video:focus video')?.currentTime > 0);
+  const hiddenBefore = await page.evaluate(() => window.YHWH.active().config.values.show_hidden);
+  await page.keyboard.press('Control+h');
+  await page.waitForFunction(before => window.YHWH.active().config.values.show_hidden !== before, hiddenBefore);
+  assert.equal(await player.evaluate(view => view === document.activeElement), true);
+  await page.keyboard.press('Control+h');
+  await page.waitForFunction(before => window.YHWH.active().config.values.show_hidden === before, hiddenBefore);
+  await page.keyboard.press('Control+w');
+  await page.waitForFunction(filename => window.YHWH.active().file?.path === filename, videos[0]);
+  await page.keyboard.press('Control+w');
+  await page.waitForFunction(id => window.YHWH.active().id === id, owner);
   assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), videos);
   assert.equal(await page.evaluate(() => window.YHWH.active().file.path), currentFile);
   assert.equal(await page.evaluate(() => window.YHWH.active().dirty), true);
@@ -97,9 +116,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await app.evaluate(({ shell }) => { shell.openPath = async filename => { globalThis.openedFiles.push(filename); return ''; }; });
   await page.evaluate(() => { window.YHWH.active().config.values.autosave = 'true'; });
   // Replacing a recently edited document flushes autosave without prompting.
-  const openingPDF = open(path.join(directory, 'preview.pdf'));
-  await page.locator('[name="remember-pdf"]').check();
-  await page.locator('[data-pdf="preview"]').click(); await openingPDF;
+  await open(path.join(directory, 'preview.pdf'));
   assert.equal(await page.evaluate(() => window.YHWH.active().config.values.pdf_open), 'preview');
   assert.match(await fs.readFile(note, 'utf8'), /Preserve this draft/);
   await open(path.join(directory, 'preview.pdf'));
@@ -107,6 +124,20 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await page.screenshot({ path: path.join(artifacts, '13-pdf-viewer.png') });
   await open(path.join(directory, 'scroll.pdf'));
   await require('./interface-improvements-2.cjs').pdf({ page, artifacts });
+  const secondImage = path.join(directory, 'second image #2.svg');
+  await fs.writeFile(secondImage, fixtures['preview.svg']);
+  await open(path.join(directory, 'preview.svg'));
+  const image = page.locator('.viewer-image img');
+  await page.waitForFunction(() => document.querySelector('.viewer-image:focus img')?.naturalWidth === 20);
+  await page.getByRole('button', { name: 'Next image' }).waitFor();
+  await page.waitForFunction(() => !document.querySelector('[aria-label="Next image"]').disabled);
+  await page.keyboard.press('+');
+  assert.equal(await image.evaluate(img => img.style.width), '25px');
+  await page.keyboard.press('r');
+  assert.match(await image.evaluate(img => img.style.transform), /rotate\(90deg\)/);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(filename => window.YHWH.active().file?.path === filename, secondImage);
+  await page.waitForFunction(() => document.querySelector('.viewer-image:focus img')?.naturalWidth === 20);
   await require('./interface-improvements-2.cjs').moves({ page, directory, artifacts });
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);
   const pdfRow = page.locator('#file-list [data-path$="/preview.pdf"]');

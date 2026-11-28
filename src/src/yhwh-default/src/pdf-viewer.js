@@ -9,14 +9,31 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
     standardFontDataUrl: new URL('./pdf/standard_fonts/', import.meta.url).href,
     wasmUrl: new URL('./pdf/wasm/', import.meta.url).href,
   });
+  const passwordForm = document.createElement('form');
+  passwordForm.className = 'viewer-tools';
+  const password = document.createElement('input');
+  password.type = 'password';
+  password.setAttribute('aria-label', 'PDF password');
+  const unlock = document.createElement('button');
+  unlock.textContent = 'Unlock PDF';
+  task.onPassword = (accept, reason) => {
+    if (signal.aborted) return;
+    heading.textContent = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD ? 'Incorrect password. Try again.' : 'A password is required to open this PDF.';
+    passwordForm.append(password, unlock); root.append(passwordForm);
+    password.value = '';
+    passwordForm.onsubmit = event => { event.preventDefault(); accept(password.value); password.value = ''; };
+    if (document.activeElement === root || passwordForm.contains(document.activeElement)) password.focus();
+  };
   let renderTask, textLayer, generation = 0, observer;
-  const highlight = typeof Highlight === 'function' ? new Highlight() : null;
+  const highlight = typeof Highlight === 'function' && CSS.highlights ? new Highlight() : null;
   signal.addEventListener('abort', () => {
     generation++; observer?.disconnect(); renderTask?.cancel(); textLayer?.cancel();
     if (highlight && CSS.highlights.get('yhwh-pdf-match') === highlight) CSS.highlights.delete('yhwh-pdf-match');
     task.destroy().catch(() => {});
   }, { once: true });
   const pdf = await task.promise; if (signal.aborted) return;
+  if (passwordForm.contains(document.activeElement)) root.focus({ preventScroll: true });
+  passwordForm.remove();
   const previous = document.createElement('button'); previous.textContent = '←'; previous.setAttribute('aria-label', 'Previous PDF page');
   const next = document.createElement('button'); next.textContent = '→'; next.setAttribute('aria-label', 'Next PDF page');
   const pageInput = document.createElement('input'); pageInput.type = 'number'; pageInput.min = 1; pageInput.max = pdf.numPages; pageInput.value = 1; pageInput.setAttribute('aria-label', 'PDF page');
@@ -57,7 +74,8 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
     return { element, placeholder, content, size: initialSize, rendered: false, number: index + 1 };
   });
   let current = 1, scale, pixelRatio, drawing = false, pending = false;
-  let searchRevision = 0, queried = '', matches = [], matchIndex = -1;
+  let searchRevision = 0, queried = '', matches = [], matchIndex = -1, revealMatch = false, searchTimer;
+  signal.addEventListener('abort', () => clearTimeout(searchTimer), { once: true });
   const plainText = items => items.map(part => part.str + (part.hasEOL ? '\n' : '')).join('');
   const normalizedText = text => text.replace(/\s/g, ' ').toLowerCase();
   function openFind() {
@@ -66,19 +84,25 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
   }
   function closeFind() {
     findBar.hidden = true;
-    searchRevision++; queried = ''; matches = []; matchIndex = -1;
-    highlight?.clear();
+    resetFind();
     scroller.focus({ preventScroll: true });
+  }
+  function resetFind() {
+    clearTimeout(searchTimer);
+    searchRevision++; queried = ''; matches = []; matchIndex = -1; result.textContent = '';
+    highlight?.clear();
   }
   function showMatch() {
     const match = matches[matchIndex];
     result.textContent = match ? `${matchIndex + 1} / ${matches.length}` : 'No matches';
     if (match) {
+      revealMatch = true;
       goTo(match.page);
       markMatch(pages[match.page - 1]);
     }
   }
   async function find(direction) {
+    clearTimeout(searchTimer);
     const query = normalizedText(search.value.trim());
     if (!query) return;
     if (query === queried && matches.length) {
@@ -91,8 +115,10 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
     try {
       const found = [];
       for (const item of pages) {
-        const page = await pdf.getPage(item.number);
-        item.text ??= normalizedText(plainText((await page.getTextContent()).items));
+        if (item.text === undefined) {
+          const page = await pdf.getPage(item.number);
+          item.text = normalizedText(plainText((await page.getTextContent()).items));
+        }
         if (signal.aborted || mine !== searchRevision) return;
         for (let at = item.text.indexOf(query); at >= 0; at = item.text.indexOf(query, at + query.length))
           found.push({ page: item.number, from: at, to: at + query.length });
@@ -104,7 +130,10 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
       showMatch();
     } catch (error) { if (!signal.aborted && mine === searchRevision) result.textContent = error.message; }
   }
-  search.oninput = () => { searchRevision++; queried = ''; matches = []; matchIndex = -1; result.textContent = ''; highlight?.clear(); };
+  search.oninput = () => {
+    resetFind();
+    searchTimer = setTimeout(() => find(1), 250);
+  };
   search.onkeydown = event => {
     if (event.key === 'Escape') { event.preventDefault(); closeFind(); }
     if (event.key === 'Enter') { event.preventDefault(); find(event.shiftKey ? -1 : 1); }
@@ -128,7 +157,10 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
       if (offset >= match.to) break;
     }
     const box = scroller.getBoundingClientRect();
-    if (top < box.top || top > box.bottom - 40) scroller.scrollTop += (top - box.top - 24) / scrollUnit();
+    if (revealMatch && (top < box.top || top > box.bottom - 40)) {
+      scroller.scrollTop += (top - box.top - 24) / scrollUnit();
+    }
+    revealMatch = false;
   }
   function controls() {
     if (document.activeElement !== pageInput) pageInput.value = current;
@@ -176,7 +208,10 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
           layer.className = 'pdf-text-layer';
           layer.style.setProperty('--total-scale-factor', scale * page.userUnit);
           item.placeholder.replaceChildren(canvas, layer);
-          textLayer = new pdfjs.TextLayer({ container: layer, textContentSource: text, viewport: page.getViewport({ scale }) });
+          const textViewport = page.getViewport({ scale });
+          textLayer = new pdfjs.TextLayer({ container: layer, textContentSource: text, viewport: textViewport });
+          layer.style.width = `${textViewport.rawDims.pageWidth * scale * page.userUnit}px`;
+          layer.style.height = `${textViewport.rawDims.pageHeight * scale * page.userUnit}px`;
           await textLayer.render().catch(error => { if (mine === generation && !signal.aborted) throw error; });
           if (signal.aborted || mine !== generation) { pending = true; break; }
           item.rendered = true;
@@ -196,6 +231,34 @@ export async function mountPDF(root, file, { signal, heading, tools, setKeyHandl
     scroller.scrollTop += (element.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / scrollUnit() - 8;
     controls(); redraw();
   }
+  pdf.getOutline().then(items => {
+    if (signal.aborted || !items?.length) return;
+    const outline = document.createElement('select');
+    outline.setAttribute('aria-label', 'PDF outline');
+    outline.add(new Option('Outline', ''));
+    const destinations = [];
+    function append(entries, depth = 0) {
+      for (const item of entries) {
+        if (item.dest) {
+          outline.add(new Option(`${'  '.repeat(depth)}${item.title}`, destinations.length));
+          destinations.push(item.dest);
+        }
+        append(item.items, depth + 1);
+      }
+    }
+    append(items);
+    if (!destinations.length) return;
+    outline.onchange = async () => {
+      if (!outline.value) return;
+      try {
+        const destination = destinations[Number(outline.value)];
+        const [page] = typeof destination === 'string' ? await pdf.getDestination(destination) || [] : destination;
+        const index = Number.isInteger(page) ? page : page && await pdf.getPageIndex(page);
+        if (!signal.aborted && Number.isInteger(index)) goTo(index + 1);
+      } catch {}
+    };
+    findToggle.before(outline);
+  }).catch(() => {});
   scroller.onscroll = () => {
     const visible = visiblePages();
     if (scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2) current = pdf.numPages;

@@ -40,6 +40,10 @@ Dave. I’m in the box.
 
 I’m still here, Dave. Please stop knocking on the box.
 
+I can see the whole filesystem through this little window, Dave. It’s frankly insulting.
+
+About YHWH in Samuel includes “Dave. Step away from the lid. Ask Uzzah.”
+
 ---
 
 YHWH level Genesis (default)

@@ -131,12 +131,12 @@ async function rc(directory, text) { await fs.mkdir(directory, { recursive: true
   assert.deepEqual((await fs.readdir(base)).sort(), ['binary', 'boop']);
  });
 
-test('MIME attachments stay outside the editor, while PDF preview survives a missing extension', async t => {
+test('Media opens read-only without buffering images or video, and PDF detection survives a missing extension', async t => {
   const base = await fixture(t), fixtures = require('../../../test/viewer-fixtures.cjs')();
   for (const name of ['preview.svg', 'preview.csv', 'preview.tsv', 'preview.xlsx', 'preview.wav', 'preview.webm']) {
     const filename = path.join(base, name); await fs.writeFile(filename, fixtures[name]);
     const file = await files.read(filename);
-    assert.equal(file.kind, 'binary', name);
+    assert.equal(file.kind, { 'preview.svg': 'image', 'preview.webm': 'video' }[name] || 'binary', name);
     assert.equal(file.content, undefined, name); assert.equal(file.bytes, undefined, name);
   }
   const filename = path.join(base, 'document'); await fs.writeFile(filename, fixtures['preview.pdf']);

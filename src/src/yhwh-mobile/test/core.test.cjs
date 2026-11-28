@@ -23,9 +23,9 @@ function memoryStorage() {
     appendText: async (name, text) => state.set(name, (state.get(name) || '') + text),
   };
 }
-async function fixture(storage = memoryStorage()) {
+async function fixture(storage = memoryStorage(), platform = 'android') {
   const { createMobileBridge } = await modulePromise;
-  const bridge = createMobileBridge({ storage, defaults, words, platform: 'android', verses: {}, builtinPlugins: [], clipboard: async () => {}, share: async () => {}, external: async () => {}, choose: async () => null });
+  const bridge = createMobileBridge({ storage, defaults, words, platform, verses: {}, builtinPlugins: [], clipboard: async () => {}, share: async () => {}, external: async () => {}, choose: async () => null });
   await bridge.call('bootstrap'); await bridge.call('focus:new', 'one', '/');
   return { bridge, storage, call: bridge.call };
 }
@@ -133,18 +133,21 @@ test('binary, non-UTF8, oversized and PDF documents never become editable text',
   storage.files.set('/huge.txt', { size: 17000000, modified: 1 });
   assert.equal((await call('file:read', '/huge.txt')).kind, 'binary');
 });
-test('mobile attachments delegate without reading media/workbooks; only PDF retains its preview', async () => {
+test('native media viewers stream files and other attachments still delegate', async () => {
   const { storage, call } = await fixture();
   const read = storage.read;
   storage.read = async () => { throw new Error('Attachment data should be left to the native opener.'); };
   for (const name of ['picture.svg', 'table.csv', 'table.tsv', 'book.xlsx', 'movie.mp4', 'sound.wav']) {
     await storage.write('/' + name, new TextEncoder().encode('Attachment bytes'));
     const file = await call('file:read', '/' + name);
-    assert.equal(file.kind, 'binary', name); assert.equal(file.content, undefined, name);
+    assert.equal(file.kind, { 'picture.svg': 'image', 'movie.mp4': 'video' }[name] || 'binary', name);
+    assert.equal(file.content, undefined, name); assert.equal(file.bytes, undefined, name);
   }
   storage.read = read;
   await storage.write('/preview.pdf', new TextEncoder().encode('%PDF-1.4\n'));
   assert.equal((await call('file:read', '/preview.pdf')).kind, 'pdf');
+  const browser = await fixture(storage, 'web');
+  assert.deepEqual((await browser.call('file:read', '/movie.mp4')).bytes, await read('/movie.mp4'));
 });
 test('mobile remembers manual language rules and appends explanations in plain text', async () => {
   const { ruleFile, feedbackFile } = require('../../../lib/editor-language.mjs');

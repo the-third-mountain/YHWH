@@ -101,7 +101,8 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     const resolved = await config(path);
     const rules = await storage.loadText?.(ruleFile) || '';
     const type = fileType(path, new Uint8Array(), resolved.values, '', rules);
-    const result = { ...stat, path, name: path.split('/').at(-1), ...type, config: resolved, kind: 'binary' };
+    const result = { directory: false, size: stat.size, modified: stat.modified, path, name: path.split('/').at(-1),
+      ...type, config: resolved, kind: 'binary' };
     if (type.viewer === 'image' || type.viewer === 'video') {
       result.kind = type.viewer;
       if (platform === 'web' && stat.size <= 64 * 1024 * 1024) result.bytes = await storage.read(path);

@@ -115,6 +115,9 @@ module.exports = async function checkLevels(page, screenshot) {
   await choose(80, 'samuel');
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Dave.*box/i);
+  const uzzahQuote = 'Dave. Step away from the lid. Ask Uzzah.';
+  assert.equal(await page.getByText(uzzahQuote, { exact: true }).count(), 0);
+  await checkAbout([uzzahQuote]);
   await choose(120, 'exodus');
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);

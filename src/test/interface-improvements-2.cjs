@@ -7,6 +7,16 @@ exports.pdf = async function ({ page, artifacts }) {
   await page.waitForFunction(() => document.querySelector('.pdf-page canvas')?.height > 0);
   assert.equal(await page.locator('.pdf-page').count(), 8);
   assert.ok(await scroller.evaluate(el => el.scrollHeight > el.clientHeight));
+  assert.match(await scroller.locator('.pdf-text-layer').first().textContent(), /YHWH PDF preview/);
+  if (await page.locator('#file-list').isVisible()) await page.locator('#file-list').focus();
+  await page.keyboard.press('Control+f');
+  const search = page.getByLabel('Search PDF text');
+  await search.fill('page 8'); await search.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.pdf-find output')?.textContent === '1 / 1');
+  await page.waitForFunction(() => document.querySelector('[aria-label="PDF page"]').value === '8');
+  await search.press('Escape');
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => document.querySelector('[aria-label="PDF page"]').value === '1');
 
   const titlebar = page.locator('.titlebar');
   const titlebarHeight = await titlebar.evaluate(el => el.getBoundingClientRect().height * devicePixelRatio);

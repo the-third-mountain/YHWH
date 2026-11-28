@@ -229,10 +229,18 @@ async function main() {
       assert.equal(await page.evaluate(() => window.YHWH.active().file?.path), activeDocument);
       const pdfChooser = page.waitForEvent('filechooser');
       await page.evaluate(() => window.YHWH.run('mobile-import'));
-      await (await pdfChooser).setFiles([{ name: 'scroll.pdf', mimeType: 'application/pdf', buffer: require('../../../test/viewer-fixtures.cjs')()['scroll.pdf'] }]);
-      await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Imported 1'));
-      const openingPDF = page.evaluate(() => window.YHWH.openFile('/scroll.pdf'));
-      await page.locator('[name="remember-pdf"]').check(); await page.locator('[data-pdf="preview"]').click(); await openingPDF;
+      const media = require('../../../test/viewer-fixtures.cjs')();
+      await (await pdfChooser).setFiles([
+        { name: 'preview.svg', mimeType: 'image/svg+xml', buffer: media['preview.svg'] },
+        { name: 'preview.webm', mimeType: 'video/webm', buffer: media['preview.webm'] },
+        { name: 'scroll.pdf', mimeType: 'application/pdf', buffer: media['scroll.pdf'] },
+      ]);
+      await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Imported 3'));
+      await page.evaluate(() => window.YHWH.openFile('/preview.svg'));
+      await page.waitForFunction(() => document.querySelector('.viewer-image img')?.naturalWidth === 20);
+      await page.evaluate(() => window.YHWH.openFile('/preview.webm'));
+      await page.waitForFunction(() => document.querySelector('.viewer-video video')?.readyState >= 1);
+      await page.evaluate(() => window.YHWH.openFile('/scroll.pdf'));
       assert.equal(await page.evaluate(() => window.YHWH.active().config.values.pdf_open), 'preview');
       await improvements.pdf({ page, artifacts: deviceArtifacts });
       try { await improvements.moves({ page, directory: '/', artifacts: deviceArtifacts, touch: true }); }

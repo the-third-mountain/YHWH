@@ -11,10 +11,10 @@ const nightLetters = [
   { id: 'name-look', title: 'LOOK AT IT!', textKey: 'letterNameLook', source: nameSource },
   { id: 'name-yue', title: '曰', textKey: 'letterNameYue', source: nameSource },
 ];
-function canReceiveLetter(presence, id, { now = Date.now(), inbox = true, theme = 'yhwh' } = {}) {
+function canReceiveLetter(presence, id, { now = Date.now(), inbox = true, theme = 'yhwh', interval = letterInterval } = {}) {
   return inbox && theme !== 'dawkins' && (theme !== 'nietzsche' || id === 'inspect')
     && !presence.letters.some(letter => letter.id === id)
-    && (presence.lastLetter == null || now - presence.lastLetter >= letterInterval);
+    && (interval === 0 || presence.lastLetter == null || now - presence.lastLetter >= interval);
 }
 function nextNightLetter(presence, options = {}) {
   const hour = new Date(options.now ?? Date.now()).getHours();

@@ -84,6 +84,11 @@ function nextModeLetter(state, options) {
   return modeLetters.find(letter => letter.level === options.level && canReceiveLetter(state, letter.id, options));
 }
 
+function nextPokeLetter(state, options) {
+  const requested = { ...options, interval: 0 };
+  return personalMailLevel(options.level) ? nextModeLetter(state, requested) : nextEmailLetter(state, requested);
+}
+
 function nextMisdeliveredLetter(state, options) {
   if (state.blockedYhwh || !canMisdeliver(options.level)) return;
   const now = options.now ?? Date.now();
@@ -136,4 +141,4 @@ function previewMail(level) {
   }));
 }
 
-module.exports = { primarySender, alternateSenders, actionLetters, letters, inboxLetters, emailLetters, modeLetters, songOfTheSea, midnightLetter, personalMailLevel, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };
+module.exports = { primarySender, alternateSenders, actionLetters, letters, inboxLetters, emailLetters, modeLetters, songOfTheSea, midnightLetter, personalMailLevel, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };

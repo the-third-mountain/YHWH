@@ -101,3 +101,27 @@ test('Genesis display retains mixed source spans and historical bidi encoding', 
   assert.ok(Object.values(display).some(verse => /<bdo[^>]*dir="rtl"/.test(verse.original)));
   assert.ok(Object.values(display).some(verse => /source-j/.test(verse.original) && /source-p/.test(verse.original)));
 });
+
+test('mail quotes use the manuscript source hands and point only the Priestly source', async () => {
+  const { citedVerseDisplay, verseDisplay } = require('../../../lib/verse-display.cjs');
+  const { modeLetters, previewMail } = require('../../../lib/inbox.cjs');
+  const store = createVerseStore();
+  const marks = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/;
+  const samuel = citedVerseDisplay('2 Samuel 7:12–13');
+  assert.ok(samuel.every(quote => quote.samuel && !marks.test(quote.original)));
+  assert.match(samuel.at(-1).original, /<span class="source source-dtrh hebrew"[^>]+>הוא יבנה/);
+
+  const song = modeLetters.find(letter => letter.id === 'exodus-a-door-in-the-sea');
+  assert.match(citedVerseDisplay(song.verse)[0].original, /<bdo class="source source-protoa hebrew"[^>]+>afyrh lyhwh/);
+  const blessing = previewMail('genesis').find(({ letter }) => letter.id === 'dwvd');
+  assert.equal(blessing.verse, 'Genesis 49:8–10');
+  const quotes = citedVerseDisplay(blessing.verse);
+  assert.deepEqual(quotes.map(quote => quote.reference), (await store.get(blessing.verse)).map(verse => verse.reference));
+  assert.match(quotes[0].original, /<bdo class="source source-proto hebrew"[^>]+>YHD/);
+
+  const [mixed] = await store.get('Exodus 24:15');
+  const styled = verseDisplay(mixed.id).original;
+  assert.match(styled, /<bdo class="source source-e hebrew"[^>]+>WY\]L MVH/);
+  assert.match(styled, /<span class="source source-p hebrew"[^>]+>וַיְכַס/);
+  assert.match(verseDisplay(mixed.id).originalText, /^ויעל משה אל ההר וַיְכַס/);
+});

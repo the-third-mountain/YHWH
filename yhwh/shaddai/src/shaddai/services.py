@@ -187,15 +187,71 @@ class Services:
             choices += tuple(letter["id"] for letter in self.mode_letters if letter.get("mayMisdeliver"))
         return tuple(dict.fromkeys(choices))
 
+    def mail_enabled(self):
+        return (self.config["agent"]["mail"] and self.config.library.etc
+                and self.config.yhwh.values.get("inbox") != "false")
+
+    def record_letter(self, state, candidate, level_id, now):
+        letters = state.setdefault("letters", {})
+        letter = self.letters[candidate]
+        letters[candidate] = {"read": False, "at": now, **self.mail_envelope(letter, level_id, len(letters))}
+        state["last"] = now
+
+    def poke(self, *, pressed=False, immediate=False):
+        if not pressed and self.state("inbox").get("poke_due_at") is None:
+            return "", None
+        enabled = self.mail_enabled()
+        level = self.current_level() if enabled else {}
+        level_id = level.get("id")
+        energy = level.get("energy", self.energy(self.config.yhwh.values))
+        pending = self.pending_letters(level_id, energy, ()) if enabled else ()
+        message, due = "", None
+
+        def update(state):
+            nonlocal message, due
+            now = time()
+            due = state.get("poke_due_at")
+            changed = False
+
+            def next_letter():
+                if not state.get("blocked"):
+                    return next((key for key in pending if key not in state.get("letters", {})), None)
+
+            if due is not None and now >= due and not immediate:
+                del state["poke_due_at"]
+                due, changed = None, True
+                if candidate := next_letter():
+                    self.record_letter(state, candidate, level_id, now)
+                    message = "YHWH sent you a letter."
+            if not pressed:
+                return changed
+            candidate = next_letter()
+            if candidate is None:
+                message = "No YHWH letter is available in this mode with the current Inbox settings."
+                return changed
+            if immediate:
+                state.pop("poke_due_at", None)
+                due = None
+                self.record_letter(state, candidate, level_id, now)
+                message = "YHWH sent you a letter."
+                return True
+            if due is not None:
+                message = "A letter from YHWH is already queued."
+                return changed
+            due = state["poke_due_at"] = now + 60
+            message = "YHWH will send a letter in one minute."
+            return True
+
+        self.update("inbox", update)
+        return message, due
+
     def delivery(self, key):
-        if not self.config["agent"]["mail"] or not self.config.library.etc:
+        if not self.mail_enabled():
             return
         shared_config = self.config.yhwh.active
         if not shared_config and not os.environ.get("YHWH_HOME"):
             return
         values = self.config.yhwh.values
-        if values.get("inbox") == "false":
-            return
         level = self.current_level()
         level_id = level.get("id")
         energy = level.get("energy", self.energy(values))
@@ -220,12 +276,13 @@ class Services:
                     if candidate is not None:
                         state["last_misdelivery"] = now
             if candidate is None:
-                candidate = next((letter_id for letter_id in pending if letter_id not in letters), None)
+                available = pending
+                if state.get("poke_due_at") is not None:
+                    available = (key,) if key in pending else ()
+                candidate = next((letter_id for letter_id in available if letter_id not in letters), None)
             if candidate is None:
                 return False
-            letter = self.letters[candidate]
-            letters[candidate] = {"read": False, "at": now, **self.mail_envelope(letter, level_id, len(letters))}
-            state["last"] = now
+            self.record_letter(state, candidate, level_id, now)
             return True
 
         self.update("inbox", deliver)

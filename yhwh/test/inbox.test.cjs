@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { primarySender, alternateSenders, letters, inboxLetters, emailLetters, midnightLetter, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, senderFor } = require('../lib/inbox.cjs');
+const { primarySender, alternateSenders, letters, inboxLetters, emailLetters, midnightLetter, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextPokeLetter, senderFor } = require('../lib/inbox.cjs');
 const { canReceiveLetter, letterInterval } = require('../lib/presence.cjs');
 const words = require('../etc/default/words.json');
 const at = (hour, minute = 0, day = 15) => new Date(2026, 10, day, hour, minute).getTime();
@@ -111,6 +111,21 @@ test('the emails arrive separately in source order and respect presence controls
   }
   assert.equal(nextEmailLetter(state, { now: at(16) }), undefined);
   assert.equal(state.letters[0].read, true);
+});
+
+test('a poke advances the active letter series through the ordinary cooldown', () => {
+  const now = at(12);
+  const state = { letters: [{ id: emailLetters[0].id, at: now, read: true }], lastLetter: now };
+  const genesis = { level: 'genesis', theme: 'genesis', now };
+  assert.equal(nextEmailLetter(state, genesis), undefined);
+  assert.equal(nextPokeLetter(state, genesis), emailLetters[1]);
+  for (const level of ['samuel', 'exodus']) {
+    assert.equal(nextPokeLetter(state, { ...genesis, level, theme: level }), inboxLetters.find(letter => letter.level === level));
+  }
+  assert.equal(nextPokeLetter({ ...state, blockedYhwh: true }, genesis), undefined);
+  assert.equal(nextPokeLetter(state, { ...genesis, inbox: false }), undefined);
+  assert.equal(nextPokeLetter(state, { ...genesis, level: 'dawkins', theme: 'dawkins' }), undefined);
+  assert.equal(nextPokeLetter({ ...state, letters: emailLetters }, genesis), undefined);
 });
 
 test('seedis is eligible only in the local midnight minute, once, respecting mail controls and spacing', () => {

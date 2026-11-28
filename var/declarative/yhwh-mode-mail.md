@@ -4,6 +4,8 @@ These series arrive during work in their respective modes. New Inbox mail takes 
 
 During work in Genesis, Exodus, or 曰, a Dave letter marked for accidental delivery can turn up addressed to the current reader. YHWH still tells the wrong story and can wonder aloud whose inbox he reached. The first is eligible 30 minutes after the first local letter arrives and later misdeliveries are at least 30 minutes apart. The inbox switch, sender block, and shared mail interval apply. Each letter arrives once across modes and stays in the Inbox.
 
+Mail omits the generic footer “Original fictional correspondence from YHWH.” Set a letter’s `verse` to quote a passage or range from the book. Hebrew in Samuel quotations uses the book’s David font, the source’s dark-mode ink, and consonants without niqqud. Reserve niqqud for Priestly (P) source text, including P excerpts inside a mixed-source verse. Historical hands follow the manuscript, including the Proto-Sinaitic hand in the Song of the Sea and Tel Zayit in the Blessing of Jacob. Shaddai displays the same Hebrew text and pointing using the terminal’s font.
+
 ## Samuel
 
 ### Dave. I heard that.

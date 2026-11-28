@@ -1,7 +1,6 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import display from '../../../etc/verses/genesis-display.json';
-import mailDisplay from '../../../etc/verses/mail-display.json';
+import { verseDisplay } from '../../../lib/verse-display.cjs';
 import { text } from '../../../lib/text.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import copy from '../../../etc/default/text-verses.json';
@@ -20,7 +19,7 @@ export function createVerseUI({ call, modal, notice }) {
   const unlocked = verses => { if (verses.some(verse => verse.book !== 'Genesis')) throw new Error('Only Genesis is available. The other books are still locked.'); return verses; };
   const get = reference => call('verse:get', reference).then(unlocked);
   function styled(verse, key) {
-    const markup = (display[verse.id] || mailDisplay[verse.id])?.[key];
+    const markup = verseDisplay(verse.id)?.[key];
     if (markup) return DOMPurify.sanitize(marked.parseInline(markup), { ADD_TAGS: ['bdo'] });
     return escape(key === 'original' ? verse.original.replace(hebrewMarks, '') : verse[key]);
   }

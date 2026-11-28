@@ -59,7 +59,15 @@
       <div id="reading-stack" class="reading-stack">
         <div id="center-panels" class="center-panels">
           <section class="document workspace-leaf" id="document" aria-label="Document">
-            <header class="document-toolbar"><span id="document-path"></span><div><button data-command="reload-file" title="Reload from disk" aria-label="Reload file">↻</button><button id="view-mode" data-command="choose-view-mode" title="Choose view (Ctrl+E source, Ctrl+R reading)">Source</button><button data-command="file-menu" title="File actions" aria-label="File actions">…</button></div></header>
+            <header class="document-toolbar">
+              <span id="document-path"></span>
+              <div>
+                <button type="button" data-command="poke-yhwh">Poke YHWH</button>
+                <button data-command="reload-file" title="Reload from disk" aria-label="Reload file">↻</button>
+                <button id="view-mode" data-command="choose-view-mode" title="Choose view (Ctrl+E source, Ctrl+R reading)">Source</button>
+                <button data-command="file-menu" title="File actions" aria-label="File actions">…</button>
+              </div>
+            </header>
             <div class="document-title" id="title-row" hidden><input id="file-title" aria-label="Filename" spellcheck="false"><span id="dirty-indicator"></span><button data-command="save" title="Save (Ctrl+S)" aria-label="Save file">Save</button></div>
             <div id="documents"></div>
           </section>

@@ -84,16 +84,17 @@ mobile-check: mobile-build
 	$(NODE) --test test/initial.test.cjs
 	$(NODE) --test src/yhwh-mobile/test/*.test.cjs
 	$(NODE) src/yhwh-mobile/test/ui.cjs
-android: mobile-build
-	./node_modules/.bin/cap sync android
+android: deps
+	$(NODE) bin/mobile/prepare.cjs android sync
 	./node_modules/.bin/cap open android
-android-apk: mobile-build
-	./node_modules/.bin/cap sync android
+android-apk: deps
+	$(NODE) bin/mobile/prepare.cjs android sync
 	@# When no SDK is configured on NixOS, supply JDK, SDK, and its native aapt2.
+	@# The shared UI is already freshly built, synced and verified above.
 	@if [ -f /etc/NIXOS ] && [ -z "$${ANDROID_HOME}$${ANDROID_SDK_ROOT}" ]; then \
-		cd src/yhwh-mobile/android && nix-shell ../shell.nix --run './gradlew assembleDebug'; \
+		cd src/yhwh-mobile/android && nix-shell ../shell.nix --run './gradlew assembleDebug -x :app:prepareYhwhWeb'; \
 	else \
-		cd src/yhwh-mobile/android && ./gradlew assembleDebug; \
+		cd src/yhwh-mobile/android && ./gradlew assembleDebug -x :app:prepareYhwhWeb; \
 	fi
 	cp src/yhwh-mobile/android/app/build/outputs/apk/debug/app-debug.apk var/tmp/yhwh/mobile/yhwh-debug.apk
 android-run:

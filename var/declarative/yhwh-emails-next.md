@@ -106,6 +106,8 @@ Dude. Dwvd. sound familiar
 
 https://www.youtube.com/watch?v=kAQS7BzRW_k
 
+*Genesis 49:8–10 · The Blessing of Jacob · We The Nameless*
+
 ---
 
 Josh thinking about your hipeyue're well

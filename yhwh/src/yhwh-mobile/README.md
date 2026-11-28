@@ -27,9 +27,9 @@ provide an explicit unavailable result in the app. The same rule is recorded in
 The mobile tests compare adapters against `lib/bridge-contract.cjs`; adding a
 core operation requires an explicit mobile implementation or limitation.
 
-Shared source changes are automatically included when building each app. They
-do **not** update already installed apps: rebuild, sync, compile and distribute
-a new native release. There is no over-the-air code updater or file-sync service.
+Shared source changes, including Inbox logic, letters, and attachments, are
+automatically included in the next native build. Device installations receive
+those changes when the new build is installed.
 
 ## Build and run
 
@@ -56,7 +56,8 @@ build outputs and signing secrets stay out of version control. Do not edit
 the copied JavaScript under native `assets/public` or `App/public`.
 Gradle's `preBuild` and Xcode's first build phase also rebuild and copy the
 shared UI before Run/Archive, so IDE builds inherit source changes automatically.
-The build prunes superseded chunks and fingerprinted assets before copying the UI.
+Each build produces a fresh UI tree. Native preparation verifies its files after
+Capacitor copies them.
 They require the root npm dependencies and Node on PATH (`YHWH_NODE` overrides
 the executable). After adding/upgrading native plugins, run `make mobile-sync`
 to update the native dependency projects as well.
@@ -113,7 +114,9 @@ live-reload server.
 
 If several devices are connected, select one with
 `ANDROID_SERIAL=SERIAL make android-run`, using its serial from `adb devices -l`.
-Set `ADB=/path/to/adb` to select a particular platform-tools installation.
+With no explicit serial, the only device listed as `device` is selected.
+Set `ADB=/path/to/adb` to select a particular platform-tools installation. If
+`adb` is missing from `PATH`, the target also checks the configured Android SDK.
 
 The equivalent individual steps are:
 
@@ -167,7 +170,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Editor, syntax, Markdown, formatting, themes | Shared Everforest editor with Live Preview, Source and Reading modes. The toolbar has Auto highlighting, language overrides, and Why? for explanations. Automatic detection uses filenames and file contents on mobile. Rules and feedback use the same flat files in private Library storage. Tap a link label to edit it, use Open link at cursor to follow it in Live Preview, or tap directly in Reading. |
 | Commands, tabs, settings, inbox, character copy | Shared UI; native settings and copy overrides persist privately |
 | New Human School | Menu → Commands opens the bundled offline quiz or cards in the current workspace folder. The native app uses the shared quiz view. |
-| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. The main-window ιχ checkbox reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../../var/declarative/yhwh-emails-next.md). |
+| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. **Poke YHWH** in the workspace requests one letter a minute after the first tap, or immediately in ιχ. If the OS suspends the app past the deadline, the letter arrives when the app resumes. The main-window ιχ checkbox also reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../../var/declarative/yhwh-emails-next.md). |
 | YHWH merch | About YHWH and Settings → Presence use the shared setup guides and store the two storefront URLs and checklists on this installation. Provider pages open in the platform browser. |
 | YHWH-ness and upgrade preview | Dawkins, Nietzsche, Samuel, Genesis, and Exodus are free. 曰 (Yue) is the reversible YHWH Pro preview. Yue welcomes Josh and shares his memories of Jericho and the tomb in offline chat. Samuel and Exodus receive illustrated local mail where applicable. Preview state persists on this installation. OS privilege detection and the first-root scene use the desktop host. |
 | Getting Root and LD / LM | Shared illustrated local Inbox letters. Genesis and Exodus can open the pitch in About YHWH and copy the example. Running its commands requires a Unix host with Lord installed. |

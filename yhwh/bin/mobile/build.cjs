@@ -2,9 +2,9 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const esbuild = require('esbuild');
 const { root, output } = require('../../lib/paths.cjs');
-async function build() {
-  const directory = output('mobile/ui');
-  await fs.mkdir(directory, { recursive: true });
+const ui = output('mobile/ui');
+
+async function build(directory) {
   const keys = await require('../../lib/keys.cjs').scan(path.join(root, 'etc/keys'));
   const menu = path.join(root, 'etc/folder-menu');
   const names = (await fs.readdir(menu, { withFileTypes: true })).filter(entry => entry.isFile() && entry.name.endsWith('.txt') && !entry.name.startsWith('.')).map(entry => entry.name);
@@ -13,7 +13,12 @@ async function build() {
     YHWH_BUILTIN_KEYS: JSON.stringify(keys.map(({ filename, source, ...binding }) => binding)),
     YHWH_BUILTIN_FOLDER_ACTIONS: JSON.stringify(Object.fromEntries(actions)),
   }, entryPoints: { mobile: 'src/yhwh-mobile/src/entry.js' }, bundle: true, splitting: true,
-    format: 'esm', outdir: directory, sourcemap: true, target: ['chrome110', 'safari16'], metafile: true, loader: { '.md': 'text', '.png': 'file', '.jpg': 'file', '.ttf': 'file' } });
+    format: 'esm', outdir: ui, write: false, sourcemap: true, target: ['chrome110', 'safari16'], metafile: true, loader: { '.md': 'text', '.png': 'file', '.jpg': 'file', '.ttf': 'file' } });
+  for (const file of result.outputFiles) {
+    const stagedFile = path.join(directory, path.relative(ui, file.path));
+    await fs.mkdir(path.dirname(stagedFile), { recursive: true });
+    await fs.writeFile(stagedFile, file.contents);
+  }
   await require('../viewer-assets.cjs')(directory);
   let html = await fs.readFile(path.join(root, 'etc/default/index.html'), 'utf8');
   html = html.replace('width=device-width, initial-scale=1', 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content')
@@ -27,13 +32,21 @@ async function build() {
   await fs.writeFile(path.join(directory, 'style.css'), css.replaceAll('../assets/', './assets/'));
   await fs.copyFile(path.join(root, 'etc/verses/we-the-nameless.json'), path.join(directory, 'verses.json'));
   await fs.copyFile(path.join(root, 'src/yhwh-default/plugins/hello-world/main.js'), path.join(directory, 'hello-world.js'));
-  // Capacitor copies the entire web directory. Drop old split chunks and
-  // fingerprinted assets after their replacements are in place.
-  const outputs = new Set(Object.keys(result.metafile.outputs).map(filename => path.basename(filename)));
-  const stale = (await fs.readdir(directory, { withFileTypes: true }))
-    .filter(entry => entry.isFile() && /-[A-Z0-9]{8}\.(?:(?:js|css)(?:\.map)?|png|jpg|ttf)$/.test(entry.name) && !outputs.has(entry.name));
-  await Promise.all(stale.map(entry => fs.rm(path.join(directory, entry.name), { force: true })));
-  await fs.writeFile(output('mobile/metafile.json'), JSON.stringify(result.metafile, null, 2) + '\n');
-  console.log('Built Android/iOS shared UI: ' + directory);
+  return result.metafile;
 }
-build().catch(error => { console.error(error); process.exitCode = 1; });
+
+async function main() {
+  await fs.mkdir(path.dirname(ui), { recursive: true });
+  // Capacitor copies this entire tree, including assets that esbuild does not manage.
+  const stage = await fs.mkdtemp(path.join(path.dirname(ui), '.ui-'));
+  try {
+    const metafile = await build(stage);
+    await fs.rm(ui, { recursive: true, force: true });
+    await fs.rename(stage, ui);
+    await fs.writeFile(output('mobile/metafile.json'), JSON.stringify(metafile, null, 2) + '\n');
+    console.log('Built Android/iOS shared UI: ' + ui);
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

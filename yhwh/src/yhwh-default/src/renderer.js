@@ -29,7 +29,7 @@ import { randomUUID } from '../../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../../lib/presence.cjs';
 import { ORIGIN as circusOrigin } from '../../../lib/circus.cjs';
 import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../../lib/levels.cjs';
-import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
+import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../../lib/inbox.cjs';
 import mailAttachments from '../../../lib/mode-mail-images.mjs';
 
 const bridge = window.yhwh;
@@ -608,7 +608,7 @@ async function refresh(tab = active()) {
   await Promise.all([...tab.folders].filter(([, folder]) => folder.open).map(async ([path, folder]) => {
     try { folder.entries = await call('directory:list', tab.id, path); } catch { tab.folders.delete(path); }
   }));
-  if (tab.id === activeId) { renderFiles(); applyConfig(tab.config); }
+  if (tab.id === activeId) { renderFiles(); applyConfig(tab.config); deliverPendingPoke(); }
   emit('refresh', tab);
 }
 async function navigate(directory, tab = active(), history = true, focusFiles = false) {
@@ -1827,17 +1827,23 @@ function updateInboxBadge() {
   const count = presence.letters.filter(letter => !letter.read).length;
   $('#inbox-count').textContent = count ? ` · ${count}` : '';
 }
+function mailOptions() {
+  const { id: level } = currentLevel();
+  return { now: Date.now(), inbox: active().config.values.inbox !== 'false', theme: level, level };
+}
 function receive(id, midnightOnly = false, working = Boolean(id)) {
   if (!active() || document.visibilityState !== 'visible') return;
-  const { id: level } = currentLevel();
-  const options = { now: Date.now(), inbox: active().config.values.inbox !== 'false', theme: level, level };
+  const options = mailOptions();
+  const { level } = options;
   if (startNight(presence, options.now)) savePresence();
   const personal = personalMailLevel(level);
+  // Keep the next ordered letter available for the pending poke.
+  const orderedWork = !Number.isFinite(presence.pokeDueAt);
   const misdelivered = working && !midnightOnly ? nextMisdeliveredLetter(presence, options) : undefined;
   let letter = personal ? undefined : nextMidnightLetter(presence, options);
   if (personal && !midnightOnly) {
     const reply = nextStartupLetter(presence, options);
-    letter = reply?.afterBlockMinutes !== undefined ? reply : misdelivered || (working && nextModeLetter(presence, options));
+    letter = reply?.afterBlockMinutes !== undefined ? reply : misdelivered || (orderedWork && working && nextModeLetter(presence, options));
   }
   if (!personal && !letter && !midnightOnly) {
     const startup = nextStartupLetter(presence, options);
@@ -1845,23 +1851,59 @@ function receive(id, midnightOnly = false, working = Boolean(id)) {
     const shop = id && merch.configured() && canReceiveLetter(presence, 'merch', options) && { id: 'merch', ...actionLetters.merch };
     // Keep the timed arcs ahead of work mail, including Dave's wayward letters.
     letter = startup?.afterBlockMinutes !== undefined ? startup
-      : nextNightLetter(presence, options) || startup || misdelivered || work || shop || (id && nextEmailLetter(presence, options));
+      : nextNightLetter(presence, options) || startup || misdelivered || work || shop || (orderedWork && id && nextEmailLetter(presence, options));
   }
   if (!letter || !canReceiveLetter(presence, letter.id, options)) return;
+  deliverLetter(letter, options, letter === misdelivered);
+}
+function deliverLetter(letter, { now, level }, misdelivered = false) {
   const sender = senderFor(presence, letter);
   if (!sender) return;
-  if (letter === misdelivered) presence.lastMisdelivery = options.now;
+  if (misdelivered) presence.lastMisdelivery = now;
   const envelope = deliveryFor(letter, level, presence.letters.length);
-  presence.letters.push({ id: letter.id, sender, ...envelope, read: false, at: options.now });
-  presence.lastLetter = options.now;
+  presence.letters.push({ id: letter.id, sender, ...envelope, read: false, at: now });
+  presence.lastLetter = now;
   savePresence();
   if (active().focusView === 'inbox' && !active().mailId && !active().mailPreview) renderInbox();
+}
+const pokeDelay = 60000;
+let pokeTimer;
+function deliverPendingPoke() {
+  clearTimeout(pokeTimer);
+  if (!active() || !Number.isFinite(presence.pokeDueAt)) return;
+  const options = mailOptions();
+  if (options.now < presence.pokeDueAt) {
+    pokeTimer = setTimeout(deliverPendingPoke, Math.min(pokeDelay, presence.pokeDueAt - options.now));
+    return;
+  }
+  delete presence.pokeDueAt;
+  const letter = nextPokeLetter(presence, options);
+  if (letter) deliverLetter(letter, options);
+  else savePresence();
+}
+function pokeYhwh() {
+  if (!active()) return;
+  if (!developerMode.checked) deliverPendingPoke();
+  const options = mailOptions();
+  const letter = nextPokeLetter(presence, options);
+  if (!letter) return notice('No YHWH letter is available in this mode with the current Inbox settings.');
+  if (developerMode.checked) {
+    clearTimeout(pokeTimer);
+    delete presence.pokeDueAt;
+    deliverLetter(letter, options);
+    return notice('YHWH sent you a letter.');
+  }
+  if (Number.isFinite(presence.pokeDueAt)) return notice('A letter from YHWH is already queued.');
+  presence.pokeDueAt = options.now + pokeDelay;
+  savePresence();
+  deliverPendingPoke();
+  notice('YHWH will send a letter in one minute.');
 }
 // Ordinary letters need actual use; seedis also has a visible-app midnight timer.
 function receiveOnUse(event) {
   const tab = active();
   if (tab?.focusView === 'inbox' && tab.mailPreview) return;
-  if (!event.target.closest?.('.developer-mode, [data-mail-catalog], [data-mail-preview]')) receive(undefined, false, true);
+  if (!event.target.closest?.('.developer-mode, [data-command="poke-yhwh"], [data-mail-catalog], [data-mail-preview]')) receive(undefined, false, true);
 }
 document.addEventListener('click', receiveOnUse);
 document.addEventListener('keydown', receiveOnUse);
@@ -1872,12 +1914,13 @@ function scheduleMidnightMail() {
   clearTimeout(midnightTimer);
   midnightTimer = setTimeout(() => { receive(undefined, true); scheduleMidnightMail(); }, Math.max(1, Math.min(60000, nextMidnight() - Date.now())));
 }
+function resumeMail() { deliverPendingPoke(); receive(); scheduleMidnightMail(); }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { receive(); scheduleMidnightMail(); }
+  if (document.visibilityState === 'visible') resumeMail();
   else for (const tab of tabs) flushAutosave(tab);
 });
 window.addEventListener('blur', () => { for (const tab of tabs) flushAutosave(tab); });
-window.addEventListener('focus', () => { receive(); scheduleMidnightMail(); checkExodus(); });
+window.addEventListener('focus', () => { resumeMail(); checkExodus(); });
 scheduleMidnightMail();
 function inbox() { focusView('inbox'); }
 function mailSettings() {
@@ -1921,7 +1964,8 @@ function renderMailMessage(host, letter, state, { preview = false, back }) {
   const action = !preview && letter.command ? `<p><button data-command="${letter.command}">${escape(letter.action)}</button></p>` : '';
   host.innerHTML = `<article class="mail-message" ${preview ? 'data-mail-preview' : ''}><button type="button" data-mail-back>${preview ? '← All emails' : '← Inbox'}</button><h1>${escape(title)}</h1><div class="mail-envelope"><strong>YHWH</strong><span class="mail-address">${senders.map(sender => `&lt;${escape(sender)}&gt;`).join(' or ')}</span>${recipients}${date}</div><div class="mail-body">${body}${source ? `<p><a href="${escape(source.url)}">${escape(source.label)}</a></p>` : ''}${shopLinks}</div>${attachment}${action}${sources}</article>`;
   host.querySelector('[data-mail-back]').onclick = back;
-  verseUI.hydrate(host, { citeCommentary: true, embedded: preview || Boolean(letter.level), editable: !preview });
+  const embedded = preview || Boolean(letter.level) || !/^Genesis /i.test(verse || '');
+  verseUI.hydrate(host, { citeCommentary: true, embedded, editable: !preview });
 }
 function closeMailPreview(tab) {
   tab.mailPreview = null;
@@ -2043,6 +2087,7 @@ addCommand({ id: 'focus-document', name: 'Focus document', run: () => focusView(
 addCommand({ id: 'margins', name: 'In the margins · Genesis', run: () => focusView(active().focusView === 'margins' ? 'document' : 'margins') });
 addCommand({ id: 'verses', name: 'Browse We The Nameless · chapter and verse', run: () => verseUI.browse() });
 addCommand({ id: 'inbox', name: 'Inbox · letters from YHWH', run: inbox });
+addCommand({ id: 'poke-yhwh', name: 'Poke YHWH', run: pokeYhwh });
 addCommand({ id: 'narrative', name: 'Take a walk · optional narrative', run: narrative });
 addCommand({ id: 'pause-walk', name: 'Pause the walk', run: async () => { presence.enabled = false; savePresence(); await call('settings:save', { narrative: 'false' }); await refresh(); } });
 listeners.set('open', new Set([() => { progressWalk('open'); receive('house'); }]));
@@ -2353,6 +2398,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   $('#merch-shortcut').innerHTML = merch.links();
   try { await openRequest(boot.initial); } catch (error) { notice(error.message); if (!tabs.length) await newTab(boot.home); }
   for (const opening of boot.pending) await openRequest(opening);
+  deliverPendingPoke();
   for (const [id, messages] of pendingTerminal) { if (tabs.some(tab => tab.id === id)) for (const message of messages) terminalMessage(message); }
   pendingTerminal.clear();
   // A small public surface for plugins and interactive inspection. No Node in

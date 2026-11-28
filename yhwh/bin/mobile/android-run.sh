@@ -2,7 +2,8 @@
 set -eu
 
 # GNU Make runs recursive recipes even in dry-run, question, or touch mode.
-case ${MAKEFLAGS%% *} in
+makeflags=${MAKEFLAGS-}
+case ${makeflags%% *} in
     -*) ;;
     *[nqt]*) exit 0 ;;
 esac
@@ -51,11 +52,11 @@ if [ ! -s "$apk" ]; then
     exit 1
 fi
 "$adb" -s "$serial" install -r "$apk"
-result=$("$adb" -s "$serial" shell am start -S -W -a android.intent.action.MAIN \
-    -c android.intent.category.LAUNCHER -n com.thedynamiclinker.yhwh/.MainActivity 2>&1) &&
-    printf '%s\n' "$result" | grep -q '^Status: ok[[:space:]]*$' || {
+if ! result=$("$adb" -s "$serial" shell am start -S -W -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER -n com.thedynamiclinker.yhwh/.MainActivity 2>&1) ||
+    ! printf '%s\n' "$result" | grep -q '^Status: ok[[:space:]]*$'; then
     printf '%s\n' "$result" >&2
     printf 'Android could not confirm the launch. Check adb -s %s logcat -b crash -d.\n' "$serial" >&2
     exit 1
-}
+fi
 printf '%s\n' "$result"

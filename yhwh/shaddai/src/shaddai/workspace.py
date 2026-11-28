@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import time
 from urllib.parse import unquote, urlencode, urlsplit
 from uuid import uuid4
 
@@ -147,6 +148,7 @@ class Workspace:
         self.library = config.library
         self.services = Services(config)
         self.developer_mode = self.services.state("developer-mode").get("enabled", False)
+        self.poke_timer = None
         self.fonts = ConsoleFonts()
         self.chat_pending = set()
         self.open_socket = ""
@@ -322,6 +324,7 @@ class Workspace:
 
         async def interface(address):
             self.open_socket = address
+            self.attempt(self.poke_mail)
             await app.run_async()
 
         try:
@@ -385,6 +388,7 @@ class Workspace:
             ("", " Inbox ", clickable(self.inbox)),
             ("", " [x] ιχ " if self.developer_mode else " [ ] χρ ", clickable(self.toggle_developer_mode)),
             ("", " Settings ", clickable(self.settings)),
+            ("", " Poke YHWH ", clickable(partial(self.attempt, self.poke_mail, True))),
             ("class:muted", " Need Some Help? ", clickable(self.help_worlds)),
         ])
         if world := self.browser.tree.world:
@@ -1544,6 +1548,17 @@ class Workspace:
         self.services.update("developer-mode", change)
         self.developer_mode = not self.developer_mode
 
+    def poke_mail(self, pressed=False):
+        message, due = self.services.poke(pressed=pressed, immediate=pressed and self.developer_mode)
+        if self.poke_timer is not None:
+            self.poke_timer.cancel()
+        self.poke_timer = None
+        if due is not None:
+            self.poke_timer = asyncio.get_running_loop().call_later(max(0, due - time()), self.attempt, self.poke_mail)
+        if message:
+            self.message = message
+            get_app().invalidate()
+
     def inbox(self):
         state = self.services.state("inbox")
         letters = state.get("letters", {})
@@ -2007,6 +2022,7 @@ class Workspace:
             ("preview", "Toggle source / reading", self.preview, False),
             ("follow_link", "Follow link", self.follow_link, False),
             ("inbox", "Inbox · letters from YHWH", self.inbox, True),
+            (None, "Poke YHWH", partial(self.poke_mail, True), True),
             (None, "Toggle developer mode", self.toggle_developer_mode, True),
             (None, "Need Some Help? · God / Man", self.help_worlds, True),
             (None, "Leave world", self.leave_world, True),

@@ -7,6 +7,7 @@ import email from '../../../etc/default/yhwh-emails.json';
 import modeMail from '../../../etc/default/mode-mail.json';
 import mailImages from '../../../lib/mode-mail-images.mjs';
 import { addressLetter, attachmentsFor, previewMail, type InboxLetter } from '../../../lib/inbox.cjs';
+import { citedVerseDisplay } from '../../../lib/verse-display.cjs';
 import letterCopy from '../../../etc/default/words.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../../lib/circus.cjs';
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../../lib/levels.cjs';
@@ -547,7 +548,18 @@ export default class YHWH extends Plugin {
       }
       if (message.source) this.external(el, message.source.label, message.source.url);
       const verse = preview?.verse || message.verse;
-      if (verse) el.createEl('p', { text: verse + ' · We The Nameless' });
+      if (verse) {
+        el.createEl('p', { text: verse + ' · We The Nameless' });
+        for (const quote of citedVerseDisplay(verse)) {
+          const block = el.createDiv({ cls: quote.samuel ? 'verse-block verse-samuel' : 'verse-block' });
+          const english = block.createDiv({ attr: { lang: 'en' } });
+          const hebrew = block.createDiv({ cls: 'verse-original', attr: { lang: 'he', dir: 'rtl' } });
+          await MarkdownRenderer.render(this.app, quote.english, english, '', component);
+          if (component !== reading) return;
+          await MarkdownRenderer.render(this.app, quote.original, hebrew, '', component);
+          if (component !== reading) return;
+        }
+      }
       if (message.note) el.createEl('p', { text: message.note });
     };
     modal.onClose = clear;

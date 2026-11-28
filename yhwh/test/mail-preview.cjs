@@ -31,6 +31,43 @@ module.exports = async function checkMailPreview(page) {
   assert.equal(await picker.inputValue(), 'yue');
   await page.locator('[data-preview-letter="name-yue"]').click();
   assert.match(await page.locator('.mail-address').innerText(), /yhwh@thedynamiclinker\.com.*jewvacation@gmail\.com/);
+  await page.locator('[data-mail-back]').click();
+
+  const marks = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/;
+  const open = async (level, id) => {
+    await picker.selectOption(level);
+    await page.locator(`[data-preview-letter="${id}"]`).click();
+    await page.locator('.mail-source .verse-original').first().waitFor();
+    assert.doesNotMatch(await page.locator('.mail-message').innerText(), /Original fictional correspondence from YHWH\./);
+  };
+  const checkFace = async (selector, face, color) => {
+    const run = page.locator(`.mail-source .verse-original ${selector}`).first();
+    const typography = await run.evaluate(async (element, font) => {
+      const style = getComputedStyle(element);
+      const loaded = await document.fonts.load(`16px "${font}"`, element.textContent);
+      return { family: style.fontFamily, color: style.color, direction: style.direction, loaded: loaded.length > 0 };
+    }, face);
+    assert.ok(typography.family.includes(face), typography.family);
+    assert.equal(typography.color, color);
+    assert.equal(typography.direction, 'rtl');
+    assert.equal(typography.loaded, true);
+    return run;
+  };
+  await open('samuel', 'samuel-uzzah');
+  await checkFace('.source-j', 'WTN Hebrew David', 'rgb(148, 192, 145)');
+  assert.doesNotMatch((await page.locator('.mail-source .verse-original').allTextContents()).join(''), marks);
+  await page.locator('[data-mail-back]').click();
+  await open('exodus', 'exodus-a-door-in-the-sea');
+  const song = await checkFace('bdo.source-protoa', 'WTN Proto-Sinaitic', 'rgb(181, 188, 176)');
+  assert.match(await song.textContent(), /afyrh lyhwh/);
+  await page.locator('[data-mail-back]').click();
+  await open('exodus', 'exodus-on-the-mountain');
+  assert.match(await page.locator('.mail-source .verse-original .source-p').first().textContent(), marks);
+  assert.doesNotMatch(await page.locator('.mail-source .verse-original .source-e').first().textContent(), marks);
+  await page.locator('[data-mail-back]').click();
+  await open('genesis', 'dwvd');
+  await checkFace('bdo.source-proto', 'WTN Paleo Tel Zayit', 'rgb(181, 188, 176)');
+  assert.match(await page.locator('.mail-source .verse-heading').first().innerText(), /Genesis 49:8/);
   assert.equal(await state(), before);
   await label.click();
   assert.equal(await page.locator('[data-mail-preview]').count(), 0);

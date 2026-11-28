@@ -106,6 +106,42 @@ class YhwhTTYTests(unittest.TestCase):
         self.assertEqual(received["letters"]["samuel-return-shipping"]["verse"], "Genesis 15:5")
         self.assertEqual(received["last_misdelivery"], received["last"])
 
+    def test_poke_queues_one_letter_and_developer_mode_delivers_immediately(self):
+        defaults = LAUNCHER.parents[2] / "etc/default"
+        library = self.data / "yhwh/etc/default"
+        for name in ("yhwh-emails.json", "levels.json", "mode-mail.json"):
+            (library / name).symlink_to(defaults / name)
+        put(self.user / "rc", "/\n    terminal=false\n")
+        inbox = Path(self.env["SHADDAI_PREFIX"]) / "var/inbox.json"
+        put(inbox, json.dumps({"letters": {}, "last": time()}))
+        tty = self.launch()
+        start = time()
+        self.command(tty, "Poke YHWH")
+        tty.shows("YHWH will send a letter in one minute.")
+        queued = json.loads(inbox.read_text())
+        self.assertGreaterEqual(queued["poke_due_at"], start + 60)
+        self.assertLessEqual(queued["poke_due_at"], time() + 60)
+        self.assertEqual(queued["letters"], {})
+        self.command(tty, "Poke YHWH")
+        tty.shows("A letter from YHWH is already queued.")
+        self.assertEqual(json.loads(inbox.read_text()), queued)
+
+        self.command(tty, "Toggle developer mode")
+        tty.shows("ιχ")
+        self.command(tty, "Poke YHWH")
+        tty.shows("YHWH sent you a letter.")
+        delivered = json.loads(inbox.read_text())
+        self.assertNotIn("poke_due_at", delivered)
+        self.assertEqual(list(delivered["letters"]), ["qohelet"])
+        self.assertFalse(delivered["letters"]["qohelet"]["read"])
+
+        tty.quit()
+        put(inbox, json.dumps({**delivered, "poke_due_at": time() - 1}))
+        self.launch().shows("YHWH sent you a letter.")
+        resumed = json.loads(inbox.read_text())
+        self.assertNotIn("poke_due_at", resumed)
+        self.assertEqual(len(resumed["letters"]), 2)
+
     def test_developer_inbox_previews_another_level_without_delivering(self):
         defaults = LAUNCHER.parents[2] / "etc/default"
         library = self.data / "yhwh/etc/default"

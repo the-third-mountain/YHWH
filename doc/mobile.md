@@ -1,8 +1,8 @@
 # Mobile application invariants
 
 Android and iOS are native Capacitor shells around the shared YHWH renderer,
-editor and models. Shared UI changes must flow into both mobile builds without
-being copied or separately reimplemented.
+editor and models. Shared UI, Inbox logic, letter text, and attachments flow into
+both mobile builds from the same sources as the desktop app.
 
 All new features must reach all app versions to the extent possible and
 practical. Platform-specific exceptions must be documented in
@@ -17,8 +17,8 @@ has the desktop filesystem, shell, agent executable or Bash configuration.
 Feature inheritance means rebuilding and distributing a new mobile release.
 It does not imply automatic application updates or file synchronization.
 
-`make android-apk` must build and sync the current shared UI before compiling
-and copying the debug APK to `yhwh/var/tmp/yhwh/mobile/yhwh-debug.apk`. On
+`make android-apk` builds, syncs, and verifies the current shared UI before
+compiling and copying the debug APK to `yhwh/var/tmp/yhwh/mobile/yhwh-debug.apk`. On
 NixOS it supplies the repository's mobile Nix toolchain, including native
 aapt2, when the caller has no configured SDK. A failed
 native build must fail the target before copying an APK from an earlier build.
@@ -27,6 +27,7 @@ native build must fail the target before copying an APK from an earlier build.
 building, build the current APK, install with data retained, then restart the
 app to load the new code. Each step must succeed before the next runs. Respect
 adb's `ANDROID_SERIAL` selection and keep that device for install and launch.
+With no explicit serial, select the sole online authorized device.
 This workflow needs no Android Studio, emulator or store account. It must not
 uninstall the app or clear the phone's workspace to deploy an update.
 

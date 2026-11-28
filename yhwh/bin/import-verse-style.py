@@ -3,8 +3,8 @@
 Usage: python3 bin/import-verse-style.py '/path/to/We The Nameless'
 Plain text and original TeX remain in the verse library; this is display data.
 """
-import importlib.util
 import html
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -54,7 +54,7 @@ def strip_unpointed_runs(markup):
     pointed = []
     output = []
     for token in re.split(r'(<[^>]+>)', markup):
-        if token.startswith('<span '):
+        if token == '<span>' or token.startswith('<span '):
             pointed.append('class="source source-p hebrew"' in token or bool(pointed and pointed[-1]))
         elif token == '</span>' and pointed:
             pointed.pop()
@@ -71,6 +71,10 @@ def display(verse):
     style = {key: book.tex_to_markdown(verse['tex'][key], compact=True) for key in ('original', 'english')}
     # Inline Hebrew outside an hP source follows the same consonantal policy.
     style['original'] = strip_unpointed_runs(style['original'])
+    # TeX suppresses the line break between the narrator and the song.
+    if verse['book'] == 'Exodus' and verse['chapter'] == '15':
+        style = {key: re.sub(r'</span>(?=<(?:span|bdo) class="source source-protoa )', '</span> ', value)
+                 for key, value in style.items()}
     return style
 
 

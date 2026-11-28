@@ -1,7 +1,7 @@
 # Shaddai
 
-Open a directory or text file in a terminal workspace with a file browser,
-editor, and shell. Press F1 for help or Ctrl+P for commands.
+Open a directory or file in a terminal workspace with a file browser, editor,
+shell, and media playback. Press F1 for help or Ctrl+P for commands.
 
 From the repository root, use `make tty-build`, `make tty-check`, or
 `make tty OPEN=PATH`. From the Shaddai directory, use:
@@ -29,6 +29,17 @@ Font changes on a Linux virtual console use `setfont` from kbd. Shaddai reads
 YHWH profiles and keys from its shared prefixes. Shaddai-specific settings
 live in `~/.config/shaddai/etc/config.toml` by default. Use **Configuration
 paths** in Settings to see which paths the workspace reads.
+
+## Images and video
+
+Install `mpv` with terminal video output and put it on `PATH`. Press Enter on an
+image or video in Files, use `:open PATH`, or launch `shaddai PATH` directly. Media
+opens in the same terminal on a Linux virtual console or in a terminal emulator.
+The console uses colored character cells. Kitty and Ghostty can display pixels
+when mpv supports their graphics protocol.
+
+Press **Space** to pause or resume video and **Left** or **Right** to seek. Press
+**q** to return to the workspace. A still image stays open until you close it.
 
 ## Editor keys
 

@@ -18,9 +18,9 @@ def main(argv: list[str] | None = None) -> int:
         print("yhwh-tty — Shaddai, the terminal workspace")
         return 0
 
-    parser = argparse.ArgumentParser(prog="shaddai", description="A terminal workspace for text files.")
+    parser = argparse.ArgumentParser(prog="shaddai", description="A terminal workspace for files, images, and video.")
     parser.add_argument("path", nargs="?", type=Path,
-                        help="directory or text file to open")
+                        help="directory or file to open")
     parser.add_argument("--launcher", action="store_true", help="start in the configured default directory")
     parser.add_argument("--prefix", type=Path, help="directory for configuration and state")
     parser.add_argument("--doctor", action="store_true", help="check startup without opening the workspace")

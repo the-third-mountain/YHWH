@@ -13,6 +13,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.mouse_events import MouseEventType
 
 from .files import Document, FileTree, copy_path, move_path
+from .media import media_kind
 
 
 def label(text):
@@ -226,10 +227,13 @@ class Browser:
             else:
                 info = physical.stat()
                 fragments.append(("class:muted", f" {info.st_size:,} bytes   {stat.filemode(info.st_mode)}\n\n"))
-                lines = Document.sample(physical).splitlines()[:80]
-                for line in lines:
-                    style = "class:heading" if path.suffix.lower() in (".md", ".markdown") and line.startswith("#") else ""
-                    fragments.append((style, f" {label(line.expandtabs(4))}\n"))
+                if kind := media_kind(physical):
+                    fragments.append(("class:muted", " Enter to view image" if kind == "image" else " Enter to play video"))
+                else:
+                    lines = Document.sample(physical).splitlines()[:80]
+                    for line in lines:
+                        style = "class:heading" if path.suffix.lower() in (".md", ".markdown") and line.startswith("#") else ""
+                        fragments.append((style, f" {label(line.expandtabs(4))}\n"))
         except (OSError, ValueError) as error:
             fragments.append(("class:muted", f" {label(error)}"))
         self.preview_cache = path, fragments

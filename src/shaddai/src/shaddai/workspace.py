@@ -1,5 +1,6 @@
 """The file browser, document tabs, and shell tabs share one workspace."""
 
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import partial
 import asyncio
@@ -9,6 +10,7 @@ from random import choice
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -16,7 +18,7 @@ from time import time
 from urllib.parse import unquote, urlencode, urlsplit
 from uuid import uuid4
 
-from prompt_toolkit.application import Application, get_app, run_in_terminal, set_app
+from prompt_toolkit.application import Application, get_app, in_terminal, run_in_terminal, set_app
 from prompt_toolkit.clipboard import ClipboardData
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.completion import FuzzyCompleter, WordCompleter
@@ -44,6 +46,7 @@ from .browser import Browser, clickable, label
 from .config import Config, DEFAULTS, EDITOR_MODES, atomic_write
 from .files import BinaryFile, Document, fuzzy
 from .fonts import ConsoleFonts
+from .media import media_kind, player_command
 from .navigation import serve_paths
 from .terminal import Shell, TerminalControl
 from .services import SENDER, WALK, Services, address_letter, web_links
@@ -147,13 +150,26 @@ class Workspace:
         self.fonts = ConsoleFonts()
         self.chat_pending = set()
         self.open_socket = ""
+        self.startup_media = None
+        self.media_playing = False
+        document = Document()
+        if file:
+            if media_kind(file):
+                self.startup_media = file
+            else:
+                try:
+                    document = self.load(file)
+                except (BinaryFile, UnicodeDecodeError):
+                    if not media_kind(file, inspect_contents=True):
+                        raise
+                    self.startup_media = file
         self.browser = Browser(root, config["files"], self)
         self.tree_width = config["ui"]["tree_width"]
         self.terminal_height = config["ui"]["terminal_height"]
         self.tree_visible = config["ui"]["tree_visible"]
         self.terminal_visible = config["ui"]["terminal_visible"]
         self.zoom = None
-        self.upper_pane = "editor" if file or not self.tree_visible else "files"
+        self.upper_pane = "editor" if document.path or not self.tree_visible else "files"
         self.pane = "terminal" if self.terminal_visible and not file and config.yhwh.values.get("shell_first") == "true" else self.upper_pane
         self.columns, self.rows = 80, 24
         self.message = next(iter(config.yhwh.warnings), "")
@@ -174,7 +190,7 @@ class Workspace:
         self.reading = False
         self.reader = TextArea(read_only=True, wrap_lines=Condition(lambda: self.reader_wrap),
                                scrollbar=True, lexer=MarkdownLexer())
-        self.add_tab(self.load(file) if file else Document())
+        self.add_tab(document)
         if file:
             self.browser.tree.reveal(file)
         self.answer = TextArea(height=1, multiline=False, prompt=lambda: f" {self.question} › ",
@@ -321,7 +337,7 @@ class Workspace:
         async def interface(address):
             self.open_socket = address
             self.attempt(self.poke_mail)
-            await app.run_async()
+            await app.run_async(pre_run=partial(self.open_media, self.startup_media) if self.startup_media else None)
 
         try:
             with set_app(app):
@@ -714,12 +730,12 @@ class Workspace:
         physical = self.browser.physical(path)
         if physical.is_dir():
             return self.browser.navigate(path)
-        if physical.is_file() and physical.suffix.lower() in {
-            ".pdf", ".csv", ".tsv", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
-            ".mp3", ".mp4", ".wav", ".webm", ".ods", ".xlsx", ".docx", ".odt",
-        }:
-            self.attempt(self.external, physical)
-            return True
+        if physical.is_file():
+            if media_kind(physical):
+                return self.open_media(physical)
+            if physical.suffix.lower() in {".pdf", ".csv", ".tsv", ".mp3", ".wav", ".ods", ".xlsx", ".docx", ".odt"}:
+                self.attempt(self.external, physical)
+                return True
         for index, tab in enumerate(self.tabs):
             if tab.document.path == physical:
                 self.switch_tab(index)
@@ -727,6 +743,8 @@ class Workspace:
         try:
             document = self.load(physical)
         except (UnicodeDecodeError, BinaryFile):
+            if media_kind(physical, inspect_contents=True):
+                return self.open_media(physical)
             self.attempt(self.external, physical)
             return True
         except (OSError, ValueError) as error:
@@ -749,6 +767,8 @@ class Workspace:
             raise FileNotFoundError(path)
         if self.answer_action is not None:
             raise ValueError("Finish the open workspace prompt and retry.")
+        if self.media_playing:
+            raise OSError("Close the media player before opening another path.")
         index = next((i for i, tab in enumerate(self.tabs) if tab.identifier == identifier), None)
         if index is None:
             self.new_tab()
@@ -1154,6 +1174,51 @@ class Workspace:
                 self.message = str(error) or "Cancelled"
 
         run_in_terminal(run)
+
+    def open_media(self, path):
+        if self.media_playing:
+            self.message = "Close the media player before opening another file."
+            return False
+        environment = {**self.config.yhwh.environment,
+                       "TERM": "linux" if self.fonts.console else os.environ.get("TERM", ""),
+                       "COLORTERM": os.environ.get("COLORTERM", "")}
+        for variable in ("DISPLAY", "WAYLAND_DISPLAY"):
+            environment.pop(variable, None)
+        try:
+            command = player_command(path, environment)
+        except OSError as error:
+            self.message = str(error)
+            return False
+
+        app = get_app()
+        self.media_playing = True
+
+        async def play():
+            try:
+                async with in_terminal():
+                    player = await asyncio.create_subprocess_exec(*command, env=environment)
+                    try:
+                        status = await player.wait()
+                        if status not in (0, -signal.SIGINT, 130):
+                            self.message = f"Could not play {path.name} (mpv exited {status})."
+                    finally:
+                        if player.returncode is None:
+                            with suppress(ProcessLookupError):
+                                player.terminate()
+                            try:
+                                await asyncio.wait_for(player.wait(), 2)
+                            except TimeoutError:
+                                with suppress(ProcessLookupError):
+                                    player.kill()
+                                await player.wait()
+            except OSError as error:
+                self.message = str(error)
+            finally:
+                self.media_playing = False
+                app.invalidate()
+
+        app.create_background_task(play())
+        return True
 
     def universe_command(self, *args):
         executable = self.config.library.command or self.library.command

@@ -1,4 +1,5 @@
 import errno
+import json
 import os
 from pathlib import Path
 import pty
@@ -114,6 +115,69 @@ class WorkspaceTests(unittest.TestCase):
         tty = WorkspaceTTY(root, terminal_type, env={'EDITOR': editor})
         self.addCleanup(tty.close)
         return root, tty
+
+    def media_workspace(self, filename, terminal, *, direct=False):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        tools = root / ".bin"
+        tools.mkdir()
+        player = tools / "mpv"
+        player.write_text(f"#!{sys.executable}\n" + """
+import json
+import os
+from pathlib import Path
+import sys
+import termios
+
+Path("playback.json").write_text(json.dumps({
+    "args": sys.argv[1:],
+    "same_tty": os.ttyname(0) == os.ttyname(1),
+    "size": termios.tcgetwinsize(1),
+    "TERM": os.environ["TERM"],
+    "display": os.environ.get("DISPLAY"),
+    "wayland": os.environ.get("WAYLAND_DISPLAY"),
+}))
+print("Terminal media playing", flush=True)
+input()
+""")
+        player.chmod(0o755)
+        path = root / filename
+        path.write_bytes(b"\0")
+        tty = WorkspaceTTY(root, terminal, args=[path] if direct else None, env={
+            "PATH": str(tools) + os.pathsep + os.environ["PATH"],
+            "DISPLAY": ":777",
+            "WAYLAND_DISPLAY": "wayland-test",
+            "YHWH_OPENER": "/no-desktop-opener",
+        })
+        self.addCleanup(tty.close)
+        return path, tty
+
+    def assert_terminal_playback(self, path, tty, term, output):
+        tty.shows("Terminal media playing")
+        playback = json.loads((path.parent / "playback.json").read_text())
+        self.assertTrue(playback["same_tty"])
+        self.assertEqual(playback["size"], [30, 110])
+        self.assertEqual(playback["TERM"], term)
+        self.assertIsNone(playback["display"])
+        self.assertIsNone(playback["wayland"])
+        self.assertIn(output, playback["args"])
+        self.assertEqual(playback["args"][-2:], ["--", str(path)])
+        before_quit = len(tty.output)
+        tty.send(b"q\r")
+        tty.wait_for(lambda lines: any("Shaddai" in line for line in lines)
+                     and b"Shaddai" in tty.output[before_quit:])
+        tty.quit()
+
+    def test_media_path_on_launch_plays_in_the_linux_terminal(self):
+        path, tty = self.media_workspace("-still image.PNG", "linux", direct=True)
+        self.assert_terminal_playback(path, tty, "linux", "--vo=tct")
+
+    def test_files_plays_video_in_the_desktop_terminal(self):
+        path, tty = self.media_workspace("sample.MKV", "xterm-ghostty")
+        tty.shows("sample.MKV")
+        tty.send(b"j\r")
+        self.assert_terminal_playback(path, tty, "xterm-ghostty", "--vo=kitty,tct")
 
     def test_vim_respects_editor_and_leaves_workspace_shortcuts_available(self):
         root, tty = self.start(editor="/usr/bin/nvim -f")

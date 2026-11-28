@@ -16,6 +16,18 @@ zle -N __yhwh_update_anchor
 bindkey -M emacs '^[[277~' __yhwh_update_anchor
 bindkey -M viins '^[[277~' __yhwh_update_anchor
 bindkey -M vicmd '^[[277~' __yhwh_update_anchor
+if [[ -n ${YHWH_NAVIGATION_FILE:-} ]]; then
+    __yhwh_zle_navigate() {
+        BUFFER=''
+        __yhwh_navigate || :
+        zle accept-line
+    }
+    zle -N __yhwh_zle_navigate
+    for __yhwh_map in emacs viins vicmd; do
+        bindkey -M "$__yhwh_map" '^[[278~' __yhwh_zle_navigate
+    done
+    unset __yhwh_map
+fi
 autoload -Uz add-zsh-hook
 add-zsh-hook chpwd __yhwh_cd_hook
 add-zsh-hook precmd __yhwh_prompt

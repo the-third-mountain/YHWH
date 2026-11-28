@@ -97,6 +97,11 @@ class Shell:
         name = os.path.basename(command)
         self.hooked = not native and bool(argv or (startup and name in ("bash", "zsh", "sh", "dash", "ash", "ksh")))
         self.read_line_hook = name in ("bash", "zsh")
+        self.navigation_file = None
+        if startup and not argv and self.read_line_hook and (anchor := self.environment.get("YHWH_TAB_ANCHOR")):
+            self.navigation_file = Path(anchor).with_name(f"cd-{number}")
+            self.navigation_key = "\x1b[278~\x1b[279~" if name == "bash" else "\x1b[278~"
+            self.environment = {**self.environment, "YHWH_NAVIGATION_FILE": str(self.navigation_file)}
         if startup and name == "bash":
             self.argv[1:1] = ["--rcfile", str(startup / "bashrc")]
         elif startup and name == "zsh":
@@ -278,6 +283,12 @@ class Shell:
         if anchor is not None and anchor != self.anchor:
             command = "__yhwh_set_at " + quote(anchor)
         elif self.navigation is not None:
+            if self.navigation_file:
+                self.navigation_file.write_bytes(os.fsencode(self.navigation) + b"\0")
+                self.navigation = None
+                self.ready = False
+                self.write(self.navigation_key)
+                return
             command = "cd -- " + quote(self.navigation)
             self.navigation = None
         elif self.commands:
@@ -314,6 +325,8 @@ class Shell:
         self.disconnect()
         if self.startup:
             self.startup.cleanup()
+        if self.navigation_file:
+            self.navigation_file.unlink(missing_ok=True)
 
     def write(self, data):
         if self.fd is not None:

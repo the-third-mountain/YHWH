@@ -118,6 +118,7 @@ async function scopedSettings(filename, directory, name, target, base, env, file
 async function resolveConfig(target, options = {}) {
   target = path.resolve(target);
   const values = { ...defaults, keys_directory: 'etc/keys', bashrc_file: 'etc/bashrc', completions_directory: 'lib/bash/completions' }, origins = {}, files = [], warnings = [];
+  if (options.terminalFontSize) values.terminal_font_size = options.terminalFontSize;
   let environment = { ...process.env, ...options.env };
   const locations = await configLocations(target, options);
   for (const { directory, base } of locations) {

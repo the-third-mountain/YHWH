@@ -75,7 +75,14 @@ export class Navigator extends ItemView {
         return;
       }
       if (event.key === 'Enter' && target.closest('button:not([data-index])')) return;
-      if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && target.tagName !== 'INPUT') ||
+      const row = target.closest('.yhwh-file-row')?.querySelector<HTMLElement>('[data-index]');
+      if (row?.dataset.index !== undefined) this.index = Number(row.dataset.index);
+      const folder = this.visible[this.index];
+      if (event.key === 'ArrowLeft' && target.closest('.yhwh-files') && !event.altKey && !event.ctrlKey && !event.metaKey &&
+          folder instanceof TFolder && this.expanded.delete(folder.path)) {
+        event.preventDefault(); this.clickedFolder = undefined; this.render(); return;
+      }
+      if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && !event.repeat && target.tagName !== 'INPUT') ||
         (event.key === 'Backspace' && target.tagName !== 'INPUT')) {
         event.preventDefault(); this.plugin.run(() => this.plugin.go(parent(this.plugin.folder))); return;
       }

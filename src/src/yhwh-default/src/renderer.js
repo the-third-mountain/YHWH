@@ -247,7 +247,13 @@ async function newTab(directory = active()?.cwd || boot.home, guest) {
 function createTerminal(tab, id = randomUUID(), guest = false) {
   const element = document.createElement('div'); element.className = 'terminal-session';
   tab.terminalElement.append(element);
-  const terminal = new Terminal({ cursorBlink: true, fontFamily: ui("-dejavu-sans-mono-monospace"), fontSize: 15, scrollback: 5000, theme: { background: '#131317', foreground: '#d4d0da', cursor: '#b7a1ef', selectionBackground: '#5c447977' } });
+  const appearance = boot.terminalAppearance;
+  const terminal = new Terminal({
+    cursorBlink: true, fontFamily: ui("-dejavu-sans-mono-monospace"), scrollback: 5000,
+    ...appearance?.options,
+    fontSize: terminalFontSize(tab.config),
+    theme: { background: '#131317', foreground: '#d4d0da', cursor: '#b7a1ef', selectionBackground: '#5c447977', ...appearance?.theme },
+  });
   const fit = new FitAddon(); terminal.loadAddon(fit); terminal.open(element);
   const session = { id, terminal, fit, element, cwd: tab.cwd, guest };
   terminal.onData(data => bridge.terminal('write', { id, data }));
@@ -576,6 +582,9 @@ async function checkExodus() {
   } catch (error) { notice(error.message); }
   finally { exodusChecking = false; }
 }
+function terminalFontSize(config) {
+  return Math.max(12, Math.min(28, Number(config.values.terminal_font_size) || 15));
+}
 function applyConfig(config) {
   const values = config.values, style = document.documentElement.style;
   const sizes = active()?.panelSizes || {};
@@ -584,7 +593,7 @@ function applyConfig(config) {
   else style.removeProperty('--editor-font');
   if (sizes.sidebar_width) style.setProperty('--drawer-width', `${sizes.sidebar_width}px`);
   else style.removeProperty('--drawer-width');
-  for (const tab of tabs) for (const session of tab.terminals) session.terminal.options.fontSize = Math.max(12, Math.min(28, Number(tab.config.values.terminal_font_size) || 15));
+  for (const tab of tabs) for (const session of tab.terminals) session.terminal.options.fontSize = terminalFontSize(tab.config);
   const energy = currentEnergy(config), level = levelAt(energy);
   const levelChanged = document.body.dataset.level !== level.id;
   document.body.dataset.level = level.id;
@@ -750,8 +759,7 @@ async function pdfAction(file) {
 }
 async function openFile(filename, tab = active(), options = {}) {
   if (options.external) { await call('file:external', filename); return true; }
-  const generation = tab.openGeneration = (tab.openGeneration || 0) + 1;
-  const current = () => tab.openGeneration === generation && tabs.includes(tab);
+  let current = beginFileOpen(tab);
   const file = await call('file:read', filename);
   if (!current()) return false;
   if (tab.file?.path === file.path && !options.reload) {
@@ -762,10 +770,14 @@ async function openFile(filename, tab = active(), options = {}) {
   const action = file.kind === 'text' ? 'preview' : file.kind === 'pdf' ? await pdfAction(file) : 'external';
   if (action === 'cancel') return false;
   if (action === 'external') { await call('file:external', file.path); return true; }
-  if (!current() || !await mayReplace(tab) || !current()) return false;
-  if (options.reload) Object.assign(file, await call('file:read', filename));
   if (!current()) return false;
   const filenameParent = parent(file.path);
+  if (options.newTab) {
+    tab = await newTab(filenameParent);
+    current = beginFileOpen(tab);
+  } else if (!await mayReplace(tab) || !current()) return false;
+  if (options.reload) Object.assign(file, await call('file:read', filename));
+  if (!current()) return false;
   if (!options.keepDirectory && filenameParent !== tab.cwd) await navigate(filenameParent, tab);
   if (!current()) return false;
   const previous = options.reload && tab.file?.path === file.path ? tab.file : null;
@@ -812,6 +824,10 @@ async function openFile(filename, tab = active(), options = {}) {
     else focusCurrent(tab);
   }
   emit('open', file); return true;
+}
+function beginFileOpen(tab) {
+  const generation = tab.openGeneration = (tab.openGeneration || 0) + 1;
+  return () => tab.openGeneration === generation && tabs.includes(tab);
 }
 function scheduleAutosave(tab) {
   clearTimeout(tab.autosaveTimer);
@@ -1250,6 +1266,7 @@ function settings() {
         if (data.lord_source === (values.lord_source || '')) delete data.lord_source;
       }
       for (const [key, min, max] of [['ui_font_size',14,24], ['font_size',12,36], ['terminal_font_size',12,28], ['panel_resize_pixels',1,500]]) if (!Number.isFinite(Number(data[key])) || Number(data[key]) < min || Number(data[key]) > max) throw new Error(`${key} must be between ${min} and ${max}.`);
+      if (boot.terminalAppearance?.fontSize && !tab.config.origins.terminal_font_size && data.terminal_font_size === values.terminal_font_size) delete data.terminal_font_size;
       temporaryEnergy = undefined;
       if (startDirectory !== (boot.defaultDirectory || '')) {
         if (scope === '/') data.default_directory = startDirectory;
@@ -1782,7 +1799,7 @@ const definitions = [
   ...['sinai', 'horeb'].map(name => [`edit-${name}`, ui('edit-feature-copy'), '', async () => { const library = await call('world:books', name); $('#dialog').close(); await openFile(library.filename, await newTab()); }]),
   ['edit-help-copy', ui('edit-feature-copy'), '', () => { $('#dialog').close(); return newTab().then(tab => openFile(join(boot.root, '../../etc/default/words.json'), tab)); }],
   ['leave-world', ui('return-files'), '', async () => { Object.assign(active(), await call('world:leave', active().id)); active().history = [active().cwd]; active().historyIndex = 0; $('#dialog').close(); update(); }],
-  ['files-select-all', 'Select all files', '', () => { active().selected = new Set(active().entries.map(entry => entry.path)); renderFiles(); }],
+  ['files-select-all', 'Select all files', '', selectAllFiles],
   ['files-view-icons', 'Files: Icon view', 'Ctrl+1', () => setFilesView('icons')],
   ['files-view-list', 'Files: List view', 'Ctrl+2', () => setFilesView('list')],
   ['files-copy', 'Copy files', '', () => { clipboardFiles = { paths: selectedPaths(), cut: false }; }],
@@ -2298,9 +2315,33 @@ $('#tabs').addEventListener('drop', event => {
   if (from >= 0 && to >= 0) { tabs.splice(to, 0, tabs.splice(from, 1)[0]); tabTitles(); }
 });
 let pdfClickTimer;
+function selectAllFiles() {
+  clearTimeout(pdfClickTimer);
+  const tab = active();
+  tab.clickedDirectory = null;
+  const rows = $('#file-list').querySelectorAll('[data-path][data-parent="false"]');
+  tab.selected = new Set(Array.from(rows, row => row.dataset.path));
+  renderFiles();
+}
 function openFileRow(row, tab = active()) {
   return row.dataset.directory === 'true' ? navigateFiles(row.dataset.path, tab)
     : openFile(row.dataset.path, tab, { keepDirectory: true });
+}
+async function openFileSelection(rows, tab) {
+  if (tab.openingSelection || !rows.length) return;
+  if (rows.length === 1) return openFileRow(rows[0], tab);
+  tab.openingSelection = true;
+  const failures = [];
+  try {
+    for (const { dataset: { path, directory, parent } } of rows) {
+      if (parent === 'true') continue;
+      try {
+        if (directory === 'true') await newTab(path);
+        else await openFile(path, tab, { newTab: true });
+      } catch (error) { failures.push(`${basename(path)}: ${error.message}`); }
+    }
+  } finally { tab.openingSelection = false; }
+  if (failures.length) throw new Error(failures.join('\n'));
 }
 $('#file-list').onclick = event => {
   if (event.button !== 0) return;
@@ -2391,20 +2432,26 @@ $('#file-list').onkeydown = event => {
   if (event.target.closest('button') && ['Enter', ' '].includes(event.key)) return;
   const rows = [...$('#file-list').querySelectorAll('[data-path]')], tab = active();
   const current = rows.findIndex(row => tab.selected.has(row.dataset.path));
+  const row = event.target.closest('[data-path]') || rows[current];
   const control = event.ctrlKey || event.metaKey;
   const icons = tab.filesView === 'icons';
   const vertical = ['ArrowDown', 'ArrowUp'].includes(event.key);
   let action, selection;
   if (event.key === 'ArrowRight' && event.shiftKey && rows[current]?.dataset.directory === 'true' && rows[current].dataset.parent !== 'true') action = () => toggleFolder(rows[current], true);
-  else if (event.key === 'ArrowLeft' && event.shiftKey && rows[current]?.getAttribute('aria-expanded') === 'true') action = () => toggleFolder(rows[current], false);
+  else if (event.key === 'ArrowLeft' && !event.altKey && !control && tab.folders.get(row?.dataset.path)?.open) action = () => toggleFolder(row, false);
   else if (event.key === 'Home') selection = rows[0];
   else if (event.key === 'End') selection = rows.at(-1);
   else if (vertical && icons) selection = iconRowStep(rows, current, event.key === 'ArrowDown' ? 1 : -1);
   else if (vertical || (icons && ['ArrowLeft', 'ArrowRight'].includes(event.key))) {
     const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1;
     selection = rows[Math.max(0, Math.min(rows.length - 1, current + step))];
-  } else if (event.key === 'Backspace' || event.key === 'ArrowLeft') action = () => navigateFiles(parent(tab.cwd));
-  else if (event.key === 'Enter' || event.key === 'ArrowRight') { const row = rows[current]; if (row) action = () => openFileRow(row, tab); }
+  } else if (event.key === 'Backspace' || (event.key === 'ArrowLeft' && !event.repeat)) action = () => navigateFiles(parent(tab.cwd));
+  else if (event.key === 'Enter') {
+    clearTimeout(pdfClickTimer);
+    if (!event.repeat) action = () => openFileSelection(rows.filter(row => tab.selected.has(row.dataset.path)), tab);
+  } else if (event.key === 'ArrowRight') {
+    if (rows[current]) action = () => openFileRow(rows[current], tab);
+  }
   else if (!control && !event.altKey && event.key.length === 1) {
     typeAhead += event.key.toLowerCase(); clearTimeout(typeTimer); typeTimer = setTimeout(() => typeAhead = '', 700);
     selection = rows.find(row => row.querySelector('.file-name').textContent.toLowerCase().startsWith(typeAhead));
@@ -2515,6 +2562,7 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
 
 (async () => {
   boot = await call('bootstrap'); words = boot.words; $('#higher-help').textContent = words.helpButton;
+  if (boot.terminalAppearance?.theme.background) $('#terminals').style.backgroundColor = boot.terminalAppearance.theme.background;
   installNHS(pluginAPI());
   $('#merch-shortcut').innerHTML = merch.links();
   try { await openRequest(boot.initial); } catch (error) { notice(error.message); if (!tabs.length) await newTab(boot.home); }

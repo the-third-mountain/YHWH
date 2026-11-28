@@ -16,6 +16,9 @@ Safe areas, portrait/landscape layouts and keyboard viewport changes are handled
 Tap **Shell** to open the [Initial](../../../../doc/initial.md). The programmable shell supports typed commands, on-screen gestures, Unicode Letters, reusable Logos, a draggable 5×5 script grid,
 versioned rc/script files and live or fixed graphical file tabs. Desktop and
 Three share the shell and can switch to it from the terminal header.
+Files also shares the desktop keyboard behavior, including Left to fold an
+open directory. Ghostty appearance and host shell synchronization apply to
+desktop PTYs. On mobile the Shell button opens the Initial.
 
 ## Feature inheritance is required
 

@@ -19,8 +19,17 @@ function cd {
 }
 function @-set { cwat "$@"; }
 
+# Accept an empty line after the change so Bash expands the user's new prompt.
+__yhwh_readline_navigate() {
+    READLINE_LINE='' READLINE_POINT=0
+    __yhwh_navigate || :
+}
 for __yhwh_map in emacs-standard vi-insert vi-command; do
     bind -m "$__yhwh_map" -x '"\e[277~":__yhwh_update_anchor'
+    if [[ -n ${YHWH_NAVIGATION_FILE:-} ]]; then
+        bind -m "$__yhwh_map" -x '"\e[278~":__yhwh_readline_navigate'
+        bind -m "$__yhwh_map" '"\e[279~":accept-line'
+    fi
 done
 unset __yhwh_map
 _yhwh_un() { COMPREPLY=($(compgen -W 'new cd go ls providers open switch close dn up @ clone export path list' -- "${COMP_WORDS[COMP_CWORD]}")); }

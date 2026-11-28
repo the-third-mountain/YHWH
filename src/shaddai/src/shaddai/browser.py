@@ -163,6 +163,12 @@ class Browser:
                 self.tree.expanded.symmetric_difference_update({path})
                 self.refresh()
 
+    def left(self):
+        if self.selected in self.tree.expanded:
+            self.expand()
+        else:
+            self.navigate(self.cwd.parent)
+
     def select(self, index):
         self.last_click = None
         self.tree.selected = max(0, min(index, len(self.tree.rows) - 1))
@@ -242,7 +248,8 @@ class Browser:
         bind("pagedown", lambda: self.select(self.tree.selected + 12))
         bind("home g", lambda: self.select(0))
         bind("end G", lambda: self.select(len(self.tree.rows) - 1))
-        bind("left h backspace", lambda: self.navigate(self.cwd.parent))
+        bind("left h", self.left)
+        bind("backspace", lambda: self.navigate(self.cwd.parent))
         bind("right l enter", self.open)
         bind(":", self.workspace.command_line)
         bind("space", self.expand)

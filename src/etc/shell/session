@@ -96,6 +96,16 @@ __yhwh_cd() {
     esac
 }
 
+# The terminal controller writes a NUL-terminated directory to this session's
+# request file and wakes the shell through its line editor at the next prompt.
+__yhwh_navigate() {
+    local directory
+    [ -f "${YHWH_NAVIGATION_FILE:-}" ] || return 0
+    IFS= read -r -d '' directory < "$YHWH_NAVIGATION_FILE" || return 0
+    command rm -f -- "$YHWH_NAVIGATION_FILE"
+    \cd -- "$directory"
+}
+
 __yhwh_expand_at() {
     case $1 in
         @|@/*) printf '%s.' "$YHWH_CWAT${1#@}" ;;

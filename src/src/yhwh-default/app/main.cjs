@@ -21,6 +21,7 @@ const folderMenu = require('./folder-menu.cjs');
 const universes = require('../../../lib/universes.cjs');
 const { universeName } = require('../../../lib/universe-seeds.cjs');
 const { firstRoot } = require('./exodus.cjs');
+const { ghosttyAppearance } = require('./terminal-appearance.cjs');
 
 const root = path.join(__dirname, '..');
 const worlds = require('./worlds.cjs');
@@ -358,6 +359,8 @@ async function launch() {
   await fs.mkdir(profile, { recursive: true });
   await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(userDirectory(), name), { recursive: true })));
   if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(error => process.stderr.write(`yhwh: ${error.message}\n`));
+  const terminalAppearance = await ghosttyAppearance();
+  if (terminalAppearance?.fontSize) configOptions.terminalFontSize = String(terminalAppearance.fontSize);
   const configured = await defaultDirectory();
   const initial = await request(process.argv, process.cwd(), configured);
   const initialConfig = await resolveConfig(initial.path, configOptions);
@@ -389,7 +392,7 @@ async function launch() {
   });
   handle('bootstrap', async () => {
     loaded = true;
-    return { root, interface: three ? 'three' : 'default', effectsURL: three ? pathToFileURL(require('../../../lib/paths.cjs').output('three/renderer.js')).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform };
+    return { root, interface: three ? 'three' : 'default', effectsURL: three ? pathToFileURL(require('../../../lib/paths.cjs').output('three/renderer.js')).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance };
   });
   handle('exodus:first-root', () => firstRoot(userDirectory(), url => shell.openExternal(url)));
   handle('shell:covenant', () => require('../../../lib/cvnt.cjs').open());

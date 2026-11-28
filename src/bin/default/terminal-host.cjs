@@ -4,12 +4,13 @@ const pty = require('node-pty');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { randomUUID } = require('node:crypto');
 const { quote } = require('../../lib/shell.cjs');
 const sessions = new Map();
 const send = message => { if (process.connected) process.send(message); };
 
 function start({ id, cwd, env = {}, guest }) {
-  let terminal, name, temporary;
+  let terminal, name, temporary, navigationFile;
   if (guest) {
     terminal = pty.spawn(guest.program, guest.args, { cwd, env: { ...process.env, TERM: 'xterm-256color' }, name: 'xterm-256color', cols: 100, rows: 25 });
     cwd = '/'; name = 'guest';
@@ -21,6 +22,10 @@ function start({ id, cwd, env = {}, guest }) {
     environment.YHWH_PREFIX_SHELL ||= path.join(__dirname, '../prefix-shell.cjs');
     environment.YHWH_BUNDLED_COMPLETION ||= require('../../lib/paths.cjs').etc('completions', 'yhwh.bash');
     environment.YHWH_SHELL_LIB = require('../../lib/paths.cjs').etc('shell', 'session');
+    if (/bash|zsh/.test(name) && environment.YHWH_TAB_ANCHOR) {
+      navigationFile = path.join(path.dirname(environment.YHWH_TAB_ANCHOR), `cd-${randomUUID()}`);
+      environment.YHWH_NAVIGATION_FILE = navigationFile;
+    }
     let args = [];
     if (/bash/.test(name)) args = ['--rcfile', require('../../lib/paths.cjs').etc('shell', 'bashrc'), '-i'];
     else if (/zsh/.test(name)) {
@@ -38,7 +43,7 @@ function start({ id, cwd, env = {}, guest }) {
     }
     terminal = pty.spawn(shell, args, { cwd, env: environment, name: 'xterm-256color', cols: 100, rows: 25 });
   }
-  const session = { terminal, cwd, name, pending: null, ready: false, hooked: Boolean(guest), tail: '' };
+  const session = { terminal, cwd, name, navigationFile, pending: null, ready: false, hooked: Boolean(guest), tail: '' };
   sessions.set(id, session);
   terminal.onData(data => {
     send({ type: 'data', id, data });
@@ -86,6 +91,7 @@ function start({ id, cwd, env = {}, guest }) {
   });
   terminal.onExit(({ exitCode, signal }) => {
     if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+    if (navigationFile) fs.rmSync(navigationFile, { force: true });
     sessions.delete(id);
     send({ type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
   });
@@ -94,6 +100,12 @@ function start({ id, cwd, env = {}, guest }) {
 function changeDirectory(session, cwd) {
   if (!session.ready) { session.pending = cwd; return; }
   if (cwd === session.cwd) { session.pending = null; return; }
+  if (session.navigationFile) {
+    fs.writeFileSync(session.navigationFile, cwd + '\0', { mode: 0o600 });
+    session.pending = null; session.ready = false;
+    session.terminal.write(/bash/.test(session.name) ? '\x1b[278~\x1b[279~' : '\x1b[278~');
+    return;
+  }
   session.pending = null; session.ready = false;
   let command = ` cd -- ${quote(cwd)}`;
   if (/powershell|pwsh/.test(session.name)) command = `Set-Location -LiteralPath '${cwd.replace(/'/g, "''")}'`;

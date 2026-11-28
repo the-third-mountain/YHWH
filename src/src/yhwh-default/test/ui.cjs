@@ -38,6 +38,21 @@ const root = path.resolve(__dirname, variant === 'three' ? '../../yhwh-three' : 
   env.SHELL = env.YHWH_SHELL;
   env.YHWH_USER_PREFIX = config;
   await fs.mkdir(env.HOME);
+  delete env.YHWH_NO_SHELL_RC;
+  await fs.writeFile(path.join(env.HOME, '.bashrc'), "PS1='HOST:\\w$ '\n");
+  const bin = path.join(temp, 'bin'); await fs.mkdir(bin);
+  await fs.writeFile(path.join(bin, 'ghostty'), `#!${env.YHWH_SHELL}
+[[ $1 = +show-config ]] || exit 1
+cat <<'CONFIG'
+font-family = Noto Sans Mono
+font-size = 14
+background = #222222
+foreground = #cccccc
+selection-background = #515151
+palette = 1=#f2777a
+CONFIG
+`, { mode: 0o755 });
+  env.PATH = bin + path.delimiter + env.PATH;
   const mailFile = path.join(temp, 'mail.eml'), mailFixture = path.join(temp, 'sendmail-fixture');
   await fs.writeFile(mailFixture, `#!/usr/bin/env node\nprocess.stdin.pipe(require('node:fs').createWriteStream(${JSON.stringify(mailFile)}));\n`, { mode: 0o755 });
   const chatFixture = path.join(temp, 'codex-fixture');
@@ -384,8 +399,20 @@ process.stdin.on('end', () => {
     await page.locator('#file-list[data-view="icons"]').waitFor();
     assert.equal(await nestedRow.getAttribute('aria-expanded'), 'true');
     assert.equal(await nestedRow.getAttribute('aria-selected'), 'true');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await nestedRow.getAttribute('aria-expanded'), 'false');
+    assert.equal(await nestedRow.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
     await page.keyboard.press('Control+2');
     await page.locator('#file-list[data-view="list"]').waitFor();
+    await nestedRow.locator('.file-name').click();
+    await nestedRow.locator('[data-expand-folder][aria-expanded="true"]').waitFor();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await nestedRow.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.locator('#file-list [data-path$="/nested/child.txt"]').count(), 0);
+    assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
+    await nestedRow.locator('.file-name').click();
+    await nestedRow.locator('[data-expand-folder][aria-expanded="true"]').waitFor();
     await page.waitForTimeout(600);
     await nestedRow.locator('.file-name').click();
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, nested);
@@ -396,6 +423,21 @@ process.stdin.on('end', () => {
     await page.waitForFunction(() => document.activeElement === window.YHWH.active().terminal.textarea);
     await page.keyboard.type("printf 'CLICK:%s\\n' \"$PWD\""); await page.keyboard.press('Enter');
     await page.waitForFunction(directory => { const t = window.YHWH.active().terminal; for (let i = 0; i < t.buffer.active.length; i++) if (t.buffer.active.getLine(i)?.translateToString().includes(`CLICK:${directory}`)) return true; return false; }, nested);
+    const terminal = await page.evaluate(() => {
+      const { options, buffer: { active: buffer } } = window.YHWH.active().terminal;
+      return {
+        output: Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true)).join('\n'),
+        size: options.fontSize, font: options.fontFamily, theme: options.theme,
+        background: getComputedStyle(document.querySelector('#terminals')).backgroundColor,
+      };
+    });
+    assert.match(terminal.output, /HOST:@\/nested\$/);
+    assert.doesNotMatch(terminal.output, /cd --/);
+    assert.equal(terminal.size, 19);
+    assert.match(terminal.font, /Noto Sans Mono/);
+    assert.equal(terminal.theme.red, '#f2777a');
+    assert.equal(terminal.theme.selectionBackground, '#515151');
+    assert.equal(terminal.background, 'rgb(34, 34, 34)');
     await page.locator('#file-filter').focus();
     await page.keyboard.press('Control+l');
     await page.waitForFunction(() => document.activeElement === document.querySelector('#location'));

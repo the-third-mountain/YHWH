@@ -51,6 +51,45 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
     assert.equal(await page.evaluate(() => window.YHWH.active().file.path), currentFile);
     assert.equal(await page.evaluate(() => window.YHWH.active().dirty), true);
   }
+  const videos = ['preview.webm', 'second-preview.webm'].map(name => path.join(directory, name));
+  await fs.writeFile(videos[1], fixtures['preview.webm']);
+  await page.evaluate(() => window.YHWH.refresh());
+  const fileList = page.locator('#file-list'), fileFilter = page.locator('#file-filter');
+  await fileFilter.fill('.webm');
+  await fileList.press('Control+a');
+  await page.waitForFunction(() => document.querySelectorAll('#file-list [aria-selected="true"]').length === 2);
+  assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), videos);
+  await app.evaluate(() => { globalThis.openedFiles.length = 0; });
+  await fileList.press('Enter');
+  await page.waitForFunction(() => !window.YHWH.active().openingSelection);
+  assert.deepEqual(await app.evaluate(() => globalThis.openedFiles), videos);
+  assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), videos);
+  assert.equal(await page.evaluate(() => window.YHWH.active().file.path), currentFile);
+  assert.equal(await page.evaluate(() => window.YHWH.active().dirty), true);
+  await fileFilter.fill('');
+  await fs.unlink(videos[1]);
+
+  const selectionFolder = path.join(path.dirname(directory), 'selection-test');
+  const childFolder = path.join(selectionFolder, 'folder');
+  const notes = [path.join(childFolder, 'nested.txt'), path.join(selectionFolder, 'top.txt')];
+  await fs.mkdir(childFolder, { recursive: true });
+  for (const filename of notes) await fs.writeFile(filename, 'Open this document');
+  await page.evaluate(directory => window.YHWH.navigate(directory), selectionFolder);
+  await fileList.locator('[data-expand-folder]').click();
+  await fileList.locator('[data-path$="/nested.txt"]').waitFor();
+  await fileList.press('Control+a');
+  await page.waitForFunction(() => document.querySelectorAll('#file-list [aria-selected="true"]').length === 3);
+  assert.deepEqual(await page.evaluate(() => [...window.YHWH.active().selected]), [childFolder, ...notes]);
+  await fileList.press('Enter');
+  await page.waitForFunction(id => !window.YHWH.tabs.find(tab => tab.id === id).openingSelection, owner);
+  const opened = await page.evaluate(id => {
+    const { tabs } = window.YHWH;
+    return tabs.slice(tabs.findIndex(tab => tab.id === id) + 1).map(tab => tab.file?.path || tab.cwd);
+  }, owner);
+  assert.deepEqual(opened, [childFolder, ...notes]);
+  for (const _ of opened) await run('close-tab');
+  await page.evaluate(directory => window.YHWH.navigate(directory), directory);
+
   // A failed system opener reports its real error and retains the document.
   await app.evaluate(({ shell }) => { shell.openPath = async () => 'No application is associated with this file'; });
   await assert.rejects(open(path.join(directory, 'preview.xlsx')), /No application is associated/);

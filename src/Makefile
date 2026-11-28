@@ -58,7 +58,8 @@ sinammon: deps
 sinammon-install: sinammon-build
 	$(NODE) bin/sinammon --check-runtime
 	$(NODE) bin/gtk/install.cjs
-sinnamon sinnamon-install: sinammon-install
+sinnamon: sinammon
+sinnamon-install: sinammon-install
 sinammon-check: sinammon-build
 	$(NODE) bin/sinammon --check-runtime
 	$(NODE) --test src/yhwh-sinammon/test/*.test.cjs

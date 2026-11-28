@@ -183,9 +183,10 @@ export function installInitial(app, { home, mobile, call, promptPath, displayPat
   }
   async function showPrefix() {
     const { anchor, user, dirs, profile, guest } = await prefix('layout');
-    modal('--prefix', `<dl><dt>@</dt><dd>${escape(anchor)}</dd>
-      <dt>bin</dt><dd>${escape(dirs.bin)}</dd><dt>lib</dt><dd>${escape(dirs.lib)}</dd><dt>etc</dt><dd>${escape(dirs.etc)}</dd>
-      <dt>User prefix</dt><dd>${escape(user)}</dd><dt>etc/profile</dt><dd>${escape(profile)}</dd></dl>
+    const pathLabel = filename => escape(displayPath(filename));
+    modal('--prefix', `<dl><dt>@</dt><dd>${pathLabel(anchor)}</dd>
+      <dt>bin</dt><dd>${pathLabel(dirs.bin)}</dd><dt>lib</dt><dd>${pathLabel(dirs.lib)}</dd><dt>etc</dt><dd>${pathLabel(dirs.etc)}</dd>
+      <dt>User prefix</dt><dd>${pathLabel(user)}</dd><dt>etc/profile</dt><dd>${pathLabel(profile)}</dd></dl>
       <div class="initial-tools">${buttons([['cwat', 'choose-at'], ['bin', 'user-bin'], ['lib', 'user-lib'], ['etc', 'user-etc'], [guest ? '/etc/yhwh/profile' : 'etc/profile', 'profile'], ...(!mobile ? [[guest ? '~/.shrc' : '~/.bshrc', 'home-rc'], ['@ rc', 'at-rc']] : [])])}</div>
       ${mobile ? '<p>Shell files can be edited here. Running them requires a Unix host.</p>' : '<p>Source scripts with <code>.</code>. Put executables on <code>PATH</code>. Set <code>yhwh_bin</code>, <code>yhwh_lib</code>, or <code>yhwh_etc</code> in <code>etc/profile</code> to change their locations.</p>'}`, { back: shelf });
     bind({ 'choose-at': () => launchFull(() => app.run('@-set')), profile: () => openPrefix('profile', false),
@@ -228,7 +229,7 @@ export function installInitial(app, { home, mobile, call, promptPath, displayPat
     const showDirectory = async path => {
       displayed = true;
       const entries = await host.list(path);
-      const panel = renderOutput({ entries }, { title: path, open: entry => entry.directory ? showDirectory(entry.path) : showFile(entry.path) });
+      const panel = renderOutput({ entries }, { title: displayPath(path), open: entry => entry.directory ? showDirectory(entry.path) : showFile(entry.path) });
       appendAction(panel, 'Open in workspace', () => launchFull(() => showView({ kind: 'live', path, root: root() })));
     };
     const previewDisplay = {

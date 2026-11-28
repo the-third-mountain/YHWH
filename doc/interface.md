@@ -3,7 +3,7 @@
 - Start with readable files and an editor, no vault or required narrative. Interface/editor/terminal default to 16/18/15px and remain configurable.
 - The quiet grey “Need Some Help?” button opens the God and Man views of the desktop’s mounted sources. The mobile equivalent opens Files and backups.
 - Settings use categories, switches, sliders, and bounded numbers; rc remains the advanced escape hatch. Preserve directory scope and handwritten rc.
-- Single click, Enter, or Right enters a folder. Left goes up. The chevron unfolds a folder in place, and modified clicks select rows. **Settings → Files & editor → Double-click directories** switches the click gesture. Keep filters and scroll positions per tab.
+- A single click opens a file or unfolds and selects a folder in place. A second consecutive click or Enter enters the folder. The chevron toggles expansion, and modified clicks select rows. Ctrl+1 and Ctrl+2 switch between icon and list view inside Files. Keep filters, scroll positions, and views per tab.
 - Ctrl+L clears a focused terminal. From another pane it focuses the file location field. Explicit terminal actions focus the terminal when they reveal it.
 - A shell launch inherits the caller’s directory. Launchers use **Settings → Files & editor → Default directory**. Desktop defaults to the user’s home. Mobile defaults to its storage root.
 - Ctrl+Up/Down steps the terminal between hidden, split and vertically maximized. Ctrl+Right/Left does the same for the file manager. Add Shift+Alt for incremental resizing. **Settings → Keys** edits each shortcut and the resize step, with pixels on desktop and rows or columns in Shaddai.
@@ -21,8 +21,8 @@
 
 The location field shows `.` (the working directory). Below it, `~` visits
 home, `@` visits the tab’s current prefix, and `/` visits the root. Their
-directory names appear in muted text beneath the symbols, with full paths
-in tooltips. A guest’s `~` uses `/root` inside the guest. The God view uses
+directory names appear in muted text beneath the symbols. Path labels and
+tooltips use `~` and `@` wherever they apply. A guest’s `~` uses `/root` inside the guest. The God view uses
 YHWH’s `/home/yhwh`. A folder view whose home is outside its root uses the
 view’s root as home. The Obsidian navigator uses the vault root as home.
 

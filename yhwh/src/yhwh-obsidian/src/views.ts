@@ -10,8 +10,12 @@ import { ATLAS } from './atlas';
 import { seeds } from '../../../lib/universe-seeds.cjs';
 
 export const NAV = 'yhwh-navigator', CONSOLE = 'yhwh-console', TEXT = 'yhwh-text';
-const vaultPath = (path: string, anchor: string) =>
-  !path ? '/' : path === anchor ? '@' : anchor && path.startsWith(anchor + '/') ? '@' + path.slice(anchor.length) : '~/' + path;
+function vaultPath(path: string, anchor: string) {
+  if (!path) return '/';
+  if (!anchor) return '@/' + path;
+  if (path === anchor || path.startsWith(anchor + '/')) return '@' + path.slice(anchor.length);
+  return '~/' + path;
+}
 export function button(el: HTMLElement, text: string, title: string, click: () => unknown): HTMLButtonElement {
   const b = el.createEl('button', { text, attr: { title, 'aria-label': title } });
   b.addEventListener('click', () => click());
@@ -311,7 +315,7 @@ export class ConsoleView extends ItemView {
     this.input = form.createEl('input', { type: 'text', attr: { 'aria-label': ui("vault-command"), spellcheck: 'false', autocomplete: 'off' } });
     form.createEl('button', { type: 'submit', text: ui("run") });
     const update = () => {
-      this.plugin.decorate(el); this.cwd.setText(`/${this.plugin.folder} >`);
+      this.plugin.decorate(el); this.cwd.setText(`${vaultPath(this.plugin.folder, this.plugin.anchor)} >`);
       this.plugin.updateLevelControls(el);
     };
     this.unsubscribe = this.plugin.watch(update); update();

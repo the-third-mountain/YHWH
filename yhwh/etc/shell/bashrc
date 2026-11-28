@@ -51,21 +51,38 @@ if [[ $(type -t @) != function && $(type -t @) != alias ]]; then
         esac
     }
 fi
-# Port of clip_prompt_if_its_super_long. Re-expand \w after leaving a long path.
+# Abbreviate \w using the same prefixes as Files and keep the last component of long paths.
 __yhwh_clip_prompt() {
     if [[ $PS1 != "${__yhwh_previous_prompt-}" ]]; then
         __yhwh_full_prompt=$PS1
     fi
     PS1=${__yhwh_full_prompt-}
-    if (( ${#PWD} > 30 )); then
+    local home=${HOME-} anchor=${YHWH_CWAT-} base='' marker=''
+    home=${home%/}
+    anchor=${anchor%/}
+    if [[ -n ${HOME-} && ( $PWD == "$home" || $PWD == "$home/"* ) ]]; then
+        base=$home marker='~'
+    fi
+    if [[ -n ${YHWH_CWAT-} && ( $PWD == "$anchor" || $PWD == "$anchor/"* ) ]] &&
+        (( ${#anchor} >= ${#base} )); then
+        base=$anchor marker='@'
+    fi
+    if [[ $PWD != / && -n $marker ]] && shopt -q promptvars; then
+        __yhwh_prompt_directory=$marker${PWD#"$base"}
+        if (( ${#__yhwh_prompt_directory} > 30 )) && [[ ${PWD#"$base"/} == */* ]]; then
+            __yhwh_prompt_directory=$marker/…/${PWD##*/}
+        fi
+        # Expand the path as data when Bash displays this prompt.
+        PS1=${PS1//\\w/'${__yhwh_prompt_directory}'}
+    elif (( ${#PWD} > 30 )); then
         PS1=${PS1//\\w/\\W}
     fi
     __yhwh_previous_prompt=$PS1
 }
 
 if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a'* ]]; then
-    PROMPT_COMMAND+=(__yhwh_clip_prompt __yhwh_prompt)
+    PROMPT_COMMAND+=(__yhwh_prompt __yhwh_clip_prompt)
 else
-    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__yhwh_clip_prompt; __yhwh_prompt"
+    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__yhwh_prompt; __yhwh_clip_prompt"
 fi
 HISTCONTROL="${HISTCONTROL:+$HISTCONTROL:}ignorespace"

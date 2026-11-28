@@ -103,13 +103,20 @@ test('default prefix installation preserves user files and every shipped module 
     const module = await import(`data:text/javascript;base64,${Buffer.from(binding.source).toString('base64')}`);
     const invoked = []; await module.default({ run: command => invoked.push(command) });
     assert.deepEqual(invoked, [binding.command]);
+    const filesView = { 'ctrl/1': 'files-view-icons', 'ctrl/2': 'files-view-list' }[binding.combo];
+    if (filesView) {
+      await module.default({ keyContext: 'files', run: command => invoked.push(command) });
+      assert.deepEqual(invoked, [binding.command, filesView]);
+    }
   }
 });
 
-test('retired terminal-tab defaults upgrade without changing customized, executable or symlink bindings', async t => {
+test('retired defaults upgrade without changing customized, executable or symlink bindings', async t => {
   const base = await fixture(t), directory = path.join(base, 'etc/keys');
   const legacy = "// command: new-terminal\nexport default api => api.run('new-terminal');\n";
   await write(path.join(directory, 'ctrl/shift/backtick.js'), legacy);
+  await write(path.join(directory, 'ctrl/1.js'), keys.commandSource('tab-1'));
+  await write(path.join(directory, 'ctrl/2.js'), keys.commandSource('new-tab'));
   await write(path.join(directory, 'ctrl/tab.js'), "export default api => api.notice('custom');\n");
   const executable = "// command: reopen-tab\nexport default api => api.run(api.keyContext === 'terminal' ? 'new-terminal' : 'reopen-tab');\n";
   await write(path.join(directory, 'ctrl/shift/t.js'), executable, 0o755);
@@ -117,6 +124,8 @@ test('retired terminal-tab defaults upgrade without changing customized, executa
   await fs.symlink(source, path.join(directory, 'ctrl/shift/w.js'));
   await keys.seed(base);
   assert.match(await fs.readFile(path.join(directory, 'ctrl/shift/backtick.js'), 'utf8'), /run\('toggle-terminal'\)/);
+  assert.match(await fs.readFile(path.join(directory, 'ctrl/1.js'), 'utf8'), /files-view-icons/);
+  assert.equal(await fs.readFile(path.join(directory, 'ctrl/2.js'), 'utf8'), keys.commandSource('new-tab'));
   assert.match(await fs.readFile(path.join(directory, 'ctrl/tab.js'), 'utf8'), /notice\('custom'\)/);
   assert.equal(await fs.readFile(path.join(directory, 'ctrl/shift/t.js'), 'utf8'), executable);
   assert.equal((await fs.lstat(path.join(directory, 'ctrl/shift/w.js'))).isSymbolicLink(), true);

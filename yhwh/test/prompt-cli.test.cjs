@@ -71,6 +71,9 @@ test('mk installs a short PATH command without running it and rc preserves manag
   assert.equal((await cli(['mk', '--auto'], text)).stdout, first.stdout);
   assert.equal(await fs.readlink(path.join(directory, '.bash_profile')), 'managed');
   assert.equal(await fs.readFile(path.join(directory, 'managed'), 'utf8'), '# Managed elsewhere\n');
+  const rc = await cli(['rc']);
+  assert.equal(rc.code, 1);
+  assert.equal(rc.stdout, path.join(directory, '.bashrc') + '\n');
   assert.equal((await fs.readFile(path.join(directory, '.bashrc'), 'utf8')).match(/# YHWH commands/g).length, 1);
   const result = await run('bash', ['--noprofile', '-ic', 'ff1']);
   assert.equal(result.code, 0, result.stderr);

@@ -1,5 +1,0 @@
-# Bash's --rcfile replaces its normal interactive startup file.
-if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
-    if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
-    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
-fi

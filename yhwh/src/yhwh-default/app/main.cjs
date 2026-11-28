@@ -258,6 +258,11 @@ async function shellState(focus) {
   return !focus?.guest && focus?.terminalId ? tabAnchor.readShell(focus.anchor.filename) : [];
 }
 
+function liveSearchPath(runtime, fallback) {
+  if (runtime.length < 7) return fallback;
+  return runtime[2].split(path.delimiter).map(directory => path.resolve(runtime[0], directory)).join(path.delimiter);
+}
+
 async function shellPrefix(focus, action) {
   if (!focus) throw new Error('Closed tab.');
   const guestRoot = focus.guest?.cwd;
@@ -540,17 +545,20 @@ async function launch() {
       const config = await configFor(focus.cwd);
       const energy = Number.isInteger(selectedEnergy) && selectedEnergy >= 0 && selectedEnergy <= levelAt(Infinity).energy
         ? selectedEnergy : freeEnergy(config.values);
-      const environment = { ...config.environment, YHWH_TAB: tabId, YHWH_INTERFACE: three ? 'three' : 'default',
-        PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].filter(Boolean).join(path.delimiter) };
-      const app = { configDirectory: await fs.realpath(userDirectory()), environment,
+      const runtime = await shellState(focuses.get(tabId));
+      const commandPrefix = process.platform !== 'win32' ? await fs.realpath(userPrefix()).catch(() => undefined) : undefined;
+      const environment = { ...config.environment, YHWH_TAB: tabId, YHWH_INTERFACE: three ? 'three' : 'default', YHWH_USER_PREFIX: commandPrefix,
+        PATH: [path.join(paths.root, 'bin'), liveSearchPath(runtime, config.environment.PATH || process.env.PATH),
+          commandPrefix && path.join(commandPrefix, 'bin')].filter(Boolean).join(path.delimiter) };
+      const app = { configDirectory: await fs.realpath(userDirectory()), commandPrefix, environment,
         dispatch: (action, args) => agentAction(focus, tabId, directory, action, args) };
       const answer = await chat({ directory, energy, messages, attachments, app }, { signal: controller.signal });
       const prompt = messages.at(-1).content;
       if (!prompt.trim() || process.platform === 'win32') return { answer };
       try {
-        const runtime = await shellState(focuses.get(tabId));
-        const command = await publish(prompt, { cwd: directory, names: runtime.slice(6),
-          env: { ...process.env, PATH: runtime[2] ?? environment.PATH } });
+        const current = await shellState(focuses.get(tabId));
+        const command = await publish(prompt, { cwd: directory, names: current.slice(6),
+          env: { ...process.env, PATH: liveSearchPath(current, environment.PATH) } });
         return { answer, command };
       } catch (error) { return { answer, commandError: error.message }; }
     } finally { conversations.delete(thread.id); refreshApp(); }

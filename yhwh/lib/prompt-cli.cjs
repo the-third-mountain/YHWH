@@ -216,7 +216,10 @@ async function publish(text, { name, env = process.env, cwd = process.cwd(), nam
     return short.slice(0, Math.max(1, 3 - suffix.length)) + suffix;
   })] : [name];
   const taken = new Set([...reserved, ...names]);
-  const folders = env.PATH === undefined ? [] : [...new Set(env.PATH.split(path.delimiter).map(folder => path.resolve(cwd, folder)))].filter(folder => folder !== bin);
+  const physicalBin = await files.realpath(bin);
+  const search = env.PATH === undefined ? [] : env.PATH.split(path.delimiter).map(folder => path.resolve(cwd, folder));
+  const folders = [...new Set(await Promise.all(search.map(folder => files.realpath(folder).catch(() => folder))))]
+    .filter(folder => folder !== physicalBin);
   const source = link(text);
   const temp = await files.mkdtemp(path.join(bin, '.prompt-'));
   try {

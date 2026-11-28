@@ -6,8 +6,6 @@ first. Use **Terminal ▾ → Initial** in the terminal header to switch, or ope
 **Initial** from the command palette. The desktop shell keeps running while the
 tile surface is visible.
 
-The launcher shows these command locations:
-
 | Section | Unix equivalent | Contents |
 | --- | --- | --- |
 | Atomics | `/bin` | Small commands for files and text |

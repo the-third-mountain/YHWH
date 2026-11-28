@@ -1,4 +1,8 @@
-if [[ -n ${YHWH_SHELL_LIB:-} ]]; then . "${YHWH_SHELL_LIB%/*}/bash-home"; fi
+# Bash's --rcfile replaces its normal interactive startup file.
+if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
+    if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
+    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+fi
 [[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"
 if [[ -f "${YHWH_PREFIX_SHELL:-}" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL")"
@@ -15,7 +19,7 @@ function cd {
 }
 function @-set { cwat "$@"; }
 
-for __yhwh_map in emacs-standard vi-insertion vi-command; do
+for __yhwh_map in emacs-standard vi-insert vi-command; do
     bind -m "$__yhwh_map" -x '"\e[277~":__yhwh_update_anchor'
 done
 unset __yhwh_map

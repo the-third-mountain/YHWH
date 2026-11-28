@@ -12,7 +12,7 @@ const element = (tag, text, className) => {
   return node;
 };
 
-export function createWorkbench({ catalog, token, run, runShell, details, save, readDraft, writeDraft, actions, report, address, mobile }) {
+export function createWorkbench({ catalog, token, run, runShell, details, save, readDraft, writeDraft, actions, report, address, mobile, hostPath }) {
   const shell = element('section', null, 'initial-workbench');
   shell.innerHTML = `<section class="initial-preview" aria-label="Initial workspace">
       <header class="initial-preview-bar">
@@ -71,7 +71,7 @@ export function createWorkbench({ catalog, token, run, runShell, details, save, 
     return node;
   }
 
-  const locations = mobile ? kinds : [...kinds, ['PATH', 'Host', '$PATH']];
+  const locations = hostPath ? [...kinds, ['PATH', 'Host', '$PATH']] : kinds;
   for (const [id, label, path] of locations) {
     const tab = button(label, () => {
       category = id;

@@ -42,7 +42,8 @@ async function installPath({ env = process.env, prefix = userPrefix(env) } = {})
   if (process.platform === 'win32') throw new Error('Host PATH setup requires a Unix shell.');
   await initPrefix(prefix);
   const home = env.HOME || os.homedir();
-  const shell = path.basename(env.SHELL || env.YHWH_SHELL || 'bash').replace(/^-/, '');
+  const accountShell = () => { try { return os.userInfo().shell; } catch { return null; } };
+  const shell = path.basename(env.SHELL || accountShell() || env.YHWH_SHELL || 'bash').replace(/^-/, '');
   const bin = path.join(prefix, 'bin');
   const sh = `case ":\${PATH-}:" in *:${quote(bin)}:*) ;; *) export PATH="\${PATH:+$PATH:}"${quote(bin)} ;; esac`;
   let files, line = sh;
@@ -61,7 +62,8 @@ async function installPath({ env = process.env, prefix = userPrefix(env) } = {})
     const literal = `'${bin.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
     line = `contains -- ${literal} $PATH; or fish_add_path --path --append ${literal}`;
   } else if (['sh', 'dash', 'ash', 'ksh'].includes(shell)) {
-    files = [path.join(home, '.profile'), ...(env.ENV && path.isAbsolute(env.ENV) ? [env.ENV] : [])];
+    files = [path.join(home, '.profile')];
+    if (env.ENV && path.isAbsolute(env.ENV) && env.ENV !== '/dev/null') files.push(env.ENV);
   } else {
     return { bin, files: [], errors: [`Add ${bin} to PATH in your ${shell} configuration.`] };
   }

@@ -117,7 +117,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
 
   const workbench = createWorkbench({
     catalog: () => [...library.catalog(), ...shellCommands.map(name => ({ name, kind: 'PATH', label: 'Shell · PATH, alias or function', detail: 'Run in the tab shell' }))],
-    token: commandToken, run: runInWorkbench, runShell, details: manual, save: saveGrid, mobile,
+    token: commandToken, run: runInWorkbench, runShell, details: manual, save: saveGrid, mobile, hostPath: !mobile && platform !== 'win32',
     actions: {
       compose: () => compose(scratch), alias: () => aliasEditor(), draw: () => draw(), guide, tutorial,
       prefix: showPrefix, bin: () => openPrefix('bin'), lib: () => openPrefix('lib'), etc: () => openPrefix('etc'),

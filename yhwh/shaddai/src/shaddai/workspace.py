@@ -1813,7 +1813,7 @@ class Workspace:
             try:
                 messages = await self.services.chat(directory, draft, state.get("messages", []), settings, env, energy)
                 self.services.record_reply(directory, draft, messages[-2:])
-                self.message = "Reply received. Open Conversation to read it."
+                status = "Reply received. Open Conversation to read it."
                 if command:
                     try:
                         child = await asyncio.create_subprocess_exec(command, "mk", "--auto", "-", cwd=directory, env=command_env,
@@ -1822,11 +1822,14 @@ class Workspace:
                         output, errors = await child.communicate(draft.encode())
                         if child.returncode:
                             raise ValueError(errors.decode(errors="replace").strip())
-                        self.message = f"Reply received. Command {output.decode().strip()}."
+                        status = f"Reply received. Command {output.decode().strip()}."
                         if errors:
-                            self.message += " " + errors.decode(errors="replace").splitlines()[0]
+                            status += " " + errors.decode(errors="replace").splitlines()[0]
                     except (OSError, ValueError) as error:
-                        self.message += f" Could not save the prompt as a command. {error}"
+                        status += f" Could not save the prompt as a command. {error}"
+                else:
+                    status += " Install the yhwh CLI to save prompts as host commands."
+                self.message = status
             except (OSError, ValueError, TimeoutError) as error:
                 self.message = (str(error) or "Conversation timed out") + ". Draft kept."
             finally:

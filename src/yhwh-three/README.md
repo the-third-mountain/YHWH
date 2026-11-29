@@ -24,4 +24,4 @@ Three keeps its own application state under `state-three` in the YHWH config dir
 
 ## Verification
 
-The Three UI test runs the **entire default interaction suite** against the Three entry point, including shell synchronization, file editing/saving, tree navigation, settings persistence, plugins, literary worlds, chat success/failure/retry and independent tabs. Additional checks cover bounded canvas size, transparent hit testing, reduced motion, and zero paints after bursts settle. Screenshots go to `src/var/tmp/yhwh/three/screenshots`.
+The Three UI test runs the **entire default interaction suite** against the Three entry point, including shell synchronization, file editing/saving, tree navigation, settings persistence, plugins, literary worlds, chat success/failure/retry and independent tabs. Additional checks cover bounded canvas size, transparent hit testing, reduced motion, and zero paints after bursts settle. Screenshots go to `var/tmp/yhwh/three/screenshots`.

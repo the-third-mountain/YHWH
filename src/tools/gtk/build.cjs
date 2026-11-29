@@ -5,8 +5,6 @@ const { root, output } = require('../../lib/paths.cjs');
 
 const interfaceDir = 'src/yhwh-sinammon';
 const target = 'safari16';
-const cache = output('sinammon');
-
 async function fingerprint() {
   const hash = createHash('sha256');
   async function include(relative) {
@@ -25,7 +23,7 @@ async function fingerprint() {
   return hash.digest('hex').slice(0, 24);
 }
 
-async function build() {
+async function build(cache = output('sinammon')) {
   const directory = path.join(cache, await fingerprint());
   if (await fs.stat(directory).then(stat => stat.isDirectory(), error => {
     if (error.code !== 'ENOENT') throw error;

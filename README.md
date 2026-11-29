@@ -1,8 +1,14 @@
+# YHWH
+
+> Run programs from `bin/`. Edit defaults in `etc/`.
+> Shell and terminal support lives in `lib/`, shared assets in `share/`, and app implementation in `src/`.
+
+```sh
+export PATH="$PWD/bin:$PATH"
+yhwh --help
+make help
 ```
-make           # YHWH (default Electron app)
-make three     # Three (3D)
-make tty       # Shaddai (TTY)
-make sinnamon  # Sinammon (GTK)
-make android   # Android (Android Studio)
-make ios       # iOS (Xcode)
-```
+
+`make` opens YHWH. `make tty` opens Shaddai. `make develop` links the checkout into
+`~/world`. `make install` copies a standalone prefix into `~/world/mnt/sinai`.
+`make package` archives that layout in `var/tmp/yhwh/packages/`.

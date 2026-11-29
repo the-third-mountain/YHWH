@@ -19,10 +19,9 @@ async function nixPkgConfigPath(version, env) {
   return [env.PKG_CONFIG_PATH, ...directories].filter(Boolean).join(path.delimiter);
 }
 
-async function buildSongExtension({ env, version }) {
+async function buildSongExtension({ env, version }, cache = output('sinammon', 'web-extensions')) {
   const source = path.join(root, 'src/yhwh-sinammon/app/song-embed.c');
   const hash = createHash('sha256').update(await fs.readFile(source)).update(version).update(process.arch).digest('hex').slice(0, 24);
-  const cache = output('sinammon', 'web-extensions');
   const directory = path.join(cache, hash);
   if (await fs.stat(path.join(directory, 'song-embed.so')).then(stat => stat.isFile(), () => false)) return directory;
 

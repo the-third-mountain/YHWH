@@ -23,7 +23,7 @@ let root = get("--root") || env.YHWH_REVIEW_ROOT;
 try { root ||= JSON.parse(fs.readFileSync(path.join(directory, "review.json"), "utf8")).root; } catch {}
 root ||= process.cwd();
 const executable = require("../../lib/electron.cjs")();
-const launchArgs = [path.resolve(__dirname, "../../src/company"), "--thwh", "--theme", theme, "--root", root, ...args.filter(a => a === "--disable-gpu")];
+const launchArgs = [path.resolve(__dirname, "../../company"), "--thwh", "--theme", theme, "--root", root, ...args.filter(a => a === "--disable-gpu")];
 const child = spawn(executable, launchArgs, { env, stdio: "inherit" });
 child.on("error", error => { console.error(error.message); process.exitCode = 1; });
 child.on("exit", code => { process.exitCode = code ?? 1; });

@@ -35,7 +35,7 @@ test("Desktop and CLI share hunk position, anchored feedback, revisions, and pai
   assert.equal(view.hunk, 0);
   const execute = promisify(execFile);
   const cli = path.join(__dirname, "../../../bin/review");
-  await execute("python3", [cli, "--root", root, "resolve"]);
+  await execute(cli, ["--root", root, "resolve"]);
   view = await invoke(root, "read");
   assert.equal(view.status, "review");
   await invoke(root, "pause");

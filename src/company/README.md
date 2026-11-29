@@ -4,9 +4,9 @@ An Electron rehearsal room for getting useful work through a company, one small 
 
 This is the older shared source. The project-level `make` now opens the
 independent filesystem app in [`src/`](../../README.md). The commands
-in this guide remain available through `make -C src/src/company`.
+in this guide remain available through `make -C src/company`.
 
-The new paired-review app is **THWH**: from the vault, run `make -C src/src/company` to build and launch it.
+The new paired-review app is **THWH**: from the vault, run `make -C src/company` to build and launch it.
 Its three-stop **Amount of YHWH-ness** slider selects YHWH (100%, Electron),
 nietzsche (50%, minimal Electron with Nietzsche Family Circus), or dawkins
 (0%, monochrome DOS/TTY-style Electron). New users can choose **Start practice**
@@ -16,7 +16,7 @@ See [the THWH guide](docs/THWH.md) for controls and shared state.
 
 ## Run it
 
-The commands below run from `src/src/company`. `make` opens the company app. Use `make run-thwh` to launch paired review, or `make run-yhwh` to launch the original
+The commands below run from `src/company`. `make` opens the company app. Use `make run-thwh` to launch paired review, or `make run-yhwh` to launch the original
 company rehearsal app, and `make help` to list the available operations.
 
 Use **Help → YHWH emails** in either review app to read the nine bundled
@@ -30,7 +30,7 @@ data folder; the command prints the folder and how to resume it. `make guide`
 prints this walkthrough. The Makefile also exposes core tests, desktop and
 headless UI tests, packaging, the Nix shell, and optional Ollama commands.
 
-Close THWH and run `make -C src/src/company reset REVIEW_ROOT=/path/to/review`
+Close THWH and run `make -C src/company reset REVIEW_ROOT=/path/to/review`
 from the vault root to reset a prepared review and restore the tutorial's welcome.
 The workspace must be explicit. Accepted commits and documents are backed up
 before returning each repository's `master` to the plan's base. Unrecorded work
@@ -53,13 +53,13 @@ make thwh THEME=dawkins
 make yhwh THEME=dawkins
 ```
 
-Dawkins keeps the desktop controls and saved work in a plain black, monospaced interface with square controls and no decorative widgets. THWH’s slider switches levels in the same window. In the company app, choose **Settings → Interface → dawkins** to switch in place. That selection is saved; `npm --prefix ~/obsidian/YHWH/src/src/company start` resumes it, while `make yhwh` uses its explicit `THEME` value (default `yhwh`). Character tips stay available on demand, but Dawkins hides the Overview tip card and suppresses the startup popup. The ncurses review remains available through `~/obsidian/YHWH/src/bin/company/review --root PATH start`.
+Dawkins keeps the desktop controls and saved work in a plain black, monospaced interface with square controls and no decorative widgets. THWH’s slider switches levels in the same window. In the company app, choose **Settings → Interface → dawkins** to switch in place. That selection is saved; `npm --prefix ~/obsidian/YHWH/src/company start` resumes it, while `make yhwh` uses its explicit `THEME` value (default `yhwh`). Character tips stay available on demand, but Dawkins hides the Overview tip card and suppresses the startup popup. The ncurses review remains available through `~/obsidian/YHWH/bin/review --root PATH start`.
 
 The first launch opens directly to a hands-on walkthrough in **Overview**, with a fictional company and a real example Git repository containing four draft commits. Choose **Start offline walkthrough** to work through the first sample proposal without an account or model. The button selects **Offline practice** in Settings; other conversation, company reviews, and message edits use the selected engine (initially Codex).
 
 Character tips from _We The Nameless_ live below the sample apps in Overview and in **Did you know?** in the sidebar. Their popup is off by default for fresh profiles. You can enable it in Settings. **Don’t show this again** in any tips popup saves the preference across restarts; closing it normally or pressing Escape leaves that preference alone. Tips remain available in the app either way. Existing profiles retain their saved startup preference.
 
-On NixOS, `npm --prefix ~/obsidian/YHWH/src/src/company start` automatically obtains the native `electron` from your configured `<nixpkgs>`, because npm’s generic Linux binary does not resolve NixOS libraries. You can also use:
+On NixOS, `npm --prefix ~/obsidian/YHWH/src/company start` automatically obtains the native `electron` from your configured `<nixpkgs>`, because npm’s generic Linux binary does not resolve NixOS libraries. You can also use:
 
 ```sh
 make nix-shell
@@ -79,16 +79,16 @@ Choose **Code review** in the sidebar. The initial workspace is the current work
 5. Choose **Resolve & resume** after addressing requested changes. Inspect the result, then **Accept paired round**. The confirmation lists the repositories whose local `master` branches will change.
 6. The existing engine prepares every commit before moving either ref. It records accepted final messages in `The Review/The Accepted Rounds.md`, moves review cards in `The Review/The Board.md`, and opens the next round. Older workspaces retain their `MASTER.md` / `Kanbun.md` convention. **Record & tasks** displays those actual files. **Copy record** copies the accepted text; **Export files** saves the selected review's `MASTER.md` and `Kanbun.md` into a new subfolder.
 
-The desktop and `~/obsidian/YHWH/src/bin/company/review start` use **one Python implementation**, the same `.review/state.json`, edits, lock, and acceptance journal. From this vault:
+The desktop and `~/obsidian/YHWH/bin/review start` use **one Python implementation**, the same `.review/state.json`, edits, lock, and acceptance journal. From this vault:
 
 ```sh
-~/obsidian/YHWH/src/bin/company/review --root /path/to/review status
-~/obsidian/YHWH/src/bin/company/review --root /path/to/review start
-~/obsidian/YHWH/src/bin/company/review --root /path/to/review comment "Please simplify this step."
-~/obsidian/YHWH/src/bin/company/review --root /path/to/review resolve
+~/obsidian/YHWH/bin/review --root /path/to/review status
+~/obsidian/YHWH/bin/review --root /path/to/review start
+~/obsidian/YHWH/bin/review --root /path/to/review comment "Please simplify this step."
+~/obsidian/YHWH/bin/review --root /path/to/review resolve
 ```
 
-Your coding agent can read `.review/state.json`, inspect `~/obsidian/YHWH/src/bin/company/review show --diff`, and revise with the same CLI. The desktop refreshes shared changes every four seconds while its editors are idle; **Refresh** also reloads immediately. A stale decision or save is rejected so a concurrent CLI edit cannot silently be overwritten. Local editor text remains visible; refresh and compare it with the shared version before saving again. Pause a terminal's interactive review with `q` before using desktop actions, because the terminal holds the workspace lock for its entire session.
+Your coding agent can read `.review/state.json`, inspect `~/obsidian/YHWH/bin/review show --diff`, and revise with the same CLI. The desktop refreshes shared changes every four seconds while its editors are idle; **Refresh** also reloads immediately. A stale decision or save is rejected so a concurrent CLI edit cannot silently be overwritten. Local editor text remains visible; refresh and compare it with the shared version before saving again. Pause a terminal's interactive review with `q` before using desktop actions, because the terminal holds the workspace lock for its entire session.
 
 Yahweh's conversation receives the current review, displayed hunk, and recorded comments while this page is open. Codex supports free-form discussion and can carry out requested work in that review workspace. Ollama supports discussion, and offline mode explains the workflow using scripted responses. Existing company rehearsal conversations remain saved with their company.
 
@@ -196,9 +196,9 @@ make package
 
 The core tests use real temporary Git repositories. They cover preparation, feedback, final exports, ordered approvals, hunk selection, failed patches, untouched source repositories, arbitrary companies, independent tasks, persistence failures, crash recovery, Codex default migration, CLI arguments and working directories, structured responses, process failures, and the Ollama HTTP boundary. Automated Codex tests use a disposable executable and do not require a sign-in or paid inference. The Ollama boundary test serves controlled responses on local port 11434; stop Ollama before running that test suite.
 
-The UI tests launch actual Electron with isolated temporary data. They exercise default Codex chat through the disposable executable, engine selection, the original company workflow, and the shared CLI/desktop hunk review, including comments, change requests, stale edits, patch revisions, failed paired approval, agent feedback, pause/restart, saved messages, compact layout, and completion. All review decisions use disposable repositories. Screenshots go to `src/var/tmp/yhwh/company/screenshots/`. UI tests require a desktop display; on a headless Linux runner use Xvfb. The test disables GPU acceleration to make rendering predictable.
+The UI tests launch actual Electron with isolated temporary data. They exercise default Codex chat through the disposable executable, engine selection, the original company workflow, and the shared CLI/desktop hunk review, including comments, change requests, stale edits, patch revisions, failed paired approval, agent feedback, pause/restart, saved messages, compact layout, and completion. All review decisions use disposable repositories. Screenshots go to `var/tmp/yhwh/company/screenshots/`. UI tests require a desktop display; on a headless Linux runner use Xvfb. The test disables GPU acceleration to make rendering predictable.
 
-Packaging uses the containing application’s npm distribution under `src/var/tmp/yhwh/packages/`. It needs no development server or frontend build step. On NixOS use the native launcher or run a packaged `resources/app.asar` with native Electron; the packaged upstream Linux binary needs a conventional Linux library environment. `YHWH_DATA_DIR=/some/isolated/directory npm --prefix ~/obsidian/YHWH/src/src/company start` starts a separate data profile for experiments.
+Packaging uses the prefix archive under `var/tmp/yhwh/packages/`. It needs no development server or frontend build step. On NixOS use the native launcher or run a packaged `resources/app.asar` with native Electron; the packaged upstream Linux binary needs a conventional Linux library environment. `YHWH_DATA_DIR=/some/isolated/directory npm --prefix ~/obsidian/YHWH/src/company start` starts a separate data profile for experiments.
 
 ## Code map
 
@@ -215,11 +215,11 @@ Packaging uses the containing application’s npm distribution under `src/var/tm
 
 ## Layout and provenance
 
-This preserved rehearsal interface lives in `src/src/company`; reusable company,
+This preserved rehearsal interface lives in `src/company`; reusable company,
 review, tutorial and assistant models live in `src/lib/company`. Internal commands
-are in `src/bin/company`. The application's top-level Makefile owns dependencies,
+are in `src/tools/company`. The application's top-level Makefile owns dependencies,
 build outputs and distribution. Run `make company` from the vault root, or
-`make -C src/src/company run-thwh REVIEW_ROOT=/path/to/review` for paired review.
+`make -C src/company run-thwh REVIEW_ROOT=/path/to/review` for paired review.
 
 The `reference/` directory preserves the literary source text. Copied manuscript
 illustrations and typesetting caches are excluded from Git. See [the application guide](../../README.md).

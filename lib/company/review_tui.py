@@ -514,7 +514,7 @@ class Review:
         if not text or not text.strip():
             return
         self.draw("Review assistant is working…", ["Your question includes the current hunk and saved notes."], "Please wait")
-        script = Path(__file__).resolve().parents[2] / "bin/company/thwh-chat.cjs"
+        script = Path(__file__).resolve().parents[2] / "src/tools/company/thwh-chat.cjs"
         result = subprocess.run(["node", str(script)], input=json.dumps({"view": self.engine.snapshot(self.plan, self.state), "message": text}),
                                 text=True, capture_output=True)
         if result.returncode:

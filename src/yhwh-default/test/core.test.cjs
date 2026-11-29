@@ -216,7 +216,7 @@ test('Media opens read-only without buffering images or video, and PDF detection
     focus.cwd = path.join(worldRoot, 'usr');
     const rows = await worlds.list(focus, false);
     assert.ok(rows.some(row => row.name === 'share' && row.directory));
-    assert.equal(await worlds.physical(focus, path.join(focus.cwd, 'share')), path.resolve(root, '../../../mnt/we/usr/share'));
+    assert.equal(await worlds.physical(focus, path.join(focus.cwd, 'share')), path.resolve(root, '../../mnt/we/usr/share'));
   }
   for (const name of ['sinai', 'horeb']) {
     const { items } = await worlds.books(name);

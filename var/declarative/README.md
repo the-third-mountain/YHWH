@@ -6,8 +6,8 @@ currently available. Changes reconcile the affected behavior with these files
 and update an existing declaration when the user changes the desired state.
 Running the same request again converges on the same result.
 
-The application package lives in [`src/`](../../src/README.md). The root
-Makefile keeps build, launch, and test targets available from the checkout root.
+The checkout and installed system use the same prefix layout.
+Commands live in your bin directory, editable defaults in etc, shell and terminal support in lib, shared assets in share, and JavaScript and native app sources in src. The root Makefile owns build, launch, and test targets.
 
 - [Interface](interface.md), [World and conversation](world-and-conversation.md),
   and [YHWH in the interface](yhwh-character.md) describe the shared app.

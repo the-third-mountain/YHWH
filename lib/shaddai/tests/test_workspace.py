@@ -202,7 +202,7 @@ input()
         if install_status is not None:
             # Keep the package manager and installed player independent of the test host.
             executable_path = str(tools)
-            for name in ("dirname", "readlink"):
+            for name in ("dirname", "realpath"):
                 (tools / name).symlink_to(shutil.which(name))
             installer = tools / "nix"
             installer.write_text(f"#!{sys.executable}\n" + f"status = {install_status}\n" + """

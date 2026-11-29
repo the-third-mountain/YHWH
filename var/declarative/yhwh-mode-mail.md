@@ -1,6 +1,6 @@
 # Samuel and Exodus mail
 
-These series arrive during work in their respective modes. New Inbox mail takes its recipient and We The Nameless citation from the level active at delivery. Genesis calls the reader Abe and quotes Genesis, Exodus calls them Mo and quotes Exodus, Samuel calls them Dave and quotes 1 or 2 Samuel, and 曰 calls them Josh and quotes Joshua. The app saves the last selected level locally and keeps each received letter’s address and citation across mode changes and restarts. [Mail profiles](../../src/etc/default/mode-mail.json) hold the names and fallback citations. Image order follows the [original image notes](../log/yhwh-sign-of-the-dollar/YHWH%20-%20Images%20for%20Exodus%20mode%20emails.md).
+These series arrive during work in their respective modes. New Inbox mail takes its recipient and We The Nameless citation from the level active at delivery. Genesis calls the reader Abe and quotes Genesis, Exodus calls them Mo and quotes Exodus, Samuel calls them Dave and quotes 1 or 2 Samuel, and 曰 calls them Josh and quotes Joshua. The app saves the last selected level locally and keeps each received letter’s address and citation across mode changes and restarts. [Mail profiles](../../etc/default/mode-mail.json) hold the names and fallback citations. Image order follows the [original image notes](../log/yhwh-sign-of-the-dollar/YHWH%20-%20Images%20for%20Exodus%20mode%20emails.md).
 
 During work in Genesis, Exodus, or 曰, a Dave letter marked for accidental delivery can turn up addressed to the current reader. YHWH still tells the wrong story and can wonder aloud whose inbox he reached. The first is eligible 30 minutes after the first local letter arrives and later misdeliveries are at least 30 minutes apart. The inbox switch, sender block, and shared mail interval apply. Each letter arrives once across modes and stays in the Inbox.
 
@@ -98,7 +98,7 @@ That eye’s Pharaoh’s, Mo. He looks a little embarrassed. He remembers what i
 
 *Exodus 7:5 · We The Nameless*
 
-![An eye floats over a gold pyramid on the back of a dollar.](../../src/etc/assets/mail/yhwh-sign-of-the-dollar-01.jpg)
+![An eye floats over a gold pyramid on the back of a dollar.](../../share/yhwh/assets/mail/yhwh-sign-of-the-dollar-01.jpg)
 
 ### Annuit Coeptis
 
@@ -106,13 +106,13 @@ It approves, Mo. Of course it approves. You make bricks all day and pay for your
 
 *Exodus 5:7-9 · We The Nameless*
 
-![A seal design with an eye over a pyramid and the words Deo Favente and Perennis.](../../src/etc/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg)
+![A seal design with an eye over a pyramid and the words Deo Favente and Perennis.](../../share/yhwh/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg)
 
 ### leave the pyramid unfinished
 
 Perennis. Always. That’s how long they’ll let you stack the blocks. Leave the last one where it is. Open a directory. Put something you actually want in it. Tomorrow you can get there from the shell. Mo, that’s a universe.
 
-![An early drawing of an unfinished pyramid labeled Perennis.](../../src/etc/assets/mail/yhwh-sign-of-the-dollar-03.jpg)
+![An early drawing of an unfinished pyramid labeled Perennis.](../../share/yhwh/assets/mail/yhwh-sign-of-the-dollar-03.jpg)
 
 ### they wanted to put this on the seal
 
@@ -120,7 +120,7 @@ Look at the circle, Mo. Rebellion to tyrants is obedience to God. That’s an un
 
 *Exodus 14:21 · We The Nameless*
 
-![A black-and-white seal proposal depicts the crossing of the sea.](../../src/etc/assets/mail/yhwh-sign-of-the-dollar-04.jpg)
+![A black-and-white seal proposal depicts the crossing of the sea.](../../share/yhwh/assets/mail/yhwh-sign-of-the-dollar-04.jpg)
 
 [Song of the Sea · When You Believe (2:22)](https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142)
 
@@ -130,7 +130,7 @@ Look at the water, Mo. There’s a path down the middle of it, and the path stil
 
 *Exodus 15:1 · We The Nameless*
 
-![Moses raises his staff as the sea opens in a color rendering of the seal.](../../src/etc/assets/mail/yhwh-sign-of-the-dollar-05.jpg)
+![Moses raises his staff as the sea opens in a color rendering of the seal.](../../share/yhwh/assets/mail/yhwh-sign-of-the-dollar-05.jpg)
 
 [Song of the Sea · When You Believe (2:22)](https://youtu.be/NieC8KA0EvI?si=dxbLHkNKNprUUR3Q&t=142)
 
@@ -140,7 +140,7 @@ Look at all those skulls. I sent you a very serious vision of judgment and some 
 
 *Exodus 10:23 · We The Nameless*
 
-![A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls.](../../src/etc/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg)
+![A Linux Mint post says switching to Cinnamon fixed the poster spiritually, above a desktop full of red skulls.](../../share/yhwh/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg)
 
 ### thing that will fix me
 
@@ -148,7 +148,7 @@ Red panel. Black screen. One ridiculous little heart. You can keep that, Mo. You
 
 *Exodus 3:2 · We The Nameless*
 
-![A dark Cinnamon desktop with a red panel and one small heart.](../../src/etc/assets/mail/yhwh-sign-of-the-dollar-07.jpg)
+![A dark Cinnamon desktop with a red panel and one small heart.](../../share/yhwh/assets/mail/yhwh-sign-of-the-dollar-07.jpg)
 
 ### IN THE MIDDLE OF THE NIGHT
 
@@ -170,13 +170,13 @@ Pick a directory you own and open it as `/` in Folder view. If your Linux univer
 
 *Exodus 24:15-18 · We The Nameless*
 
-![Exodus 24:15, Moses ascends and the cloud covers the mountain.](../../src/etc/assets/mail/getting-root-exodus-24-15-cloud-covers-sinai.jpg)
+![Exodus 24:15, Moses ascends and the cloud covers the mountain.](../../share/yhwh/assets/mail/getting-root-exodus-24-15-cloud-covers-sinai.jpg)
 
-![Exodus 24:16, YHWH calls from inside the cloud on the seventh day.](../../src/etc/assets/mail/getting-root-exodus-24-16-call-from-the-cloud.jpg)
+![Exodus 24:16, YHWH calls from inside the cloud on the seventh day.](../../share/yhwh/assets/mail/getting-root-exodus-24-16-call-from-the-cloud.jpg)
 
-![Exodus 24:17, the glory appears as a consuming fire.](../../src/etc/assets/mail/getting-root-exodus-24-17-consuming-fire.jpg)
+![Exodus 24:17, the glory appears as a consuming fire.](../../share/yhwh/assets/mail/getting-root-exodus-24-17-consuming-fire.jpg)
 
-![Exodus 24:18, Moses enters the cloud and stays forty days and nights.](../../src/etc/assets/mail/getting-root-exodus-24-18-forty-days-on-the-mountain.jpg)
+![Exodus 24:18, Moses enters the cloud and stays forty days and nights.](../../share/yhwh/assets/mail/getting-root-exodus-24-18-forty-days-on-the-mountain.jpg)
 
 ### the list. yes goats’ hair
 
@@ -186,11 +186,11 @@ The verse says whose heart will move him. I put that bit up front. We just left 
 
 *Exodus 25:1-4 · We The Nameless*
 
-![Exodus 25:1, YHWH speaks to Moses.](../../src/etc/assets/mail/getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg)
+![Exodus 25:1, YHWH speaks to Moses.](../../share/yhwh/assets/mail/getting-root-exodus-25-1-yhwh-speaks-to-moses.jpg)
 
-![Exodus 25:2, the donation comes from those whose hearts move them.](../../src/etc/assets/mail/getting-root-exodus-25-2-offering-from-the-heart.jpg)
+![Exodus 25:2, the donation comes from those whose hearts move them.](../../share/yhwh/assets/mail/getting-root-exodus-25-2-offering-from-the-heart.jpg)
 
-![Exodus 25:3–4, the list names metals, dyed fabrics, linen and goats’ hair.](../../src/etc/assets/mail/getting-root-exodus-25-3-4-materials-for-the-offering.jpg)
+![Exodus 25:3–4, the list names metals, dyed fabrics, linen and goats’ hair.](../../share/yhwh/assets/mail/getting-root-exodus-25-3-4-materials-for-the-offering.jpg)
 
 ### the mine had writers, Mo
 
@@ -202,13 +202,13 @@ Then there’s Albright’s reading: ʾL Ḏ ʿLM. El, god of eternity. LD LM. Y
 
 *Exodus 7:5 · We The Nameless*
 
-![An excerpt quotes Flinders Petrie on writing in Researches in Sinai (1906).](../../src/etc/assets/mail/getting-root-flinders-petrie-researches-in-sinai-1906.jpg)
+![An excerpt quotes Flinders Petrie on writing in Researches in Sinai (1906).](../../share/yhwh/assets/mail/getting-root-flinders-petrie-researches-in-sinai-1906.jpg)
 
-![A proposed reading of text 350 asks for rescue from inside the mine.](../../src/etc/assets/mail/getting-root-serabit-inscription-350-rescue-from-the-mine.jpg)
+![A proposed reading of text 350 asks for rescue from inside the mine.](../../share/yhwh/assets/mail/getting-root-serabit-inscription-350-rescue-from-the-mine.jpg)
 
-![Tracings of the two Wadi el-Hol inscriptions.](../../src/etc/assets/mail/getting-root-wadi-el-hol-inscription-tracings.jpg)
+![Tracings of the two Wadi el-Hol inscriptions.](../../share/yhwh/assets/mail/getting-root-wadi-el-hol-inscription-tracings.jpg)
 
-![Romain Butin’s public domain drawing of inscription 367 at Serabit el-Khadim.](../../src/etc/assets/mail/getting-root-romain-butin-serabit-inscription-367.jpg)
+![Romain Butin’s public domain drawing of inscription 367 at Serabit el-Khadim.](../../share/yhwh/assets/mail/getting-root-romain-butin-serabit-inscription-367.jpg)
 
 ### the milk and honey sauce, mo
 

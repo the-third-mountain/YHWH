@@ -18,7 +18,7 @@ function invoke(root, action, input = {}) {
   if (!actions.has(action)) return Promise.reject(new Error("Unknown review action."));
   return new Promise((resolve, reject) => {
     const child = spawn(process.env.YHWH_PYTHON || "python3", [
-      engine, "--root", root, "--json", action,
+      "-B", engine, "--root", root, "--json", action,
     ], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let stdout = "", stderr = "";
     const timer = setTimeout(() => {

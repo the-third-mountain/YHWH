@@ -11,7 +11,7 @@ as the Electron and Three interfaces.
 ```sh
 make sinammon-install          # adds Sinammon to the current user's desktop menu
 make sinammon OPEN=README.md    # opens from the terminal
-src/bin/yhwh open sinammon .   # from the checkout root
+bin/yhwh open sinammon .   # from the checkout root
 make sinammon-check            # checks runtime, build, bridge and installer
 ```
 
@@ -19,7 +19,7 @@ Sinammon needs **CJS**, **GTK 3**, **WebKitGTK 4.1** (WebKitGTK 2.40 or newer),
 and the checkout's Node dependencies. GStreamer plugins provide video codecs.
 On NixOS, the launcher can find CJS and WebKitGTK in an existing Nix store.
 Use `SINAMMON_CJS` or `GI_TYPELIB_PATH` to select a custom installation.
-`src/bin/sinammon --check-runtime` checks those dependencies without a display.
+`bin/sinammon --check-runtime` checks those dependencies without a display.
 For in-app YouTube songs, Sinammon builds a web process extension at launch
 with a C compiler, `pkg-config`, and the WebKitGTK 4.1 development files
 (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu). If these are unavailable,
@@ -34,7 +34,7 @@ Sinammon's integrated terminal opens the file in that terminal's tab.
 ## Change the shell and its interface
 
 Sinammon inherits the launcher environment and uses the same
-[YHWH prefix and keyboard files](../../../doc/keys.md) as the desktop app.
+[YHWH prefix and keyboard files](../../doc/keys.md) as the desktop app.
 For example, create these two files in a workspace to give that directory and
 its children a different interface stylesheet.
 

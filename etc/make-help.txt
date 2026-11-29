@@ -21,17 +21,23 @@ make obsidian-install VAULT=PATH   Install plugin assets into an existing vault
 make check           Core, workflow and headless UI tests
 make test            Core tests (no desktop, installation or uninstallation)
 make test-ui         Electron UI tests on the current display
-make develop         Editable symlinks into ~/world + violet Development desktop app
-make install         Standalone package into ~/world/mnt/sinai + gold YHWH desktop app
+make develop         Link the checkout into ~/world + violet Development desktop app
+make install         Copy the prefix into ~/world/mnt/sinai + gold YHWH desktop app
 make uninstall       Remove verified, project-owned ~/world; refuse conflicts
-make package         Create an npm distribution tarball under var/tmp/yhwh
+make package         Archive the built prefix in var/tmp/yhwh/packages
 make company         Open the preserved company/review rehearsal app
+make tty             Open Shaddai in a terminal (OPEN=PATH)
+make tty-deps        Set up Shaddai’s Python dependencies
+make tty-build       Build the Shaddai console diagnostic
+make tty-check       Test Shaddai in a PTY
+make world           Build the Sinai root at /mnt/sinai
+make chroot          Enter Sinai
 make clean           Remove temporary build outputs
 
 Installation alone supports PREFIX=/disposable/prefix for testing.
 Desktop entries/icons install to $XDG_DATA_HOME (default ~/.local/share).
 Uninstall always verifies exactly $HOME/world. It never follows symlink targets.
-Node >=22.12, npm, Make, Bash, Git, fold, Python 3 and file are required.
+Node >=22.12, npm, Make, Bash, Git, tar, fold, Python 3 and file are required.
 Native node-pty compilation may need a C++ toolchain. UI checks need Xvfb.
 On NixOS use YHWH_ELECTRON=/native/electron or make nix-shell.
 Android APK builds use the mobile Nix shell on NixOS; elsewhere supply JDK 21/SDK 36.

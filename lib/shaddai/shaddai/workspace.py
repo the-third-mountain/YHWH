@@ -1217,7 +1217,8 @@ class Workspace:
         shortcut("font_smaller", "Smaller Linux console font")
         shortcut("font_larger", "Larger Linux console font")
         lines += ["", "Settings → Keys adjusts panel keys and resize steps.",
-                  "Settings → Configuration paths shows where to edit other bindings."]
+                  "Settings → Configuration paths shows where to edit other bindings.",
+                  "Commands → YHWH keyboard files lists prefix overrides."]
 
         self.help_page.text = "\n".join(lines)
         self.help_page.buffer.cursor_position = 0

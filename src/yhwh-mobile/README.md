@@ -13,7 +13,7 @@ sheet, tab counter and switcher, ribbon actions in a menu, and an editing
 toolbar above the keyboard. Tablets retain a wider layout and visible tab strip.
 Safe areas, portrait/landscape layouts and keyboard viewport changes are handled.
 
-Tap **Shell** to open the [Initial](../../../../doc/initial.md). The programmable shell supports typed commands, on-screen gestures, Unicode Letters, reusable Logos, a draggable 5×5 script grid,
+Tap **Shell** to open the [Initial](../../doc/initial.md). The programmable shell supports typed commands, on-screen gestures, Unicode Letters, reusable Logos, a draggable 5×5 script grid,
 versioned rc/script files and live or fixed graphical file tabs. Desktop and
 Three share the shell and can switch to it from the terminal header.
 Files also shares the desktop keyboard behavior, including Left to fold an
@@ -40,7 +40,7 @@ Run these from the vault root or `src/`:
 
 ```sh
 make deps
-make mobile-build     # bundles the shared core into src/var/tmp/yhwh/mobile/ui
+make mobile-build     # bundles the shared core into var/tmp/yhwh/mobile/ui
 make mobile-check     # behavioral tests and phone/tablet browser workflows
 make mobile-sync      # rebuilds and cap syncs BOTH checked-in native projects
 make android          # sync Android, then open Android Studio
@@ -68,13 +68,13 @@ to update the native dependency projects as well.
 For an APK after `make mobile-sync`:
 
 ```sh
-cd src/src/yhwh-mobile/android   # omit the first src/ from inside the application directory
+cd src/yhwh-mobile/android 
 ./gradlew assembleDebug
 # app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `make android-apk` also copies the result to
-`src/var/tmp/yhwh/mobile/yhwh-debug.apk` for installation or sharing.
+`var/tmp/yhwh/mobile/yhwh-debug.apk` for installation or sharing.
 
 Android requires Android Studio 2025.2.1+, its JDK 21, SDK platform 36 and build
 tools. Minimum Android API is 24; the app requires WebView 110+. On iOS use
@@ -93,7 +93,7 @@ Set `ANDROID_HOME` to use an existing compatible SDK and JDK 21.
 For an interactive native development environment, from the vault root:
 
 ```sh
-nix-shell src/src/yhwh-mobile/shell.nix
+nix-shell src/yhwh-mobile/shell.nix
 ```
 
 The shell's SDK composition accepts the Android SDK license and downloads the
@@ -132,7 +132,7 @@ The equivalent individual steps are:
 ```sh
 make android-apk
 adb devices -l
-adb install -r src/var/tmp/yhwh/mobile/yhwh-debug.apk
+adb install -r var/tmp/yhwh/mobile/yhwh-debug.apk
 adb shell am start -n com.thedynamiclinker.yhwh/.MainActivity
 ```
 
@@ -157,7 +157,7 @@ for installation, device selection and activity launch commands.
 For a simulator build on a Mac:
 
 ```sh
-xcodebuild -project src/src/yhwh-mobile/ios/App/App.xcodeproj \
+xcodebuild -project src/yhwh-mobile/ios/App/App.xcodeproj \
   -scheme App -configuration Debug -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
@@ -166,7 +166,7 @@ The native launcher icons use the same bold 山 as desktop. Android provides
 round and adaptive variants, and iOS applies its own mask. The shared interface
 shows the full 山三 mark alongside the Paleo-Hebrew name on Welcome and About YHWH.
 Regenerate the checked-in desktop and native exports together with
-`node src/bin/icons.cjs` from the vault root (ImageMagick required only for
+`node src/tools/icons.cjs` from the vault root (ImageMagick required only for
 regeneration). The iOS project includes
 the [Filesystem timestamp privacy declaration](https://capacitorjs.com/docs/apis/filesystem)
 and enables Files access to its Documents directory. Android's file provider
@@ -179,7 +179,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Editor, syntax, Markdown, formatting, themes | Shared Everforest editor with Live Preview, Source and Reading modes. The toolbar has Auto highlighting, language overrides, and Why? for explanations. Automatic detection uses filenames and file contents on mobile. Rules and feedback use the same flat files in private Library storage. Tap a link label to edit it, use Open link at cursor to follow it in Live Preview, or tap directly in Reading. |
 | Commands, tabs, settings, inbox, character copy | Shared UI; native settings and copy overrides persist privately |
 | New Human School | Menu → Commands opens the bundled offline quiz or cards in the current workspace folder. The native app uses the shared quiz view. |
-| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. **Poke YHWH** in the workspace requests one letter a minute after the first tap, or immediately in ιχ. If the OS suspends the app past the deadline, the letter arrives when the app resumes. The main-window ιχ checkbox also reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../../var/declarative/yhwh-emails-next.md). |
+| YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. **Poke YHWH** in the workspace requests one letter a minute after the first tap, or immediately in ιχ. If the OS suspends the app past the deadline, the letter arrives when the app resumes. The main-window ιχ checkbox also reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../var/declarative/yhwh-emails-next.md). |
 | YHWH merch | About YHWH and Settings → Presence use the shared setup guides and store the two storefront URLs and checklists on this installation. Provider pages open in the platform browser. |
 | YHWH-ness and upgrade preview | Dawkins, Nietzsche, Samuel, Genesis, and Exodus are free. 曰 (Yue) is the reversible YHWH Pro preview. Yue welcomes Josh and shares his memories of Jericho and the tomb in offline chat. Samuel and Exodus receive illustrated local mail where applicable. Preview state persists on this installation. OS privilege detection and the first-root scene use the desktop host. |
 | YHWH songs | The shared play button sits in the document toolbar and opens the active mode’s song in the platform browser. Embedded playback uses the desktop player’s app identity. |
@@ -236,7 +236,7 @@ binary safety, serialized mutations, shared build inputs, native configuration,
 and real Chromium touch workflows for phone and tablet sizes. Set
 `YHWH_CHROMIUM=/path/to/chrome` when needed; otherwise it uses Playwright's
 Chromium or a system Chrome installation. Screenshots go to
-`src/var/tmp/yhwh/mobile/screenshots`.
+`var/tmp/yhwh/mobile/screenshots`.
 
 Browser tests do not substitute for native device tests. Before release compile
 both projects and check system import/share, iOS Files integration, Android Back,
@@ -273,7 +273,7 @@ These source changes require rebuilding and installing a new native app.
 
 The Initial’s gesture and tile UI is shared with desktop/Three. TTY and the
 Obsidian plugin do not yet host its interpreter; their existing command interfaces
-and ordinary text editing remain. See [the Initial guide](../../../../doc/initial.md)
+and ordinary text editing remain. See [the Initial guide](../../doc/initial.md)
 for syntax, deliberate limits and persistence behavior.
 
 Mobile universes can start as ordinary app-storage directories. The provider menu describes the desktop host requirement for Lord’s Unix executables and clone fallback.

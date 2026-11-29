@@ -1,4 +1,4 @@
-// Run with bin/default/headless.cjs, or on an existing desktop display.
+// Run with src/tools/default/headless.cjs, or on an existing desktop display.
 const { _electron: electron } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');

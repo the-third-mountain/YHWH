@@ -68,7 +68,7 @@ to update the native dependency projects as well.
 For an APK after `make mobile-sync`:
 
 ```sh
-cd src/yhwh-mobile/android 
+cd src/yhwh-mobile/android
 ./gradlew assembleDebug
 # app/build/outputs/apk/debug/app-debug.apk
 ```

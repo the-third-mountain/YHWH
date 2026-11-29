@@ -1,5 +1,6 @@
 const path = require('node:path');
-const { root } = require('../../lib/paths.cjs');
+const { existsSync } = require('node:fs');
+const { root, output } = require('../../lib/paths.cjs');
 const { execute } = require('../../lib/cli.cjs');
 
 const help = `Sinammon — YHWH's GTK shell for Cinnamon
@@ -18,9 +19,10 @@ async function main(argv = process.argv.slice(2)) {
   const { cjs, env, version } = runtime;
   if (argv.length === 1 && argv[0] === '--check-runtime') { console.log(version); return; }
   try { require.resolve('esbuild'); } catch { throw new Error('Build dependencies are missing. Run make deps in the YHWH checkout.'); }
-  const ui = await require('./build.cjs').build();
   const { userDirectory } = require('../../yhwh-default/app/config.cjs');
   const profile = path.resolve(env.SINAMMON_DATA_DIR || path.join(userDirectory(), 'state-sinammon'));
+  const cache = existsSync(path.join(root, 'var/lib/yhwh/installed.json')) ? path.join(profile, 'cache') : output('sinammon');
+  const ui = await require('./build.cjs').build(cache);
   const args = [];
   let positional = false;
   for (let i = 0; i < argv.length; i++) {
@@ -43,7 +45,7 @@ async function main(argv = process.argv.slice(2)) {
   const { buildSongExtension } = require('./song-embed.cjs');
   const { unlockedLevels, songEmbedURL } = require('../../lib/levels.cjs');
   const songs = unlockedLevels(Infinity).filter(level => level.song).map(level => songEmbedURL(level.song).href);
-  const songExtension = await buildSongExtension(runtime).catch(error => {
+  const songExtension = await buildSongExtension(runtime, path.join(cache, 'web-extensions')).catch(error => {
     console.error('Sinammon will open songs in your browser. ' + error.message);
     return '';
   });

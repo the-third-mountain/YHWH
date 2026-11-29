@@ -1,0 +1,40 @@
+YHWH: make builds and opens the default interface without installing.
+
+make build           Build the graphical interfaces, including the shared Android/iOS UI
+make sinnamon        Open the GTK 3 / Cinnamon CJS app (also make sinammon, OPEN=PATH)
+make sinammon-build  Build the Sinammon UI for WebKitGTK
+make sinammon-install  Build Sinammon and add it to the current user’s desktop menu (also make sinnamon-install)
+make sinammon-check  Verify the GTK runtime and shared shell backend
+make mobile-build    Build the Android/iOS UI from the shared core
+make mobile-sync     Build and copy the latest UI/plugins into both native apps
+make mobile-check    Mobile storage/model tests and phone/tablet browser workflows
+make android         Sync and open the Android project in Android Studio
+make android-apk     Sync and assemble a debug APK (automatic NixOS toolchain)
+make android-run     Build, install and open on an adb-connected phone (keeps data)
+make ios             Sync and open the iOS project in Xcode (requires macOS)
+make run             Open the built default interface
+make tty             Open the Shaddai terminal workspace (OPEN=PATH, F1 for help)
+make tty-check       Run the Shaddai terminal tests
+make three           Build and open the spatial interface (OPEN=PATH)
+make obsidian        Show plugin installation/publication commands
+make obsidian-install VAULT=PATH   Install plugin assets into an existing vault
+make check           Core, workflow and headless UI tests
+make test            Core tests (no desktop, installation or uninstallation)
+make test-ui         Electron UI tests on the current display
+make develop         Editable symlinks into ~/world + violet Development desktop app
+make install         Standalone package into ~/world/mnt/sinai + gold YHWH desktop app
+make uninstall       Remove verified, project-owned ~/world; refuse conflicts
+make package         Create an npm distribution tarball under var/tmp/yhwh
+make company         Open the preserved company/review rehearsal app
+make clean           Remove temporary build outputs
+
+Installation alone supports PREFIX=/disposable/prefix for testing.
+Desktop entries/icons install to $XDG_DATA_HOME (default ~/.local/share).
+Uninstall always verifies exactly $HOME/world. It never follows symlink targets.
+Node >=22.12, npm, Make, Bash, Git, fold, Python 3 and file are required.
+Native node-pty compilation may need a C++ toolchain. UI checks need Xvfb.
+On NixOS use YHWH_ELECTRON=/native/electron or make nix-shell.
+Android APK builds use the mobile Nix shell on NixOS; elsewhere supply JDK 21/SDK 36.
+For multiple Android devices: ANDROID_SERIAL=SERIAL make android-run.
+Workflow generation additionally needs lordhavemercy and its authenticated agent,
+or a YHWH_AGENT executable implementing etc/workflow's JSON protocol.

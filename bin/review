@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${YHWH_PYTHON:-python3}" "$(dirname -- "$(realpath -- "$0")")/../lib/company/review.py" "$@"

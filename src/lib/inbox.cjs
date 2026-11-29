@@ -1,7 +1,7 @@
 // Local literary mail, shared by the desktop, Three and mobile renderers.
-const { sender: primarySender, messages: emailLetters } = require('../etc/default/yhwh-emails.json');
-const { songOfTheSea, misdelivery, delivery, messages: modeLetters } = require('../etc/default/mode-mail.json');
-const actionLetters = require('../etc/default/action-letters.json');
+const { sender: primarySender, messages: emailLetters } = require('../../etc/default/yhwh-emails.json');
+const { songOfTheSea, misdelivery, delivery, messages: modeLetters } = require('../../etc/default/mode-mail.json');
+const actionLetters = require('../../etc/default/action-letters.json');
 const alternateSenders = ['jewvacation@gmail.com', 'yhwvacation@gmail.com', 'admin@yahoo.com'];
 const { canReceiveLetter, nightLetters } = require('./presence.cjs');
 const minute = 60000;

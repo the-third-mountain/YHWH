@@ -87,16 +87,17 @@ async function installTools(root, tools, lord) {
     if (bytes) await fs.writeFile(path.join(bin, name), bytes, { mode: 0o755, flag: 'wx' });
   }
   if (tools !== 'yhwh') return;
-  const system = path.resolve(__dirname, '..');
+  const { root: system } = require('./paths.cjs');
   const opt = await guestPath(root, '/opt', true);
   const prefix = path.join(opt, 'yhwh');
   await fs.mkdir(prefix);
-  for (const name of ['bin', 'etc', 'lib', 'package.json', 'src/yhwh-default/app/config.cjs']) {
+  for (const name of ['bin', 'etc', 'lib/bash', 'lib/zsh', 'lib/yhwh', 'lib/company', 'lib/shaddai/shaddai', 'share/yhwh',
+    'src/package.json', 'src/lib', 'src/tools', 'src/yhwh-default/app/config.cjs']) {
     const destination = path.join(prefix, name);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.cp(path.join(system, name), destination, { recursive: true, verbatimSymlinks: true });
   }
-  await fs.writeFile(path.join(bin, 'yhwh'), '#!/bin/sh\nexec node /opt/yhwh/bin/yhwh "$@"\n', { mode: 0o755, flag: 'wx' });
+  await fs.writeFile(path.join(bin, 'yhwh'), '#!/bin/sh\nexec /opt/yhwh/bin/yhwh "$@"\n', { mode: 0o755, flag: 'wx' });
 }
 
 async function create(destination, id = 'empty', ref, options = {}) {

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${YHWH_NODE:-node}" "$(dirname -- "$(realpath -- "$0")")/../src/tools/nhs.cjs" "$@"

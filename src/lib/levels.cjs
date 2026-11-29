@@ -1,4 +1,4 @@
-const { levels, stripe, welcomeHeading } = require('../etc/default/levels.json');
+const { levels, stripe, welcomeHeading } = require('../../etc/default/levels.json');
 const [dawkins, nietzsche, samuel, genesis, exodus, yue] = levels;
 const freeMaximum = exodus.energy;
 

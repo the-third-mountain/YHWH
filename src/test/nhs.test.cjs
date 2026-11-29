@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const shapes = require('../etc/nhs/shapes.json');
+const shapes = require('../../etc/nhs/shapes.json');
 
 test('NHS shares versioned facts and Paleo answer aliases between CLI and GUI', async () => {
   const { parseMarkdown, matches } = await import('../lib/nhs/cards.mjs');
@@ -30,7 +30,7 @@ A letter of the alphabet.
 
 test('NHS selects a grade and learning range before randomizing', async () => {
   const { parseMarkdown, selectCards } = await import('../lib/nhs/cards.mjs');
-  const read = filename => readFile(path.join(__dirname, '../etc/nhs/curriculum', filename), 'utf8');
+  const read = filename => readFile(path.join(__dirname, '../../etc/nhs/curriculum', filename), 'utf8');
   const kanji = parseMarkdown(await read('east-rtk.md'));
   const primitives = parseMarkdown(await read('east-primitives.md'), 'east-primitives.md', shapes);
   assert.equal(kanji.length, 3000);

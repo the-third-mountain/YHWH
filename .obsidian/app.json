@@ -29,7 +29,7 @@
   ],
   "useTab": true,
   "userIgnoreFilters": [
-    "src/var",
+    "var/tmp",
     "src/node_modules",
     ".git",
     ".lord-agents.lock"

@@ -2,14 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { primarySender, alternateSenders, letters, inboxLetters, emailLetters, midnightLetter, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextPokeLetter, senderFor } = require('../lib/inbox.cjs');
 const { canReceiveLetter, letterInterval } = require('../lib/presence.cjs');
-const words = require('../etc/default/words.json');
+const words = require('../../etc/default/words.json');
 const at = (hour, minute = 0, day = 15) => new Date(2026, 10, day, hour, minute).getTime();
 const night = letters.filter(letter => letter.afterMinutes !== undefined);
 const replies = letters.filter(letter => letter.afterBlockMinutes !== undefined);
 
 test('the developer preview covers every local letter and follows mode eligibility', () => {
   const ids = level => previewMail(level).map(({ letter }) => letter.id);
-  const levels = require('../etc/default/levels.json').levels.map(level => level.id);
+  const levels = require('../../etc/default/levels.json').levels.map(level => level.id);
   assert.deepEqual(new Set(levels.flatMap(ids)), new Set(inboxLetters.map(letter => letter.id)));
   assert.deepEqual(ids('dawkins'), []);
   assert.deepEqual(ids('nietzsche'), ['inspect']);
@@ -166,7 +166,7 @@ test('Samuel and Exodus deliver independent, editable series with bundled images
   const { modeLetters, nextModeLetter, songOfTheSea, attachmentsFor } = require('../lib/inbox.cjs');
   const { createVerseStore } = require('../lib/verses.cjs');
   const { access } = require('node:fs/promises');
-  const { etc } = require('../lib/paths.cjs');
+  const { share } = require('../lib/paths.cjs');
   const verses = createVerseStore();
   const state = { letters: [] };
   let now = at(12);
@@ -184,7 +184,7 @@ test('Samuel and Exodus deliver independent, editable series with bundled images
       if (letter.source) assert.equal(letter.source.url, songOfTheSea);
       for (const attachment of attachmentsFor(letter)) {
         assert.ok(attachment.alt);
-        await access(etc('assets', 'mail', attachment.name));
+        await access(share('assets', 'mail', attachment.name));
       }
       if (letter.verse) assert.ok((await verses.get(letter.verse)).length, letter.verse);
       state.letters.push({ id: letter.id, at: now });
@@ -201,7 +201,7 @@ test('Samuel and Exodus deliver independent, editable series with bundled images
   for (const letter of emailLetters.slice(-2)) {
     assert.equal(letter.to, 'Abe');
     assert.equal(attachmentsFor(letter).length, 2);
-    for (const attachment of attachmentsFor(letter)) await access(etc('assets', 'mail', attachment.name));
+    for (const attachment of attachmentsFor(letter)) await access(share('assets', 'mail', attachment.name));
   }
 });
 
@@ -266,7 +266,7 @@ test('the recipient and book follow the level at delivery, even for a stray Dave
 
 test('the first-root song opens once after privilege detection and retries a failed handoff', async t => {
   const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
-  const { firstRoot } = require('../src/yhwh-default/app/exodus.cjs');
+  const { firstRoot } = require('../yhwh-default/app/exodus.cjs');
   const { songOfTheSea } = require('../lib/inbox.cjs');
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'exodus-test-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));

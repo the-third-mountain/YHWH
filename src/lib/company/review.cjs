@@ -10,7 +10,7 @@ const actions = new Set([
 ]);
 
 // Python must read an actual file, including in a packaged Electron application.
-const engine = path.join(__dirname, "review.py").replace(
+const engine = path.join(require("../paths.cjs").root, "lib/company/review.py").replace(
   `${path.sep}app.asar${path.sep}`, `${path.sep}app.asar.unpacked${path.sep}`,
 );
 

@@ -1,9 +1,8 @@
 *.log
 __pycache__/
 node_modules/
-/src/var/tmp/
-/src/var/lib/
-/src/etc/desktop/
+/var/tmp/
+/var/lib/
 /.lord-agents.lock/
 .obsidian/workspace.json
 

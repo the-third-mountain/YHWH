@@ -1,4 +1,4 @@
-const { resolveConfig } = require('../src/yhwh-default/app/config.cjs');
+const { resolveConfig } = require('../yhwh-default/app/config.cjs');
 const keys = require('./keys.cjs');
 async function main(args) {
   const [command = 'list', value, target] = args;

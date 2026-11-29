@@ -1,0 +1,54 @@
+/* Imported from We The Nameless/ebook/epub.css. Regenerate with lib/yhwh/import-verse-style.py. */
+@font-face { font-family: "WTN Hebrew David"; src: url("../../share/yhwh/fonts/hebrew-david.ttf"); }
+@font-face { font-family: "WTN Hebrew David"; src: url("../../share/yhwh/fonts/hebrew-david-bold.ttf"); font-weight: 700; }
+@font-face { font-family: "WTN Hebrew Ezra"; src: url("../../share/yhwh/fonts/hebrew-ezra.ttf"); }
+@font-face { font-family: "WTN Paleo J"; src: url("../../share/yhwh/fonts/babel-paleo-hebrew-phoenician.ttf"); }
+@font-face { font-family: "WTN Paleo E"; src: url("../../share/yhwh/fonts/paleo-hebrew.ttf"); }
+@font-face { font-family: "WTN Paleo Tel Zayit"; src: url("../../share/yhwh/fonts/08-bc10c-paleo-hebrew-tel-zayit.ttf"); }
+@font-face { font-family: "WTN Paleo Moabite"; src: url("../../share/yhwh/fonts/paleo-hebrew-moabite.ttf"); }
+@font-face { font-family: "WTN Paleo RJE"; src: url("../../share/yhwh/fonts/paleo-hebrew-siloam.ttf"); }
+@font-face { font-family: "WTN Paleo Mono"; src: url("../../share/yhwh/fonts/paleo-hebrew-mono.ttf"); }
+@font-face { font-family: "WTN Egyptian"; src: url("../../share/yhwh/fonts/egyptian-hieroglyphs-regular-noto-sans.ttf"); }
+@font-face { font-family: "WTN Arabic"; src: url("../../share/yhwh/fonts/arabic-amiri-regular.ttf"); }
+@font-face { font-family: "WTN Syriac"; src: url("../../share/yhwh/fonts/noto-sans-syriac.ttf"); }
+@font-face { font-family: "WTN Cuneiform"; src: url("../../share/yhwh/fonts/noto-sans-cuneiform-regular.ttf"); }
+@font-face { font-family: "WTN Ugaritic"; src: url("../../share/yhwh/fonts/noto-sans-ugaritic-regular.ttf"); }
+
+
+.verse-block .source-j, .verse-block .source-je, .verse-block .source-jp, .verse-block .source-jpp, .verse-block .source-jm { color: #008700 !important; }.verse-block .source-e, .verse-block .source-ep, .verse-block .source-epp, .verse-block .yellow { color: #b98c00 !important; }.verse-block .source-e, .verse-block .source-ep, .verse-block .source-epp { font-weight: 700; }.verse-block .source-p, .verse-block .source-pr, .verse-block .source-pp { color: #0046aa !important; font-weight: 700; }.verse-block .source-r, .verse-block .source-diff { color: #0046aa !important; background-color: #e0e8f5 !important; }.verse-block .source-pr { background-color: #e0e8f5 !important; }.verse-block .source-rje { color: #006400 !important; background-color: #e1f5e1 !important; }.verse-block .source-dtra, .verse-block .source-dtrh, .verse-block .source-dtn { color: #806100 !important; }.verse-block .source-dtrb { color: #995e00 !important; }.verse-block .source-bookofrecords, .verse-block .source-records { color: #6e6e6e !important; }.verse-block .source-other, .verse-block .source-x { color: #505050 !important; }.verse-block .source-red { color: #aa0000 !important; background: #f5e0e0 !important; }.verse-block .source-reblacktor { color: inherit; background: rgba(128, 128, 128, .18); }.verse-block .source-proto, .verse-block .source-protoa, .verse-block .source-protof { color: #878787 !important; }.verse-block .hebrew { font-family: "WTN Hebrew David", serif; }.verse-block .hebrew.source-j, .verse-block .source-j.hebrew { font-family: "WTN Paleo J", serif; font-weight: 400; }.verse-block .hebrew.source-e, .verse-block .source-e.hebrew { font-family: "WTN Paleo E", serif; }.verse-block .hebrew.source-je, .verse-block .source-je.hebrew { font-family: "WTN Paleo E", serif; font-weight: 400; }.verse-block .hebrew.source-jp, .verse-block .hebrew.source-jpp, .verse-block .source-jp.hebrew, .verse-block .source-jpp.hebrew { font-family: "WTN Hebrew Ezra", serif; font-weight: 400; }.verse-block .hebrew.source-p, .verse-block .source-p.hebrew { font-family: "WTN Hebrew Ezra", serif; font-weight: 400; }.verse-block .hebrew.source-r, .verse-block .source-r.hebrew { font-family: "WTN Hebrew Ezra", serif; }.verse-block .hebrew.source-rje, .verse-block .source-rje.hebrew { font-family: "WTN Paleo RJE", serif; }.verse-block .hebrew.source-records, .verse-block .source-records.hebrew, .verse-block .hebrew.source-bookofrecords, .verse-block .source-bookofrecords.hebrew { font-family: "WTN Paleo Mono", monospace; font-weight: 400; }.verse-block .hebrew.source-proto, .verse-block .source-proto.hebrew { font-family: "WTN Paleo Tel Zayit", serif; font-weight: 400; }.verse-block .hebrew.source-other, .verse-block .source-other.hebrew { font-family: "WTN Paleo Moabite", serif; font-weight: 400; }.verse-block .english.source-jp, .verse-block .english.source-jpp, .verse-block .english.source-je, .verse-block .english.source-e, .verse-block .english.source-ep, .verse-block .english.source-epp, .verse-block .english.source-p, .verse-block .english.source-pp, .verse-block .english.source-pr { font-weight: 700; }.verse-block .hebrew.source-jp, .verse-block .hebrew.source-jpp, .verse-block .hebrew.source-je, .verse-block .hebrew.source-e, .verse-block .hebrew.source-ep, .verse-block .hebrew.source-epp, .verse-block .hebrew.source-p, .verse-block .hebrew.source-pr { font-weight: 400; }.verse-block .paleo { font-family: "WTN Paleo J", serif; }.verse-block .annotation-a { color: #000 !important; }.verse-block .annotation-b { color: #820000 !important; }.verse-block .alternate-reading { display: inline; font-size: .78em; white-space: nowrap; }.verse-block .alternate-reading > span { display: inline; }.verse-block .red { color: #820000 !important; }.verse-block .blue { color: #0046aa !important; }.verse-block .green { color: #008700 !important; }.verse-block .gray { color: #6e6e6e !important; }.verse-block .highlight-a { background-color: #e0e0e0 !important; }.verse-block .highlight-b { background-color: #f0e0e0 !important; }.verse-block .highlight-c { background-color: #e0e9f5 !important; }.verse-block .footnote-voice { color: inherit; }.verse-block .source-ra { color: #000 !important; background-color: #e0e0e0 !important; }.verse-block .source-rb { color: #aa0000 !important; background-color: #f5e0e0 !important; }.verse-block .source-rc { color: #0046aa !important; background-color: #e0e8f5 !important; }.verse-block .hebrew.source-ra, .verse-block .hebrew.source-rb, .verse-block .hebrew.source-rc { font-family: "WTN Hebrew Ezra", serif; }
+
+/* Source hands in the manuscript that the ebook stylesheet omits. */
+@font-face { font-family: "WTN Proto-Sinaitic"; src: url("../../share/yhwh/fonts/proto-sinaitic-15.ttf"); }
+@font-face { font-family: "WTN Izbet Sartah"; src: url("../../share/yhwh/fonts/proto-sinaitic-13-izbet-sartah.ttf"); }
+@font-face { font-family: "WTN Ketef Hinnom"; src: url("../../share/yhwh/fonts/paleo-hebrew-ketef-hinnom-1.ttf"); }
+/* Dark ink and highlights from We The Nameless/master.tex. These override the light EPUB colors. */
+.theme-dark .verse-block :is(.source-j, .source-je, .source-jp, .source-jpp, .source-jm) { color: #94c091 !important; }
+.theme-dark .verse-block :is(.source-e, .source-ep, .source-epp, .yellow) { color: #e0c99c !important; }
+.theme-dark .verse-block :is(.source-p, .source-pr, .source-pp, .source-r, .source-rc, .source-diff, .annotation-p, .annotation-r) { color: #6d88ae !important; }
+.theme-dark .verse-block :is(.source-pr, .source-r, .source-rc, .source-diff, .annotation-r) { background-color: #36414b !important; }
+.theme-dark .verse-block :is(.source-rje, .annotation-rje) { color: #98c295 !important; background-color: #344837 !important; }
+.theme-dark .verse-block :is(.source-dtra, .source-dtrh, .source-dtn) { color: #b1a383 !important; }
+.theme-dark .verse-block .source-dtrb { color: #ad876e !important; }
+.theme-dark .verse-block :is(.source-bookofrecords, .source-records) { color: #abb4a9 !important; }
+.theme-dark .verse-block .source-other { color: #a3aea3 !important; }
+.theme-dark .verse-block .source-x { color: #d9d4c6 !important; }
+.theme-dark .verse-block :is(.source-proto, .source-protoa, .source-protof) { color: #b5bcb0 !important; }
+.theme-dark .verse-block :is(.source-red, .source-rb) { color: #bd6e71 !important; background-color: #413d43 !important; }
+.theme-dark .verse-block :is(.source-reblacktor, .source-ra) { color: #fff !important; background-color: #4a5156 !important; }
+.theme-dark .verse-block :is(.annotation-a, .ink) { color: #e8e2d2 !important; }
+.theme-dark .verse-block :is(.annotation-b, .red, .source-json) { color: #e7a8a2 !important; }
+.theme-dark .verse-block :is(.annotation-c, .blue) { color: #a4b6d0 !important; }
+.theme-dark .verse-block .green { color: #accaa4 !important; }
+.theme-dark .verse-block .gray { color: #b1b9ad !important; }
+.theme-dark .verse-block .highlight-a { background-color: #434a4d !important; }
+.theme-dark .verse-block .highlight-b { background-color: #434347 !important; }
+.theme-dark .verse-block .highlight-c { background-color: #3b454d !important; }
+
+.verse-block .hebrew.source-protoa { font-family: "WTN Proto-Sinaitic", serif; font-weight: 400; }
+.verse-block .hebrew.source-protof { font-family: "WTN Izbet Sartah", serif; font-weight: 400; }
+.verse-block .hebrew.source-paleom { font-family: "WTN Ketef Hinnom", serif; font-weight: 400; }
+.verse-block .source-paleom { color: #007800; }
+.theme-dark .verse-block .source-paleom { color: #accaa4; }
+.verse-block.verse-samuel .verse-original,
+.verse-block.verse-samuel .verse-original .hebrew { font-family: "WTN Hebrew David", serif; }
+.verse-block.verse-samuel .hebrew.source-dtrh { font-size: 1.15em; }

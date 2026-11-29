@@ -1,0 +1,84 @@
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard } = require('electron');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const paths = require('../../lib/paths.cjs');
+const { freeMaximum, unlockedLevels, songEmbedURL } = require('../../lib/levels.cjs');
+const ui = require('../../lib/text.cjs').text(require('../../../etc/default/text-main.json'));
+const { userDirectory } = require('./config.cjs');
+const createSession = require('./session.cjs');
+
+const three = process.env.YHWH_INTERFACE === 'three';
+const development = process.env.YHWH_DESKTOP_FLAVOR === 'development';
+const profile = (three ? process.env.YHWH_THREE_DATA_DIR : process.env.YHWH_DATA_DIR) || path.join(userDirectory(), three ? 'state-three' : development ? 'state-development' : 'state');
+const entry = pathToFileURL(paths.etc('default', 'index.html')).href;
+let window;
+
+const session = createSession({
+  handle(name, callback) {
+    ipcMain.handle(name, (event, ...args) => {
+      if (event.senderFrame.url !== entry) throw new Error(ui("untrusted-window-"));
+      return callback(...args);
+    });
+  },
+  send(channel, message) { if (window && !window.isDestroyed()) window.webContents.send(channel, message); },
+  shell, clipboard,
+  async choose(kind, directory, title) {
+    const result = await dialog.showOpenDialog(window, { title, defaultPath: directory, properties: [kind === 'directory' ? 'openDirectory' : 'openFile'] });
+    return result.canceled ? null : result.filePaths[0];
+  },
+  async chooseSave(directory, name) {
+    const result = await dialog.showSaveDialog(window, { defaultPath: path.join(directory, name) });
+    return result.canceled ? null : result.filePath;
+  },
+  close() { window.close(); },
+}, { profile, interfaceName: three ? 'three' : 'default' });
+
+app.setPath(ui("userdata"), profile);
+app.setName(ui("yhwh"));
+if (process.platform === 'linux') {
+  app.setDesktopName(development ? 'yhwh-development.desktop' : 'yhwh.desktop');
+  app.commandLine.appendSwitch('class', development ? 'yhwh-development' : 'yhwh');
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', (_event, argv, cwd) => {
+    window?.show(); window?.focus();
+    session.request(argv, cwd).then(session.open).catch(error => window?.webContents.send('error', error.message));
+  });
+  app.on('open-file', (event, filename) => { event.preventDefault(); session.open({ path: filename }); });
+  app.whenReady().then(launch).catch(error => { dialog.showErrorBox(ui("yhwh-could-not-start"), error.stack || error.message); app.quit(); });
+}
+app.on('will-quit', session.stop);
+
+async function launch() {
+  await session.start(process.argv, process.cwd());
+  for (const type of ['write', 'resize']) {
+    ipcMain.on(`terminal:${type}`, (event, message) => { if (event.senderFrame.url === entry) session.terminal(type, message); });
+  }
+  Menu.setApplicationMenu(null);
+  const icon = paths.share('assets', development ? 'icon-development.png' : 'icon.png');
+  app.dock?.setIcon(icon);
+  window = new BrowserWindow({
+    ...require('../../../etc/default/window.json'),
+    title: ui("yhwh"), icon, autoHideMenuBar: true,
+    webPreferences: { preload: paths.output('default/ui/preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', event => event.preventDefault());
+  const songPaths = new Set(unlockedLevels(freeMaximum).filter(level => level.song).map(level => songEmbedURL(level.song).pathname));
+  const { id: webContentsId, session: webSession } = window.webContents;
+  // YouTube requires an app identity when the embedding page is a local file.
+  webSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*'] }, (details, callback) => {
+    const { requestHeaders } = details;
+    if (details.webContentsId === webContentsId && details.resourceType === 'subFrame' && songPaths.has(new URL(details.url).pathname)) {
+      requestHeaders.Referer = 'https://com.thedynamiclinker.yhwh/';
+    }
+    callback({ requestHeaders });
+  });
+  function confirmQuit(event) { if (!session.quit()) event.preventDefault(); }
+  window.on('close', confirmQuit);
+  app.on('before-quit', confirmQuit);
+  window.on('closed', () => app.quit());
+  await window.loadURL(entry);
+}

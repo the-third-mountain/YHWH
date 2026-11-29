@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { installDesktop, uninstallDesktop } = require('../bin/desktop.cjs');
+const { installDesktop, uninstallDesktop } = require('../tools/desktop.cjs');
 
 test('desktop installs coexist, request the configured launch directory, and preserve modified files', async () => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-desktop-install-'));
@@ -17,7 +17,7 @@ test('desktop installs coexist, request the configured launch directory, and pre
     const capture = path.join(temp, 'launched.json');
     for (const mode of ['develop', 'install']) {
       const prefix = path.join(temp, mode), id = mode === 'develop' ? 'yhwh-development' : 'yhwh';
-      const cli = path.join(prefix, 'lib/node_modules/yhwh-system/bin/default/cli.cjs');
+      const cli = path.join(prefix, 'src/tools/default/cli.cjs');
       await fs.mkdir(path.dirname(cli), { recursive: true });
       await fs.writeFile(cli, `exports.main = async args => require('node:fs').writeFileSync(process.env.CAPTURE, JSON.stringify({ args, cwd: process.cwd(), flavor: process.env.YHWH_DESKTOP_FLAVOR, runtime: process.env.YHWH_ELECTRON, tab: process.env.YHWH_TAB }));`);
       await installDesktop(mode, prefix);

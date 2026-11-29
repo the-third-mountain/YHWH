@@ -1,5 +1,5 @@
-const genesis = require('../etc/verses/genesis-display.json');
-const mail = require('../etc/verses/mail-display.json');
+const genesis = require('../../share/yhwh/verses/genesis-display.json');
+const mail = require('../../share/yhwh/verses/mail-display.json');
 const { verseNumbers } = require('./verse-reference.cjs');
 
 function verseDisplay(id) {

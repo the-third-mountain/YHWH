@@ -5,8 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const yhwh = path.resolve(__dirname, '../bin/yhwh');
-const cvnt = path.resolve(__dirname, '../bin/cvnt');
+const yhwh = path.resolve(__dirname, '../../bin/yhwh');
+const cvnt = path.resolve(__dirname, '../../bin/cvnt');
 
 async function fixture(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-prompt-test-'));
@@ -34,7 +34,7 @@ async function fixture(t) {
   const write = (name, text, options) => fs.writeFile(path.join(directory, name), text, options);
   await write('lord', '#!/usr/bin/env sh\nprintf "%s\\n" "$1"\ncat\n', { mode: 0o700 });
   await write('lordhavemercy', '#!/usr/bin/env sh\nprintf "%s %s\\n" "$1" "$PWD"\ncat\n', { mode: 0o700 });
-  return { directory, run, write, cli: (args, input, cwd) => run(process.execPath, [yhwh, ...args], input, cwd) };
+  return { directory, run, write, cli: (args, input, cwd) => run(yhwh, args, input, cwd) };
 }
 
 test('LD quotes a colliding heredoc and LM loads identical English without evaluating its content', async t => {
@@ -109,7 +109,7 @@ test('Covenant is discoverable and requires an interactive Unix terminal', async
   const help = await cli(['cvnt', '--help']);
   assert.equal(help.code, 0, help.stderr);
   assert.match(help.stdout, /Covenant.*root login shell/s);
-  assert.equal((await run(process.execPath, [cvnt, '--help'])).stdout, help.stdout);
+  assert.equal((await run(cvnt, ['--help'])).stdout, help.stdout);
   assert.match((await cli(['commands'])).stdout, /^cvnt$/m);
   const invocation = await cli(['cvnt']);
   assert.equal(invocation.code, 1);

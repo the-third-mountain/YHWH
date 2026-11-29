@@ -6,37 +6,13 @@
   "engines": {
     "node": ">=22.12"
   },
-  "bin": {
-    "cvnt": "bin/cvnt",
-    "nhs": "bin/nhs",
-    "yhwh": "bin/yhwh",
-    "yhwh-default": "bin/yhwh-default",
-    "yhwh-three": "bin/yhwh-three",
-    "yhwh-obsidian": "bin/yhwh-obsidian"
-  },
-  "files": [
-    "bin",
-    "lib",
-    "etc",
-    "src",
-    "Makefile",
-    "capacitor.config.json",
-    "AGENTS.md",
-    "README.md",
-    "test",
-    "var/tmp/yhwh/default/ui",
-    "var/tmp/yhwh/three/renderer*",
-    "var/tmp/yhwh/three/*.ttf",
-    "var/tmp/yhwh/obsidian/main.js",
-    "var/tmp/yhwh/obsidian/styles.css"
-  ],
   "scripts": {
-    "build": "node bin/build.cjs",
+    "build": "node tools/build.cjs",
     "test": "node --test test/*.test.cjs",
-    "check": "make check",
-    "mobile:build": "node bin/build.cjs mobile",
+    "check": "make -C .. check",
+    "mobile:build": "node tools/build.cjs mobile",
     "mobile:sync": "npm run mobile:build && cap sync",
-    "mobile:check": "make mobile-check",
+    "mobile:check": "make -C .. mobile-check",
     "android": "npm run mobile:sync && cap open android",
     "ios": "npm run mobile:sync && cap open ios"
   },
@@ -85,31 +61,6 @@
     "playwright": "^1.65.0",
     "typescript": "^7.0.2"
   },
-  "bundleDependencies": [
-    "@codemirror/lang-html",
-    "@codemirror/lang-javascript",
-    "@codemirror/lang-json",
-    "@codemirror/lang-markdown",
-    "@codemirror/language",
-    "@codemirror/language-data",
-    "@codemirror/state",
-    "@codemirror/theme-one-dark",
-    "@codemirror/view",
-    "@inquirer/prompts",
-    "@lezer/highlight",
-    "@xterm/addon-fit",
-    "@xterm/xterm",
-    "codemirror",
-    "dompurify",
-    "lucide",
-    "marked",
-    "node-pty",
-    "prettier",
-    "three",
-    "electron",
-    "pdfjs-dist",
-    "xlsx"
-  ],
   "allowScripts": {
     "esbuild": true,
     "node-pty": true,

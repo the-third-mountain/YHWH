@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { primarySender, alternateSenders, letters, emailLetters, modeLetters, deliveryFor } = require('../lib/inbox.cjs');
 const { nightLetters, letterInterval } = require('../lib/presence.cjs');
-const copy = require('../etc/default/words.json');
+const copy = require('../../etc/default/words.json');
 
 module.exports = async function checkStartupInbox(page, screenshots) {
   const start = new Date(2027, 0, 15, 21).getTime();

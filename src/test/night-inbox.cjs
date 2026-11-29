@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { nightLetters } = require('../lib/presence.cjs');
-const copy = require('../etc/default/words.json');
+const copy = require('../../etc/default/words.json');
 
 // Run against the real shared renderer on desktop, Three and touch devices.
 module.exports = async function checkNightInbox(page, screenshot) {

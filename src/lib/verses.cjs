@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-function createVerseStore({ filename = require('./paths.cjs').etc('verses/we-the-nameless.json'), stateDirectory } = {}) {
+function createVerseStore({ filename = require('./paths.cjs').share('verses/we-the-nameless.json'), stateDirectory } = {}) {
   const editsFile = stateDirectory && path.join(stateDirectory, 'verse-commentary.json');
   return require('./verse-library.cjs').createVerseLibrary({
     loadData: async () => JSON.parse(await fs.readFile(filename, 'utf8')),

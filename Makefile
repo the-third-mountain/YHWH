@@ -1,36 +1,131 @@
 .DEFAULT_GOAL := yhwh
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
-REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-APP_DIR := $(REPO_DIR)/src
-SHADDAI_DIR := $(APP_DIR)/shaddai
-TARGETS := yhwh deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell mobile-build mobile-sync mobile-check android android-apk android-run ios
-TARGETS += sinammon sinammon-build sinammon-install sinammon-check sinnamon sinnamon-install
-.PHONY: $(TARGETS) help tty tty-deps tty-build tty-check world chroot
-$(TARGETS):
-	$(MAKE) -C "$(APP_DIR)" WORKSPACE="$(WORKSPACE)" $@
-
+NODE ?= node
+ADB ?= adb
+export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
+export YHWH_NODE := $(shell command -v $(NODE))
+.PHONY: yhwh help deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell
 help:
-	@$(MAKE) --no-print-directory -C "$(APP_DIR)" help
-	@printf '%s\n' '' 'make tty             Open Shaddai in a terminal (OPEN=PATH)' \
-	    'make tty-deps        Set up the Shaddai Python environment' \
-	    'make tty-build       Build the Shaddai console diagnostic' \
-	    'make tty-check       Test Shaddai in a PTY' \
-	    'make world           Build the Sinai root at /mnt/sinai' \
-	    'make chroot          Enter Sinai'
+	@cat "$(ROOT)/etc/make-help.txt"
+src/node_modules/.package-lock.json: src/package.json src/package-lock.json
+	npm --prefix src ci --include=dev
+	touch "$@"
+deps: src/node_modules/.package-lock.json
+build: deps
+	$(NODE) src/tools/build.cjs
+
+yhwh: deps
+	$(NODE) src/tools/build.cjs default
+	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open default $(if $(THEME),--theme "$(THEME)",)
+run:
+	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open default
+develop install: build
+	$(NODE) src/tools/prefix.cjs $@ $(if $(PREFIX),"$(PREFIX)",)
+	$(NODE) src/tools/desktop.cjs $@ "$(if $(PREFIX),$(PREFIX),$(HOME)/world$(if $(filter install,$@),/mnt/sinai,))"
+uninstall:
+	$(NODE) src/tools/prefix.cjs uninstall $(if $(PREFIX),"$(PREFIX)",)
+	$(NODE) src/tools/desktop.cjs uninstall
+check: verify-deps
+	$(NODE) src/tools/build.cjs
+	$(MAKE) test
+	$(NODE) src/yhwh-mobile/test/ui.cjs
+	$(NODE) src/tools/default/headless.cjs src/yhwh-default/test/ui.cjs src/yhwh-default/test/keys-ui.cjs src/yhwh-three/test/ui.cjs src/yhwh-default/test/initial-ui.cjs
+test: verify-deps
+	$(NODE) --test src/test/*.test.cjs
+	$(NODE) --test src/yhwh-default/test/*.test.cjs
+	$(NODE) --test src/yhwh-three/test/*.test.cjs
+	$(NODE) --test src/yhwh-mobile/test/*.test.cjs
+	npm --prefix src/yhwh-obsidian run check
+	npm --prefix src/yhwh-obsidian test
+	$(MAKE) company-check
+test-ui: build
+	$(NODE) src/yhwh-default/test/ui.cjs
+	$(NODE) src/yhwh-default/test/keys-ui.cjs
+	$(NODE) src/yhwh-three/test/ui.cjs
+three-build: deps
+	$(NODE) src/tools/build.cjs three
+three: three-build
+	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open three $(if $(OPEN),"$(OPEN)",)
+three-check: three-build
+	$(NODE) --test src/yhwh-three/test/*.test.cjs
+	$(NODE) src/tools/default/headless.cjs src/yhwh-three/test/ui.cjs
+.PHONY: sinammon sinammon-build sinammon-install sinammon-check sinnamon sinnamon-install
+sinammon-build: deps
+	$(NODE) src/tools/build.cjs sinammon
+sinammon: deps
+	cd "$(WORKSPACE)" && "$(ROOT)/bin/sinammon" $(if $(OPEN),-- "$(OPEN)",)
+sinammon-install: sinammon-build
+	./bin/sinammon --check-runtime
+	$(NODE) src/tools/gtk/install.cjs
+sinnamon: sinammon
+sinnamon-install: sinammon-install
+sinammon-check: sinammon-build
+	./bin/sinammon --check-runtime
+	$(NODE) --test src/yhwh-sinammon/test/*.test.cjs
+obsidian:
+	./bin/yhwh-obsidian --help
+obsidian-build: deps
+	$(NODE) src/tools/build.cjs obsidian
+obsidian-check: verify-deps
+	npm --prefix src/yhwh-obsidian run check
+	npm --prefix src/yhwh-obsidian test
+obsidian-install: obsidian-build
+	@test -n "$(VAULT)" || { printf '%s\n' 'Use VAULT=/path/to/vault'; exit 1; }
+	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh-obsidian" install "$(VAULT)"
+company: deps
+	$(NODE) src/tools/company/start.cjs
+company-check: verify-deps
+	npm --prefix src/company test
+clean:
+	rm -rf var/tmp/yhwh
+package: build
+	$(NODE) src/tools/prefix.cjs package
+nix-shell:
+	nix-shell src/yhwh-default/shell.nix
+
+.PHONY: verify-deps
+verify-deps:
+	@cd src && $(NODE) -e 'try { require.resolve("esbuild"); require.resolve("@inquirer/prompts"); } catch { console.error("Dependencies missing. Run make deps first."); process.exit(1); }'
+
+.PHONY: mobile-build mobile-sync mobile-check android android-apk android-run ios
+mobile-build: deps
+	$(NODE) src/tools/build.cjs mobile
+mobile-sync: mobile-build
+	cd src && ./node_modules/.bin/cap sync
+mobile-check: mobile-build
+	$(NODE) --test src/test/initial.test.cjs
+	$(NODE) --test src/yhwh-mobile/test/*.test.cjs
+	$(NODE) src/yhwh-mobile/test/ui.cjs
+android: deps
+	$(NODE) src/tools/mobile/prepare.cjs android sync
+	cd src && ./node_modules/.bin/cap open android
+android-apk: deps
+	$(NODE) src/tools/mobile/prepare.cjs android sync
+	@# When no SDK is configured on NixOS, supply JDK, SDK, and its native aapt2.
+	@# The shared UI is already freshly built, synced and verified above.
+	@if [ -f /etc/NIXOS ] && [ -z "$${ANDROID_HOME}$${ANDROID_SDK_ROOT}" ]; then \
+		cd src/yhwh-mobile/android && nix-shell ../shell.nix --run './gradlew assembleDebug -x :app:prepareYhwhWeb'; \
+	else \
+		cd src/yhwh-mobile/android && ./gradlew assembleDebug -x :app:prepareYhwhWeb; \
+	fi
+	cp src/yhwh-mobile/android/app/build/outputs/apk/debug/app-debug.apk var/tmp/yhwh/mobile/yhwh$(if $(filter 1,$(YHWH_ANDROID_SIDE_BY_SIDE)),-dev)-debug.apk
+android-run:
+	+@lib/yhwh/android-run "$(ADB)" $(MAKE) android-apk
+ios: mobile-build
+	cd src && ./node_modules/.bin/cap sync ios
+	cd src && ./node_modules/.bin/cap open ios
+
+.PHONY: tty tty-deps tty-build tty-check world chroot
+tty-deps:
+	$(MAKE) -C lib/shaddai deps
+tty-build:
+	$(MAKE) -C lib/shaddai build
+tty: tty-deps
+	cd "$(WORKSPACE)" && YHWH_HOME="$${YHWH_HOME:-$(ROOT)}" \
+	    "$(ROOT)/bin/shaddai" $(if $(OPEN),-- "$(OPEN)")
+tty-check: tty-deps
+	$(MAKE) -C lib/shaddai check
 
 world chroot:
 	@exec sinai $@
-
-tty-deps:
-	$(MAKE) -C "$(SHADDAI_DIR)" deps
-
-tty-build: tty-deps
-	$(MAKE) -C "$(SHADDAI_DIR)" build
-
-tty: tty-deps
-	cd "$(WORKSPACE)" && \
-	    YHWH_HOME="$${YHWH_HOME:-$(REPO_DIR)}" PATH="$(APP_DIR)/bin:$$PATH" \
-	    "$(SHADDAI_DIR)/bin/shaddai" $(if $(OPEN),-- "$(OPEN)")
-
-tty-check: tty-deps
-	$(MAKE) -C "$(SHADDAI_DIR)" check

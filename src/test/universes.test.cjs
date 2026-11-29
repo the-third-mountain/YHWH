@@ -5,9 +5,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { go } = require('../lib/universes.cjs');
-const { resolveConfig } = require('../src/yhwh-default/app/config.cjs');
+const { resolveConfig } = require('../yhwh-default/app/config.cjs');
 
-const cli = path.join(__dirname, '../bin/yhwh');
+const cli = path.join(__dirname, '../../bin/yhwh');
 async function fixture(t) {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-universes-'));
   t.after(() => fs.rm(base, { recursive: true, force: true }));
@@ -19,7 +19,7 @@ async function fixture(t) {
     const stderr = await fs.open(path.join(output, 'stderr'), 'w+');
     try {
       const code = await new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [cli, ...args], {
+        const child = spawn(cli, args, {
           cwd: base, env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, YHWH_LORD_DIR: base },
           stdio: ['ignore', stdout.fd, stderr.fd],
         });

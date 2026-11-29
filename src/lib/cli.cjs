@@ -7,7 +7,7 @@ const anchor = require('./tab-anchor.cjs');
 const prompts = require('./prompt-cli.cjs');
 const workflows = ['begin','review','run','add','commit'];
 const files = ['create','read','append','prepend','list','search','move','rename','config'];
-const interfaces = ['default','three','obsidian','sinammon'];
+const interfaces = ['default','three','obsidian','sinammon','tty'];
 function commands(additional=[]) {
   const found = new Map();
   const searchPath = process.env.PATH?.split(path.delimiter) || [];
@@ -107,14 +107,14 @@ async function main(args=process.argv.slice(2)) {
     const words = JSON.parse(fs.readFileSync(paths.etc('default', 'words.json'), 'utf8'));
     console.log(`From: YHWH <${primarySender}>\n${letter.to ? `To: ${letter.to}\n` : ''}Subject: ${letter.title}\n\n${words[letter.textKey]}`);
     if (letter.source && letter.level) console.log(`${letter.source.label} · ${letter.source.url}`);
-    for (const attachment of attachmentsFor(letter)) console.log(paths.etc('assets', 'mail', attachment.name));
+    for (const attachment of attachmentsFor(letter)) console.log(paths.share('assets', 'mail', attachment.name));
     if (letter.verse) console.log(letter.verse);
     return 0;
   }
   if(command==='keys')return require('./keys-cli.cjs').main(rest);
   if(command==='completion') {
     const shell=rest[0]||'bash';if(!['bash','zsh'].includes(shell))throw new Error('Use completion bash|zsh.');
-    process.stdout.write(fs.readFileSync(paths.etc('completions','yhwh.'+shell),'utf8'));return 0;
+    process.stdout.write(fs.readFileSync(paths.completion(shell),'utf8'));return 0;
   }
   if(command==='_complete'){console.log((await require('./workflow.cjs').complete(rest[0])).join('\n'));return 0;}
   if(command==='open') {
@@ -131,7 +131,7 @@ async function main(args=process.argv.slice(2)) {
   }
   if(prompts.commands.includes(command))return prompts.main(command,rest);
   if(workflows.includes(command))return require('./workflow.cjs').main(command,rest);
-  if(files.includes(command)){await require('../bin/default/cli.cjs').main([command,...rest]);return process.exitCode||0;}
+  if(files.includes(command)){await require('../tools/default/cli.cjs').main([command,...rest]);return process.exitCode||0;}
   const external=commands().get(command);
   if(external){
     const active=JSON.parse(process.env.YHWH_COMMAND_STACK||'[]');
@@ -146,7 +146,7 @@ async function main(args=process.argv.slice(2)) {
 }
 async function lordSourceSetting() {
   const variant = process.env.YHWH_INTERFACE === 'three' ? 'three' : undefined;
-  const config = await require('../src/yhwh-default/app/config.cjs').resolveConfig(process.cwd(), { variant });
+  const config = await require('../yhwh-default/app/config.cjs').resolveConfig(process.cwd(), { variant });
   return config.environment.YHWH_LORD_IS || config.values.lord_source;
 }
 

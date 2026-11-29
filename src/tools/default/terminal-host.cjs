@@ -1,0 +1,189 @@
+// Run under the launcher's Node, so node-pty uses the same ABI that npm built
+// it for. Electron never loads a native addon built for a different runtime.
+const pty = require('node-pty');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { quote } = require('../../lib/shell.cjs');
+const { root, etc, completion } = require('../../lib/paths.cjs');
+const sessions = new Map();
+const send = message => { if (process.connected) process.send(message); };
+
+function start({ id, cwd, env = {}, guest }) {
+  let terminal, name, temporary, navigationFile;
+  if (guest) {
+    terminal = pty.spawn(guest.program, guest.args, { cwd, env: { ...process.env, TERM: 'xterm-256color' }, name: 'xterm-256color', cols: 100, rows: 25 });
+    cwd = '/'; name = 'guest';
+  } else {
+    const shell = env.YHWH_SHELL || process.env.YHWH_SHELL
+      || (process.platform === 'win32' ? 'powershell.exe' : env.YHWH_BASH || process.env.YHWH_BASH || 'bash');
+    name = path.basename(shell);
+    const environment = { ...process.env, ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', YHWH_TAB: env.YHWH_TAB || id };
+    environment.YHWH_PREFIX_SHELL ||= path.join(__dirname, '../prefix-shell.cjs');
+    environment.YHWH_BUNDLED_COMPLETION ||= completion('bash');
+    environment.YHWH_SHELL_LIB = path.join(root, 'lib/yhwh/session');
+    let args = [];
+    try {
+      if (/bash|zsh/.test(name)) {
+        temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'yhwh-shell-'));
+        navigationFile = path.join(temporary, 'cd');
+        environment.YHWH_NAVIGATION_FILE = navigationFile;
+      }
+      if (/bash/.test(name)) args = ['--rcfile', etc('shell', 'bashrc'), '-i'];
+      else if (/zsh/.test(name)) {
+        environment.YHWH_ZDOTDIR = environment.ZDOTDIR || environment.HOME || os.homedir();
+        fs.copyFileSync(etc('shell', 'zshrc'), path.join(temporary, '.zshrc'));
+        environment.ZDOTDIR = temporary;
+        args = ['-i'];
+      } else if (/fish/.test(name)) args = ['-i', '--init-command', 'fish_add_path --path --append "$YHWH_USER_PREFIX/bin"; function __yhwh_cwd --on-event fish_prompt; printf "\\e]7;file://localhost%s\\a\\e]133;A\\a" "$PWD"; end'];
+      else if (/powershell|pwsh/.test(name)) args = ['-NoLogo', '-NoExit', '-Command', 'function global:prompt { [Console]::Write("`e]7;file://localhost" + $PWD.Path + "`a`e]133;A`a"); "PS $($PWD)> " }'];
+      else if (/^(sh|dash|ash|ksh)$/.test(name)) {
+        environment.YHWH_HOST_ENV = environment.ENV;
+        environment.ENV = etc('shell', 'shrc');
+        args = ['-i'];
+      }
+      terminal = pty.spawn(shell, args, { cwd, env: environment, name: 'xterm-256color', cols: 100, rows: 25 });
+    } catch (error) {
+      if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  const session = { id, terminal, cwd, name, navigationFile, temporary, pending: null, ready: false, hooked: Boolean(guest), tail: '' };
+  sessions.set(id, session);
+  terminal.onData(data => {
+    send({ type: 'data', id, data });
+    session.tail = (session.tail + data).slice(-32768);
+    // OSC can end with BEL or ST. Never consume a second OSC as part of cwd
+    // when the user's normal prompt uses the other terminator (e.g. VTE).
+    const expression = /\x1b\]7;file:\/\/[^/]*([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
+    let match, latest;
+    while ((match = expression.exec(session.tail))) latest = match[1];
+    if (latest) {
+      try { latest = decodeURIComponent(latest); } catch {}
+      if (process.platform === 'win32' && /^\/[A-Z]:/i.test(latest)) latest = latest.slice(1);
+      if (latest !== session.cwd) {
+        session.cwd = latest;
+        if (!session.pending || session.pending === latest) send({ type: 'cwd', id, cwd: latest });
+      }
+    }
+    if (session.tail.includes('\x1b]133;A\x07')) {
+      session.ready = true; session.hooked = true;
+      if (guest) {
+        const matches = [...session.tail.matchAll(/\x1b\]697;at=([^\x07\x1b]*)\x07/g)];
+        const anchor = matches.at(-1)?.[1];
+        if (anchor) {
+          try {
+            const directory = decodeURIComponent(anchor);
+            if (directory !== session.anchor) {
+              session.anchor = directory;
+              if (session.guestAnchor === undefined) send({ type: 'anchor', id, directory });
+            }
+          } catch {}
+        }
+        const layouts = [...session.tail.matchAll(/\x1b\]697;prefix=([^\x07\x1b]*)\x07/g)];
+        const layout = layouts.at(-1)?.[1];
+        if (layout && layout !== session.layout) {
+          try {
+            session.layout = layout;
+            send({ type: 'layout', id, values: layout.split(';').map(decodeURIComponent) });
+          } catch {}
+        }
+      }
+      session.tail = '';
+      send({ type: 'prompt', id });
+      flush(session);
+    }
+  });
+  terminal.onExit(({ exitCode, signal }) => {
+    if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+    sessions.delete(id);
+    send({ type: 'exit', id, code: exitCode || (signal ? 128 + signal : 0) });
+  });
+}
+
+function changeDirectory(session, cwd) {
+  if (!session.ready) { session.pending = cwd; return; }
+  session.pending = null;
+  if (cwd === session.cwd) return;
+  if (session.navigationFile) {
+    try { fs.writeFileSync(session.navigationFile, cwd + '\0', { mode: 0o600 }); }
+    catch (error) { send({ type: 'error', id: session.id, message: error.message }); return; }
+    session.ready = false;
+    session.terminal.write(/bash/.test(session.name) ? '\x1b[278~\x1b[279~' : '\x1b[278~');
+    return;
+  }
+  session.ready = false;
+  let command = ` cd -- ${quote(cwd)}`;
+  if (/powershell|pwsh/.test(session.name)) command = `Set-Location -LiteralPath '${cwd.replace(/'/g, "''")}'`;
+  // Clear a partially entered command before inserting navigation. A running
+  // program never receives a cd command: it waits for the next shell prompt.
+  session.terminal.write(`\x15${command}\r`);
+}
+
+function flush(session) {
+  if (session.ready && session.name === 'guest' && session.guestAnchor !== undefined) {
+    const anchor = session.guestAnchor;
+    session.guestAnchor = undefined;
+    if (anchor !== session.anchor) {
+      session.ready = false;
+      session.terminal.write(`\x15 __yhwh_set_at ${quote(anchor)}\r`);
+      return;
+    }
+  }
+  if (session.pending) changeDirectory(session, session.pending);
+  if (session.ready && session.refresh) {
+    session.refresh = false;
+    session.terminal.write('\x1b[277~');
+  }
+  if (!session.ready || !session.commands?.length) return;
+  const source = session.commands.shift();
+  session.ready = false;
+  const refresh = session.name === 'guest' ? '' : '__yhwh_at; ';
+  const command = /[\x00-\x1f\x7f]/.test(source)
+    ? `__yhwh_source=$(printf '%b.' ${quote(Array.from(Buffer.from(source), byte => '\\0' + byte.toString(8).padStart(3, '0')).join(''))}); eval "\${__yhwh_source%.}"`
+    : `eval ${quote(source)}`;
+  session.terminal.write(`\x15 ${refresh}${command}${session.name === 'guest' ? '; __yhwh_report' : ''}\r`);
+}
+
+process.on('message', message => {
+  try {
+    if (message.type === 'start') return start(message);
+    const session = sessions.get(message.id);
+    if (!session) return;
+    if (message.type === 'write') { if (/[\r\n]/.test(message.data)) session.ready = false; session.terminal.write(message.data); }
+    if (message.type === 'resize') session.terminal.resize(Math.max(2, Math.min(500, message.cols)), Math.max(2, Math.min(200, message.rows)));
+    if (message.type === 'cd') changeDirectory(session, message.cwd);
+    if (message.type === 'anchor') {
+      if (session.name === 'guest') session.guestAnchor = message.directory;
+      else if (/bash|zsh/.test(session.name)) session.refresh = true;
+      flush(session);
+    }
+    if (message.type === 'run') {
+      if (!/^(bash|zsh|guest|sh|dash|ash|ksh)$/.test(session.name || '')) throw new Error('Use sh, Bash, or Zsh for Initial → Run in shell.');
+      (session.commands ||= []).push(message.source);
+      flush(session);
+    }
+    if (message.type === 'close') session.terminal.kill();
+  } catch (error) { send({ type: 'error', id: message.id, message: error.message }); }
+});
+
+// Linux exposes the real shell cwd even with a custom prompt or unsupported
+// shell. Hooks above cover macOS/Windows and avoid polling a remote command.
+const timer = setInterval(() => {
+  if (process.platform !== 'linux') return;
+  for (const [id, session] of sessions) {
+    if (session.hooked) continue;
+    try {
+      const cwd = fs.readlinkSync(`/proc/${session.terminal.pid}/cwd`);
+      if (cwd !== session.cwd) { session.cwd = cwd; send({ type: 'cwd', id, cwd }); }
+    } catch {}
+  }
+}, 400);
+process.on('disconnect', () => {
+  clearInterval(timer);
+  for (const session of sessions.values()) {
+    session.terminal.kill();
+    if (session.temporary) fs.rmSync(session.temporary, { recursive: true, force: true });
+  }
+  process.exit();
+});

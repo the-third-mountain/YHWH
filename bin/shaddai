@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+root=$(dirname -- "$(dirname -- "$(realpath -- "$0")")")
+python=python3
+lib=$root/lib/shaddai
+if [ -x "$lib/.venv/bin/python" ]; then
+    python=$lib/.venv/bin/python
+fi
+export PATH="$root/bin:$PATH"
+export PYTHONPATH="$lib${PYTHONPATH:+:$PYTHONPATH}"
+exec "${SHADDAI_PYTHON:-$python}" -P -m shaddai "$@"

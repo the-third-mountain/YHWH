@@ -1,0 +1,26 @@
+[project]
+name = "shaddai"
+description = "A YHWH workspace for the Linux console"
+readme = "README.md"
+dynamic = ["version"]
+requires-python = ">=3.11"
+dependencies = [
+    "prompt_toolkit",
+    "pyte",
+    "Pygments",
+]
+
+[project.scripts]
+shaddai = "shaddai.__main__:main"
+el-shaddai = "shaddai.__main__:main"
+yhwh-tty = "shaddai.__main__:main"
+
+[tool.setuptools]
+packages = ["shaddai"]
+script-files = ["shaddai-fonts"]
+
+[tool.setuptools.dynamic]
+version = {attr = "shaddai.__version__"}
+
+[tool.setuptools.package-data]
+shaddai = ["defaults/config.toml", "defaults/bshrc"]

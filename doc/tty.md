@@ -3,7 +3,22 @@
 From the repository root, `make tty` opens the Python workspace in your
 terminal. Use `make tty OPEN=PATH` to open a directory or file, `make tty-build`
 to build the console diagnostic, and `make tty-check` to run the PTY tests.
-Press F1 for help and F10 to quit.
+
+**F1 Help** opens the scrollable key guide from any pane. In Files, `?`,
+`:help`, and `:keys` open the same guide. Esc returns to where you were.
+**Alt+P Commands** searches workspace actions from any pane. Type part of an
+action's name, choose with the arrow keys, and press Enter. **F2** opens
+Settings and **F10** quits. In Files, `q` or `:quit` also quits.
+
+- **Files.** Use the arrow keys or `h/j/k/l` to browse, Enter to open a file or
+  enter a directory, Space to unfold a folder, and `/` to filter the listing.
+- **Focus.** Use Alt+arrows or Alt+`h/j/k/l` to move between panes, or Alt+1,
+  Alt+2, and Alt+3 to open and focus Files, Editor, and Terminal. Tab in Files
+  cycles forward. Shift+Tab cycles back. Plain Tab in the shell completes
+  commands and paths.
+- **Layout.** F3 toggles Files, F4 toggles Terminal, and F6 maximizes or restores
+  the focused pane. A hidden shell keeps running. Alt+Shift+T opens another
+  shell, and Alt+`[` and Alt+`]` switch shell tabs while Terminal has focus.
 
 The file manager stays on the left and the terminal docks under the editor.
 The expanded file manager shows a Ranger-style listing with a file preview and
@@ -22,12 +37,12 @@ Opening a video installs `mpv` through an available package manager if needed.
 Space pauses or resumes video, the arrow keys seek, and `q` returns to the
 workspace.
 
-The status line shows `.`, `@`, and `/`. The file bar groups shortcuts as
-`go . @ /` and `set . @ /`. `un` opens the same universe commands as the
+The file bar shows `~`, `@`, and `/`, alongside the menu for assigning
+directories. `un` opens the same universe commands as the
 desktop, including folder roots, Bubblewrap guests, and system chroots in a
 separate tab. Type `:chroot DIRECTORY` for the same picker on an ordinary
-directory. Type `:` in Files for a
-command line. Native commands run in the embedded shell, so aliases,
+directory. Type `:` in Files for a command line. Try `:commands` or
+`:settings` for workspace controls. Native commands run in the embedded shell, so aliases,
 functions and exports remain in that shell. The **--prefix** menu opens the
 real `bin`, `lib`, `etc`, `etc/profile`, and `~/.bashrc`, or prints
 `PATH`. Use **Settings → Terminal → Focus shell at startup** or
@@ -42,7 +57,7 @@ read the welcome passages, or try the Pro and Elite previews. The terminal
 reader links to the original Nietzsche Family Circus. The palette uses the
 same level copy and Stripe guide as the desktop.
 
-Shaddai has its own [package and install guide](../src/shaddai/README.md).
+Shaddai has its own [package and install guide](../lib/shaddai/README.md).
 The package also provides the `el-shaddai` launcher.
 Put its `yhwh-tty` launcher on `PATH` to use `yhwh tty [PATH]` or
 `YHWH_INTERFACE=tty yhwh open [PATH]`.

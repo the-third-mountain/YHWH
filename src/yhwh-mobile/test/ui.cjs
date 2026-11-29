@@ -21,7 +21,7 @@ async function main() {
   const metadata = JSON.parse(await fs.readFile(output('mobile/metafile.json'), 'utf8'));
   for (const name of [
     'src/yhwh-default/src/renderer.js', 'src/yhwh-default/src/editor.js', 'src/lib/verse-library.cjs', 'src/lib/file-type.cjs',
-    'lib/inbox.cjs', 'etc/default/words.json', 'etc/default/yhwh-emails.json', 'etc/default/mode-mail.json',
+    'src/lib/inbox.cjs', 'etc/default/words.json', 'etc/default/yhwh-emails.json', 'etc/default/mode-mail.json',
     'share/yhwh/assets/mail/biblical-polygyny.png',
   ]) assert.ok(metadata.inputs[name], name);
   let executablePath = process.env.YHWH_CHROMIUM;

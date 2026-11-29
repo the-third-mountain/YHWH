@@ -59,7 +59,7 @@ same level copy and Stripe guide as the desktop.
 
 Shaddai has its own [package and install guide](../lib/shaddai/README.md).
 The package also provides the `el-shaddai` launcher.
-Put its `yhwh-tty` launcher on `PATH` to use `yhwh tty [PATH]` or
+The prefix includes `yhwh-tty`. Use `yhwh tty [PATH]` or
 `YHWH_INTERFACE=tty yhwh open [PATH]`.
 
 Clients share ordinary directories, YHWH prefix files and executable

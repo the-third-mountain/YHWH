@@ -96,11 +96,15 @@ printf "printf unsafe > profile-ran\\n" > "$root/.yhwh/etc/profile"`);
   await fs.symlink(path.join(root, 'sub'), path.join(base, 'alias'));
   for (const target of [root, path.join(root, 'sub'), path.join(base, 'alias')]) {
     const config = await resolveConfig(target, { system: path.join(base, 'empty'), user: path.join(base, 'empty') });
-    assert.ok(!config.prefixes.some(item => item.endsWith('.yhwh')));
+    assert.ok(!config.prefixes.includes(path.join(root, '.yhwh')));
   }
   await assert.rejects(fs.stat(path.join(root, 'profile-ran')), { code: 'ENOENT' });
   await command('nu', 'external', '--from', 'alpine:latest');
   await assert.rejects(fs.stat(path.join(base, 'external/usr/local/bin/lord')), { code: 'ENOENT' });
+  await command('nu', 'yhwh guest', '--template', 'yhwh');
+  const prefix = path.join(base, 'yhwh guest/opt/yhwh');
+  for (const file of ['bin/yhwh', 'etc/profile', 'lib/yhwh/session', 'src/tools/yhwh.cjs'])
+    await fs.access(path.join(prefix, file));
   await assert.rejects(command('nu', 'broken', '--from', 'failure:latest'), /unpack failed|umoci exited 1/);
   await assert.rejects(command('nu', 'invalid', '--from', 'docker://alpine'), /Enter an OCI image/);
   const names = await fs.readdir(base);

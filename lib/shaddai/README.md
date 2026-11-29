@@ -23,7 +23,7 @@ environment. Both are editable installs that use the code in this checkout.
 `yhwh-tty` in the active Python environment. With `yhwh-tty` on `PATH`,
 `yhwh tty [PATH]` opens Shaddai through YHWH's external command dispatch.
 `make install PREFIX="$HOME/.local"` copies the launchers into `bin/`,
-the Python code into `lib/shaddai/`, and the C console diagnostic into
+the Python code into `lib/shaddai/`, the defaults into `etc/`, and the C console diagnostic into
 `libexec/`. Make supports `DESTDIR` for staging. Put a `python3` with
 `prompt_toolkit`, `pyte`, and `Pygments` on `PATH`, or point `SHADDAI_PYTHON`
 at one, such as the `.venv/bin/python` created by `make deps`.

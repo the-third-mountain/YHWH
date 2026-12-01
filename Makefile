@@ -132,6 +132,6 @@ world chroot:
 
 .PHONY: nsh universe bootstrap-check bootstrap-chroot bootstrap-chroot-lord bootstrap-qemu bootstrap-qemu-lord bootstrap-lord bootstrap-generate bootstrap-independent
 nsh universe:
-	+@$(MAKE) -C "$(ROOT)/src/$@"
+	+@$(MAKE) -C "$(ROOT)/../zan" $@
 bootstrap-check bootstrap-chroot bootstrap-chroot-lord bootstrap-qemu bootstrap-qemu-lord bootstrap-lord bootstrap-generate bootstrap-independent:
-	+@$(MAKE) -C "$(ROOT)/src/bootstrap" $(@:bootstrap-%=%)
+	+@$(MAKE) -C "$(ROOT)/../zan/src/bootstrap" $(@:bootstrap-%=%)

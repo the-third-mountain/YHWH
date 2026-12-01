@@ -103,7 +103,11 @@ __yhwh_navigate() {
     [ -f "${YHWH_NAVIGATION_FILE:-}" ] || return 0
     IFS= read -r -d '' directory < "$YHWH_NAVIGATION_FILE" || return 0
     command rm -f -- "$YHWH_NAVIGATION_FILE"
-    \cd -- "$directory"
+    if [ -n "${BASH_VERSION:-}" ]; then
+        __yhwh_cd -- "$directory" && __yhwh_cd_hook
+    else
+        \cd -- "$directory"
+    fi
 }
 
 __yhwh_expand_at() {

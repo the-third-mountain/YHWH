@@ -23,4 +23,5 @@ script-files = ["shaddai-fonts"]
 version = {attr = "shaddai.__version__"}
 
 [tool.setuptools.package-data]
-shaddai = ["defaults/config.toml", "defaults/bshrc"]
+shaddai = ["defaults/config.toml", "defaults/mpv-input.conf", "defaults/bshrc",
+           "defaults/bashrc", "defaults/session", "defaults/path"]

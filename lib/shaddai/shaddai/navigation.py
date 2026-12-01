@@ -8,11 +8,21 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-LIMIT = 65536
+LIMIT = 1024 * 1024
 
 
 def send_path(address, path, tab):
-    request = json.dumps({"path": str(path), "tab": tab}).encode() + b"\n"
+    send_request(address, {"path": str(path), "tab": tab})
+
+
+def send_playlist(address, paths, tab):
+    send_request(address, {"paths": [str(path) for path in paths], "tab": tab})
+
+
+def send_request(address, message):
+    request = json.dumps(message).encode() + b"\n"
+    if len(request) > LIMIT:
+        raise ValueError("Playlist is too large for one open request. Pass paths in smaller batches.")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stream:
         stream.settimeout(5)
         stream.connect(address)
@@ -26,17 +36,28 @@ def send_path(address, path, tab):
         raise OSError(error)
 
 
-async def serve_paths(run, open_path):
+async def serve_paths(run, open_path, play_paths):
+    def absolute_path(value):
+        if not isinstance(value, str):
+            raise ValueError("Expected a path in the open request.")
+        path = Path(value)
+        if not path.is_absolute():
+            raise ValueError("The open request needs an absolute path.")
+        return path
+
     async def request(reader, writer):
         try:
             data = await asyncio.wait_for(reader.readline(), 5)
             message = json.loads(data)
-            if not isinstance(message, dict) or not isinstance(message.get("path"), str):
+            if not isinstance(message, dict):
                 raise ValueError("Expected a path in the open request.")
-            path = Path(message["path"])
-            if not path.is_absolute():
-                raise ValueError("The open request needs an absolute path.")
-            open_path(path, message.get("tab"))
+            if "paths" in message:
+                paths = message["paths"]
+                if not isinstance(paths, list) or not paths:
+                    raise ValueError("Expected one or more media paths.")
+                await play_paths([absolute_path(path) for path in paths], message.get("tab"))
+            else:
+                open_path(absolute_path(message.get("path")), message.get("tab"))
             result = {}
         except (ValueError, OSError, TimeoutError) as error:
             result = {"error": str(error) or "The open request timed out."}

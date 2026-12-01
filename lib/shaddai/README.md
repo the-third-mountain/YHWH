@@ -3,7 +3,8 @@
 Open a directory or file in a terminal workspace with a file browser, editor,
 shell, and media playback. Press F1 for Help & keys or Alt+P for commands.
 Alt+1, Alt+2, and Alt+3 focus Files, Editor, and Terminal. Alt+arrows or
-Alt+`h/j/k/l` move between panes. See the [workspace guide](../../doc/tty.md)
+Alt+`h/j/k/l` move between panes. Alt+X runs a command in the focused pane and
+Alt+W closes it. F10 quits Shaddai. See the [workspace guide](../../doc/tty.md)
 for more shortcuts.
 
 From the repository root, use `make tty-build`, `make tty-check`, or
@@ -28,32 +29,40 @@ the Python code into `lib/shaddai/`, the defaults into `etc/`, and the C console
 `prompt_toolkit`, `pyte`, and `Pygments` on `PATH`, or point `SHADDAI_PYTHON`
 at one, such as the `.venv/bin/python` created by `make deps`.
 
-Font changes on a Linux virtual console use `setfont` from kbd. Shaddai reads
-YHWH profiles and keys from its shared prefixes. Shaddai-specific settings
-live in `~/.config/shaddai/etc/config.toml` by default. Use **Configuration
-paths** in Settings to see which paths the workspace reads.
+On a numbered Linux console, `setfont` from kbd provides bitmap fonts and a
+running GPM service provides mouse input. If FbTerm and a framebuffer are
+available, `shaddai --smooth --font-size 18` uses antialiased fonts.
+
+Bash reads `~/.bashrc`, `~/.bshrc`, and YHWH profiles. The terminal and Files
+follow each other's working directory. Shaddai-specific settings live in
+`~/.config/shaddai/etc/config.toml` by default. Use **Configuration paths** in
+Settings to see which paths the workspace reads.
 
 ## Images and video
 
 Press Enter on an image or video in Files, use `:open PATH`, or launch
-`shaddai PATH` directly. Opening a video installs `mpv` if needed, then plays it
+`shaddai PATH` directly. Play a list with `shaddai play -- FILE ...` or
+`:play FILE ...` in Files. Opening a video installs `mpv` if needed, then plays it
 in the same terminal. Shaddai supports apt, pacman, dnf, zypper, apk, Homebrew,
 and Nix. Follow any package manager prompts in the terminal. Nix installs into
 the Shaddai prefix at `var/mpv-profile`. On other hosts, put an `mpv` build with
 terminal video output on `PATH`. Images use an available `mpv`.
 
-A Linux virtual console uses colored character cells. Kitty and Ghostty can
-display pixels when mpv supports their graphics protocol.
+A Linux virtual console can display pixels through DRM and falls back to
+colored character cells. Kitty and Ghostty can display pixels when mpv
+supports their graphics protocol. Try **Pixel demos** in Commands to check
+which output your terminal uses.
 
-Press **Space** to pause or resume video and **Left** or **Right** to seek. Press
-**q** to return to the workspace. A still image stays open until you close it.
+Press **Space** to pause, **n/p** to change tracks, and **q** to close the player.
+The **Video** guide lists VLC-style seek shortcuts and a `find` and `xargs`
+example. A still image stays open until you close it or skip to another file.
 
 ## Editor keys
 
 Open **Settings → Files and editor → Editor keys** to select Vim, Emacs or
 Nano. The default, **auto**, reads `$EDITOR` and recognizes paths and
 arguments such as `nvim -f` or `emacsclient -t`. An unset or unrecognized
-editor uses the usual Shaddai bindings.
+editor uses Vim bindings. Press `e` from Files to run Vim on the selected file.
 
 Vim uses modal editing and supports `:w`, `:q` and `:wq`. Emacs uses its
 line-editing keys and Ctrl+X Ctrl+S to save.

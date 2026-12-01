@@ -1,4 +1,4 @@
-"""A shell owns a PTY and a terminal screen, even when its pane is hidden."""
+"""A pane process owns a PTY and a terminal screen, even when hidden."""
 
 import asyncio
 import errno
@@ -19,7 +19,7 @@ from pyte import modes
 from prompt_toolkit.data_structures import Point
 from prompt_toolkit.keys import Keys
 from prompt_toolkit.layout.controls import UIContent, UIControl
-from prompt_toolkit.mouse_events import MouseEventType
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
 
 
 class TerminalScreen:
@@ -29,19 +29,27 @@ class TerminalScreen:
         self.normal = pyte.HistoryScreen(columns, rows, history=history)
         self.alternate = pyte.Screen(columns, rows)
         self.screen = self.normal
+        self.used_alternate = False
         self.normal.write_process_input = self.alternate.write_process_input = reply
 
     def __getattr__(self, event):
         # pyte binds stream events once, so look up the active screen at dispatch.
         if event not in pyte.Stream.events:
             raise AttributeError(event)
-        return lambda *args, **kwargs: getattr(self.screen, event)(*args, **kwargs)
+
+        def dispatch(*args, **kwargs):
+            # DEC private queries such as Vim's CSI ? 4 m are separate from plain CSI commands.
+            if not kwargs.get("private"):
+                getattr(self.screen, event)(*args, **kwargs)
+
+        return dispatch
 
     def set_mode(self, *modes, private=False):
         if private and any(mode in modes for mode in (47, 1047, 1049)):
             if self.screen is self.normal:
                 self.alternate.reset()
                 self.screen = self.alternate
+                self.used_alternate = True
         self.screen.set_mode(*modes, private=private)
 
     def reset_mode(self, *modes, private=False):
@@ -89,13 +97,14 @@ class TerminalStream(pyte.ByteStream):
 
 class Shell:
     def __init__(self, number, command, directory, history, *, environment=None, interactive=(), startup=None,
-                 argv=None, native=False, on_directory=None, on_anchor=None):
+                 argv=None, native=False, program=None, on_directory=None, on_anchor=None, on_exit=None):
         self.number, self.command, self.directory, self.history = number, command, directory, history
         self.environment = environment if environment is not None else os.environ
-        self.argv = argv or [command, "-i"]
+        self.argv = list(argv) if argv else [command, "-i"]
+        self.program = program
         self.startup = None
         name = os.path.basename(command)
-        self.hooked = not native and bool(argv or (startup and name in ("bash", "zsh", "sh", "dash", "ash", "ksh")))
+        self.hooked = not (native or program) and bool(argv or (startup and name in ("bash", "zsh", "sh", "dash", "ash", "ksh")))
         self.read_line_hook = name in ("bash", "zsh")
         self.navigation_file = None
         if startup and not argv and self.read_line_hook and (anchor := self.environment.get("YHWH_TAB_ANCHOR")):
@@ -104,6 +113,11 @@ class Shell:
             self.environment = {**self.environment, "YHWH_NAVIGATION_FILE": str(self.navigation_file)}
         if startup and name == "bash":
             self.argv[1:1] = ["--rcfile", str(startup / "bashrc")]
+            if interactive:
+                self.startup = TemporaryDirectory(prefix="shaddai-shell-")
+                profile = Path(self.startup.name) / "profile"
+                profile.write_text("\n".join(interactive) + "\n")
+                self.environment = {**self.environment, "YHWH_SHADDAI_PROFILE": str(profile)}
         elif startup and name == "zsh":
             self.startup = TemporaryDirectory(prefix="shaddai-zsh-")
             rcfile = Path(self.startup.name) / ".zshrc"
@@ -113,18 +127,10 @@ class Shell:
                                 "ZDOTDIR": self.startup.name}
         elif startup and self.hooked and not argv:
             self.environment = {**self.environment, "YHWH_HOST_ENV": self.environment.get("ENV", ""), "ENV": str(startup / "shrc")}
-        elif name == "bash" and not argv:
-            self.startup = TemporaryDirectory(prefix="shaddai-shell-")
-            rcfile = Path(self.startup.name) / "bashrc"
-            rcfile.write_text('if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then\n'
-                              '    if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi\n'
-                              '    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi\n'
-                              'fi\n' + "\n".join(interactive) + "\n"
-                              'case ":$PATH:" in *":$YHWH_USER_PREFIX/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$YHWH_USER_PREFIX/bin" ;; esac\n')
-            self.argv[1:1] = ["--rcfile", str(rcfile)]
         self.on_directory = on_directory
         self.on_anchor = on_anchor
-        self.guest = bool(argv)
+        self.on_exit = on_exit
+        self.guest = bool(argv and not program)
         self.cwd = "/" if self.guest else str(directory)
         self.anchor = None
         self.guest_anchor = None
@@ -137,6 +143,7 @@ class Shell:
         self.fd = self.pid = None
         self.size = None
         self.exited = False
+        self.returncode = None
         self.pending = bytearray()
         self.error = ""
         self.scroll_offset = 0
@@ -314,12 +321,18 @@ class Shell:
 
     def reap(self):
         if self.pid is not None:
-            if os.waitpid(self.pid, os.WNOHANG)[0]:
+            pid, status = os.waitpid(self.pid, os.WNOHANG)
+            if pid:
                 self.pid = None
+                self.returncode = os.waitstatus_to_exitcode(status)
+                if self.on_exit:
+                    self.on_exit(self)
+                self.invalidate()
             elif not self.loop.is_closed():
                 self.loop.call_later(0.1, self.reap)
 
     def close(self):
+        self.on_exit = None
         if self.pid is not None:
             try:
                 os.killpg(self.pid, signal.SIGHUP)
@@ -333,7 +346,7 @@ class Shell:
 
     def write(self, data):
         if self.fd is not None:
-            self.pending.extend(data.encode())
+            self.pending.extend(data.encode() if isinstance(data, str) else data)
             self.flush()
 
     def flush(self):
@@ -369,6 +382,36 @@ class Shell:
             self.scroll_offset = min(len(self.screen.history.top),
                                      max(0, self.scroll_offset + (page if up else -page)))
 
+    def send_mouse(self, event):
+        if self.fd is None or self.scroll_offset:
+            return False
+        screen_modes = self.screen.mode
+        if not any(mode << 5 in screen_modes for mode in (1000, 1002, 1003)):
+            return False
+
+        kind = event.event_type
+        button = {MouseButton.LEFT: 0, MouseButton.MIDDLE: 1, MouseButton.RIGHT: 2}.get(event.button, 3)
+        release = kind == MouseEventType.MOUSE_UP
+        if kind == MouseEventType.SCROLL_UP:
+            button = 64
+        elif kind == MouseEventType.SCROLL_DOWN:
+            button = 65
+        elif kind == MouseEventType.MOUSE_MOVE:
+            if 1003 << 5 not in screen_modes and (1002 << 5 not in screen_modes or button == 3):
+                return False
+            button += 32
+        elif button == 3 and not release:
+            return False
+
+        modifier_bits = {MouseModifier.SHIFT: 4, MouseModifier.ALT: 8, MouseModifier.CONTROL: 16}
+        modifiers = sum(modifier_bits[mod] for mod in event.modifiers)
+        x, y = event.position.x + 1, event.position.y + 1
+        if 1006 << 5 in screen_modes:
+            self.write(f"\x1b[<{button + modifiers};{x};{y}{'m' if release else 'M'}")
+        elif 1 <= x <= 223 and 1 <= y <= 223:
+            self.write(b"\x1b[M" + bytes([32 + (3 if release else button) + modifiers, 32 + x, 32 + y]))
+        return True
+
 
 @lru_cache(maxsize=1024)
 def cell_style(fg, bg, bold, italic, underline, strike, reverse, blink):
@@ -398,8 +441,8 @@ class TerminalControl(UIControl):
         self.size = width, height
         shell = self.shell()
         screen = shell.screen if shell else None
-        if screen is None:
-            message = shell.error if shell and shell.error else "Starting shell…"
+        if screen is None or shell.error:
+            message = (shell.error or f"Starting {shell.program or 'shell'}…") if shell else "Starting shell…"
             return UIContent(lambda _: [("class:muted", f" {message}")], line_count=1, show_cursor=False)
 
         offset = shell.scroll_offset if screen is shell.terminal.normal else 0
@@ -419,10 +462,15 @@ class TerminalControl(UIControl):
                          show_cursor=self.focused() and not (cursor.hidden or shell.exited or offset))
 
     def mouse_handler(self, event):
+        shell = self.shell()
+        if shell and shell.send_mouse(event):
+            if event.event_type == MouseEventType.MOUSE_DOWN and not self.focused():
+                self.focus()
+            return
         if event.event_type == MouseEventType.MOUSE_UP:
             self.focus()
         elif event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
-            if shell := self.shell():
+            if shell:
                 shell.scroll(event.event_type == MouseEventType.SCROLL_UP)
         else:
             return NotImplemented

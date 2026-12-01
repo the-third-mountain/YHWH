@@ -8,10 +8,13 @@ to build the console diagnostic, and `make tty-check` to run the PTY tests.
 `:help`, and `:keys` open the same guide. Esc returns to where you were.
 **Alt+P Commands** searches workspace actions from any pane. Type part of an
 action's name, choose with the arrow keys, and press Enter. **F2** opens
-Settings and **F10** quits. In Files, `q` or `:quit` also quits.
+Settings. **F10**, **Ctrl+Q**, or **Quit** in the header exits Shaddai. In
+Files, `q` and `:quit` also work.
 
 - **Files.** Use the arrow keys or `h/j/k/l` to browse, Enter to open a file or
   enter a directory, Space to unfold a folder, and `/` to filter the listing.
+  Press `e` to open the selected file in Vim in Files. The built-in editor
+  defaults to Vim keys.
 - **Focus.** Use Alt+arrows or Alt+`h/j/k/l` to move between panes, or Alt+1,
   Alt+2, and Alt+3 to open and focus Files, Editor, and Terminal. Tab in Files
   cycles forward. Shift+Tab cycles back. Plain Tab in the shell completes
@@ -19,6 +22,12 @@ Settings and **F10** quits. In Files, `q` or `:quit` also quits.
 - **Layout.** F3 toggles Files, F4 toggles Terminal, and F6 maximizes or restores
   the focused pane. A hidden shell keeps running. Alt+Shift+T opens another
   shell, and Alt+`[` and Alt+`]` switch shell tabs while Terminal has focus.
+- **Programs.** Press Alt+X to run a command in whichever pane has focus.
+  In Files, `:run COMMAND` does the same. The program can be interactive or
+  use pipes and redirects. Switch panes with Alt+1/2/3 while it runs. Alt+W
+  closes the program and restores the pane. Completed commands leave their
+  output visible until you press Enter or `q`. Full-screen programs such as Vim
+  return to the pane on a successful exit.
 
 The file manager stays on the left and the terminal docks under the editor.
 The expanded file manager shows a Ranger-style listing with a file preview and
@@ -29,21 +38,53 @@ still works with the default bindings. Set the key combinations and step in
 rows or columns under **Settings → Keys**. These
 shortcuts depend on the outer terminal sending the modified arrow keys.
 A mouse click opens a file or unfolds and selects a directory. A second click
-on the same directory or Enter enters it.
+on the same directory or Enter enters it. Start the host's GPM service for
+mouse support on a numbered Linux console. Settings → Appearance can toggle
+mouse input and change the theme.
 
-Images and videos open in the same terminal on a Linux virtual console or in a
-desktop terminal emulator. Select a file and press Enter or use `shaddai PATH`.
-Opening a video installs `mpv` through an available package manager if needed.
-Space pauses or resumes video, the arrow keys seek, and `q` returns to the
-workspace.
+## Video and pixel demos
+
+Choose **Video** in Shaddai's header for playback help. Enter on a local video
+or image to open it, or enter `:play "first clip.mp4" second.mkv` in Files. From
+a shell, put `shaddai` on `PATH` and pass as many paths as you want.
+
+```sh
+shaddai play -- first.mp4 second.mkv
+find . -name '*.mp4' -print0 | xargs -0 -r shaddai play --
+```
+
+In a Shaddai shell, another `shaddai play` command appends files while the
+player is open. Opening a video installs `mpv` through an available package
+manager if needed. Linux consoles use DRM pixels when available with terminal
+colors as a fallback. The **Pixel demos** command or `:demo` opens a desktop
+scene and a set of color ramps in the same player.
+
+Press Space to pause, `n` or `p` to change files, and `q` or Esc to close the
+player. Left and Right seek by 5 seconds. Add Shift for 3 seconds, Alt for 10
+seconds, Ctrl for 60 seconds, or Ctrl+Alt for 5 minutes. Use `h/l`, `j/k`, or
+`H/L` for the 3, 10, and 60 second jumps if your console keymap limits modified
+arrows. Ctrl+Up/Down adjusts volume. Customize
+the bindings in `etc/mpv-input.conf` under your Shaddai config prefix.
+
+## Console fonts
+
+On a numbered Linux console, use F7 and F8 or **Browse console fonts** in
+Settings to change the kernel console's bitmap font. To use antialiased fonts
+from a console with FbTerm and an accessible framebuffer, run
+`shaddai --smooth --font-size 18`.
+
+## Directories and configuration
 
 The file bar shows `~`, `@`, and `/`, alongside the menu for assigning
 directories. `un` opens the same universe commands as the
 desktop, including folder roots, Bubblewrap guests, and system chroots in a
 separate tab. Type `:chroot DIRECTORY` for the same picker on an ordinary
 directory. Type `:` in Files for a command line. Try `:commands` or
-`:settings` for workspace controls. Native commands run in the embedded shell, so aliases,
-functions and exports remain in that shell. The **--prefix** menu opens the
+`:settings` for workspace controls. `:!COMMAND` runs in the embedded shell, so
+aliases, functions and exports remain in that shell. Bash reads `~/.bashrc`
+and `~/.bshrc`. If a shell shortcut such as `c eu` changes directory, Files
+follows it. Browsing to a folder in Files updates Bash at its prompt.
+The **--prefix** menu opens the
 real `bin`, `lib`, `etc`, `etc/profile`, and `~/.bashrc`, or prints
 `PATH`. Use **Settings → Terminal → Focus shell at startup** or
 `yhwh_shell_first=true` in `etc/profile` to land directly in the shell.

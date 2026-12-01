@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shlex
 import shutil
 import signal
 import sys
@@ -108,14 +109,14 @@ class WorkspaceTTY:
 
 
 class WorkspaceTests(unittest.TestCase):
-    def start(self, terminal_type="xterm-256color", *, editor="", **options):
+    def start(self, terminal_type="xterm-256color", *, editor="", env=None, **options):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
         (root / "Notes").mkdir()
         (root / "Notes/alpha.md").write_text("# Alpha\nAn Obsidian-style note\n")
         (root / "readme.txt").write_text("Plain text document\n")
-        tty = WorkspaceTTY(root, terminal_type, env={'EDITOR': editor}, **options)
+        tty = WorkspaceTTY(root, terminal_type, env={"EDITOR": editor, **(env or {})}, **options)
         self.addCleanup(tty.close)
         return root, tty
 
@@ -172,7 +173,58 @@ class WorkspaceTests(unittest.TestCase):
         tty.send(b"\x1bk")
         tty.shows("Ln 1, Col 6")
 
-    def media_workspace(self, filename, terminal, *, direct=False, install_status=None):
+    def test_pane_programs_keep_the_files_editor_and_shell_behind_them(self):
+        _, tty = self.start()
+        tty.shows("Shell 1")
+        tty.send(b"\x1b3value=preserved; echo shell-ready\r")
+        tty.exact_line("shell-ready")
+        tty.send(b"\x1b1:run echo files-program\r")
+        tty.shows("Enter Back")
+        tty.wait_for(lambda lines: any(line.partition("│")[0].strip() == "files-program" for line in lines))
+        tty.send(b"\r\x1b2\x1bx")
+        tty.shows("Run in Editor")
+        tty.send(b"echo editor-program\r")
+        tty.exact_line("editor-program")
+        tty.shows("Enter Back")
+        tty.send(b"q\x1b3\x1bx")
+        tty.shows("Run in Terminal")
+        tty.send(b'echo terminal-program; read word; echo "got $word"\r')
+        tty.exact_line("terminal-program")
+        tty.send(b"\x1b1")
+        tty.shows("readme.txt")
+        tty.send(b"\x1b3answer\r")
+        tty.exact_line("got answer")
+        tty.send(b"\x1bw")
+        tty.shows("Shell 1")
+        tty.send(b'echo "$value"\r')
+        tty.exact_line("preserved")
+        tty.send(b"\x1bx")
+        tty.shows("Run in Terminal")
+        tty.quit()
+
+    def test_standalone_bash_loads_user_aliases_and_keeps_files_in_sync(self):
+        home = TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        home_dir = Path(home.name)
+        (home_dir / ".bashrc").write_text('cd() { [[ $1 == eu ]] && builtin cd -- ./Europe; }\nalias c=cd\n'
+                                         'PS1="\\W $ "\n'
+                                         'yhwh_cd() { printf "now %s\\n" "${PWD##*/}"; }\n')
+        root, tty = self.start(env={"HOME": home.name, "YHWH_HOME": home.name, "YHWH_NO_SHELL_RC": "0"})
+        (root / "Europe").mkdir()
+        (root / "Europe/eu-marker.txt").write_text("a file in the other directory")
+        tty.shows("Shell 1")
+        tty.send(b"\x1b3c eu\r")
+        tty.exact_line("now Europe")
+        tty.shows("eu-marker.txt")
+        tty.send(b"\x1b1h")
+        tty.exact_line(f"now {root.name}")
+        tty.send(b'\x1b3echo "$EDITOR"\r')
+        tty.exact_line("vim")
+        tty.send(b"\x1b1:open readme.txt\r")
+        tty.shows("Vim insert")
+        tty.quit()
+
+    def media_workspace(self, filename, terminal, *, direct=False, install_status=None, playlist=False):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -188,7 +240,7 @@ import termios
 
 Path("playback.json").write_text(json.dumps({
     "args": sys.argv[1:],
-    "same_tty": os.ttyname(0) == os.ttyname(1),
+    "same_tty": os.tcgetpgrp(0) == os.tcgetpgrp(1) and termios.tcgetwinsize(0) == termios.tcgetwinsize(1),
     "size": termios.tcgetwinsize(1),
     "TERM": os.environ["TERM"],
     "display": os.environ.get("DISPLAY"),
@@ -223,7 +275,14 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
             installer.chmod(0o755)
         path = root / filename
         path.write_bytes(b"\0")
-        tty = WorkspaceTTY(root, terminal, args=[path] if direct else None, env={
+        launcher, args = LAUNCHER, [path] if direct else None
+        if playlist:
+            (root / "-next\nclip.mp4").write_bytes(b"\0")
+            launcher = tools / "play-clips"
+            launcher.write_text(f"#!/bin/sh\nfind . -name '*.mp4' -print0 | xargs -0 -r {shlex.quote(str(LAUNCHER))} play --\n")
+            launcher.chmod(0o755)
+            args = []
+        tty = WorkspaceTTY(root, terminal, launch=launcher, args=args, env={
             "PATH": executable_path,
             "DISPLAY": ":777",
             "WAYLAND_DISPLAY": "wayland-test",
@@ -258,6 +317,29 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
         tty.send(b"j\r")
         self.assert_terminal_playback(path, tty, "xterm-ghostty", "--vo=kitty,tct")
         tty.quit()
+
+    def test_xargs_playlist_preserves_filenames_and_uses_tty_for_input(self):
+        path, tty = self.media_workspace("first clip.mp4", "linux", playlist=True)
+        tty.shows("Terminal media playing")
+        playback = json.loads((path.parent / "playback.json").read_text())
+        self.assertTrue(playback["same_tty"])
+        args = playback["args"]
+        self.assertCountEqual(args[args.index("--") + 1:], [str(path), str(path.parent / "-next\nclip.mp4")])
+        config = next(item.partition("=")[2] for item in args if item.startswith("--input-conf="))
+        self.assertIn("Ctrl+RIGHT seek 60 exact", Path(config).read_text())
+        tty.send(b"q\r")
+        tty.wait_exit()
+
+    def test_video_guide_returns_to_the_same_pane(self):
+        _, tty = self.start("linux", size=(24, 80))
+        tty.shows("Video  Quit")
+        tty.send(b":play\r")
+        tty.shows("xargs -0 -r shaddai play --")
+        tty.shows("Ctrl+Up/Down  Volume")
+        tty.send(b"q")
+        tty.shows(": Command line  q Quit")
+        tty.send(b"q")
+        tty.wait_exit()
 
     def test_video_installs_mpv_then_reuses_it_for_the_next_open(self):
         path, tty = self.media_workspace("sample.MKV", "linux", direct=True, install_status=0)
@@ -455,6 +537,11 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
 
 
 class TerminalScreenTests(unittest.TestCase):
+    def test_vim_private_rendition_query_does_not_interrupt_the_screen(self):
+        terminal = TerminalScreen(80, 24, 100, lambda _: None)
+        TerminalStream(terminal).feed(b"before\x1b[?4mafter")
+        self.assertEqual(terminal.screen.display[0].strip(), "beforeafter")
+
     def test_private_cursor_position_query_used_by_tmux(self):
         replies = []
         terminal = TerminalScreen(80, 24, 100, replies.append)

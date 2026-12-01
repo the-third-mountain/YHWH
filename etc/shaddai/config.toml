@@ -8,10 +8,10 @@ terminal_visible = true
 tree_visible = true
 agent_visible = false
 mouse = true
-theme = "dark"
+theme = "auto" # Use the 16-color console theme on a Linux VT, dark elsewhere.
 
 [editor]
-# Auto recognizes vi, Vim, Neovim, Emacs, and nano from $EDITOR.
+# Auto recognizes vi, Vim, Neovim, Emacs, and nano from $EDITOR. It defaults to Vim.
 mode = "auto"
 wrap = true
 line_numbers = true
@@ -25,7 +25,7 @@ ignore = [".git", ".venv", "node_modules", "__pycache__", "build"]
 search_limit = 20000
 
 [terminal]
-# Empty means $YHWH_SHELL, $YHWH_BASH, then /bin/bash. Bash reads ~/.bshrc and prefix profiles.
+# Empty means $YHWH_SHELL, $YHWH_BASH, then Bash. Bash reads ~/.bashrc, ~/.bshrc, and prefix profiles.
 shell = ""
 scrollback = 5000
 
@@ -55,6 +55,7 @@ help = ["f1"]
 settings = ["f2", "escape ,"]
 palette = ["c-p"]
 shell_palette = ["escape p"]
+run_program = ["escape x"]
 quick_open = ["c-o"]
 save = ["c-s"]
 save_as = ["escape s"]

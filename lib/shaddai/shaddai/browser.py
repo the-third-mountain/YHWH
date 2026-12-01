@@ -13,7 +13,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.mouse_events import MouseEventType
 
 from .files import Document, FileTree, copy_path, move_path
-from .media import media_kind
+from .media import MEDIA_SUFFIXES, media_kind
 
 
 def label(text):
@@ -195,14 +195,17 @@ class Browser:
             if index:
                 fragments.append(("", "\n"))
             style = "class:selected" if index == self.tree.selected else ""
-            name_style = " class:folder" if directory and not style else ""
+            if not style and directory:
+                style = "class:folder"
+            elif not style and path and path.suffix.lower() in MEDIA_SUFFIXES:
+                style = "class:media"
             if path is None:
                 marker, name, detail = " ", "..", ""
             else:
                 marker = (expanded if path in self.tree.expanded else collapsed) if directory else " "
                 name = label(path.name) + ("@" if self.physical(path).is_symlink() else "")
                 detail = "/" if directory else ""
-            fragments.append((style + name_style, f" {'  ' * depth}{marker} {name}{detail} ",
+            fragments.append((style, f" {'  ' * depth}{marker} {name}{detail} ",
                               clickable(partial(self.click, index))))
         if len(self.tree.rows) == 1:
             fragments.append(("class:muted", "\n  No matches" if self.tree.query else "\n  Empty folder"))
@@ -256,6 +259,7 @@ class Browser:
             ("space", "Expand or fold selected folder", self.expand),
             ("/", "Filter this folder", self.filter),
             (":", "Open the command line", self.workspace.command_line),
+            ("e", "Edit the selected file in Vim", self.workspace.edit_in_vim),
             ("pageup", "Move up a page", lambda: self.select(self.tree.selected - 12)),
             ("pagedown", "Move down a page", lambda: self.select(self.tree.selected + 12)),
             ("home g", "First row", lambda: self.select(0)),

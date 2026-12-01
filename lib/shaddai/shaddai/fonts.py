@@ -15,10 +15,11 @@ FONT_NAME = re.compile(r"\.(?:psf|psfu|fnt)(?:\.(?:gz|bz2|xz|zst))?$")
 class ConsoleFonts:
     def __init__(self):
         try:
-            self.device = os.ttyname(sys.stdin.fileno())
+            self.device = os.ttyname(sys.stdout.fileno())
         except (OSError, ValueError):
             self.device = ""
-        self.console = bool(re.fullmatch(r"/dev/tty[1-9][0-9]*", self.device)) and sys.stdout.isatty()
+        self.console = (sys.platform.startswith("linux") and sys.stdin.isatty()
+                        and bool(re.fullmatch(r"/dev/tty[1-9][0-9]*", self.device)))
         self.backup = None
         self.current = None
 

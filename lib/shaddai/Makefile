@@ -47,9 +47,10 @@ install: build
 	ln -sf shaddai "$(bindir)/el-shaddai"
 	install -m 755 build/shaddai-console "$(libexecdir)"
 	install -m 644 shaddai/*.py "$(libdir)"
-	install -m 644 ../../etc/shaddai/config.toml "$(etcdir)/shaddai"
+	install -m 644 ../../etc/shaddai/config.toml ../../etc/shaddai/mpv-input.conf "$(etcdir)/shaddai"
 	install -m 644 ../../etc/shell/bshrc "$(etcdir)/shell"
-	cp -P shaddai/defaults/config.toml shaddai/defaults/bshrc "$(libdir)/defaults"
+	cp -P shaddai/defaults/config.toml shaddai/defaults/mpv-input.conf shaddai/defaults/bshrc "$(libdir)/defaults"
+	install -m 644 shaddai/defaults/bashrc shaddai/defaults/session shaddai/defaults/path "$(libdir)/defaults"
 
 clean:
 	rm -rf build dist

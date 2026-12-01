@@ -6,7 +6,10 @@ fi
 [[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"
 if [[ -f "${YHWH_PREFIX_SHELL:-}" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL")"
+elif [[ -r "${YHWH_SHADDAI_PROFILE:-}" ]]; then
+    . "$YHWH_SHADDAI_PROFILE"
 fi
+if [[ ${YHWH_INTERFACE:-} == tty ]]; then export EDITOR="${EDITOR:-vim}"; fi
 
 __yhwh_command_names() {
     local name
@@ -14,9 +17,9 @@ __yhwh_command_names() {
 }
 . "$YHWH_SHELL_LIB"
 
-function cd {
-    __yhwh_cd "$@" && __yhwh_cd_hook
-}
+if [[ ${YHWH_INTERFACE:-} != tty ]] || ! declare -F cd >/dev/null; then
+    function cd { __yhwh_cd "$@" && __yhwh_cd_hook; }
+fi
 function @-set { cwat "$@"; }
 
 # Accept an empty line after the change so Bash expands the user's new prompt.

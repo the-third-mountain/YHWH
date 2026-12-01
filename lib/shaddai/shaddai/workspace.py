@@ -9,7 +9,6 @@ from random import choice
 import re
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -43,9 +42,11 @@ from pygments.util import ClassNotFound
 
 from .browser import Browser, clickable, label
 from .config import Config, DEFAULTS, EDITOR_MODES, atomic_write
+from .console import ConsoleMouse
+from .demos import write_demos
 from .files import BinaryFile, Document, fuzzy
 from .fonts import ConsoleFonts
-from .media import find_player, install_player, media_kind, player_command, terminal_process
+from .media import Playback, media_kind, media_list
 from .navigation import serve_paths
 from .terminal import Shell, TerminalControl
 from .services import SENDER, WALK, Services, address_letter, web_links
@@ -53,6 +54,12 @@ from .yhwh import FolderRoot, Guest, Prefixes, World, save_setting
 
 
 PANES = ("files", "editor", "terminal")
+VIDEO_KEYS = [
+    "Space  Play/pause    n / p  Next/previous file    q / Esc  Close player",
+    "Left / Right  Seek 5 seconds. Add Shift for 3s, Alt for 10s, Ctrl for 60s, Ctrl+Alt for 5m.",
+    "If your terminal limits modifier keys, use h/l for 3s, j/k for 10s, H/L for 60s.",
+    "Ctrl+Up/Down  Volume",
+]
 MODIFIED_KEYS = {
     "ctrl/alt/1": ("f13", "49;7"), "ctrl/alt/2": ("f14", "50;7"), "ctrl/alt/3": ("f15", "51;7"),
     "ctrl/shift/e": ("f16", "101;6"), "ctrl/tab": ("f20", "9;5"), "ctrl/shift/tab": ("f21", "9;6"),
@@ -74,7 +81,7 @@ THEMES = {
         "active": "bg:#423856 #f0e4ff bold", "selected": "bg:#514368 #ffffff bold",
         "heading": "#dac4ff bold", "folder": "#9dbbef", "muted": "#a49eb4",
         "divider": "#534d62", "terminal": "bg:#18181d #dedbe6",
-        "attention": "bg:#423036 #ffccae", "line-number": "#777484",
+        "attention": "bg:#423036 #ffccae", "line-number": "#777484", "media": "#95d6ba",
     },
     "light": {
         "": "bg:#fcf9ff #262133",
@@ -82,7 +89,14 @@ THEMES = {
         "active": "bg:#daceed #341e54 bold", "selected": "bg:#d1bde9 #261339 bold",
         "heading": "#5b3882 bold", "folder": "#23548a", "muted": "#675b74",
         "divider": "#a398b0", "terminal": "bg:#f6f2fa #282133",
-        "attention": "bg:#f3dcd6 #663624", "line-number": "#796d86",
+        "attention": "bg:#f3dcd6 #663624", "line-number": "#796d86", "media": "#286755",
+    },
+    "console": {
+        "": "bg:ansiblack ansiwhite", "sidebar": "bg:ansiblack", "terminal": "bg:ansiblack ansiwhite",
+        "bar": "bg:ansiblue ansiwhite", "active": "bg:ansimagenta ansiwhite bold",
+        "selected": "bg:ansicyan ansiblack bold", "heading": "ansibrightyellow bold",
+        "folder": "ansibrightcyan", "media": "ansibrightgreen", "muted": "ansigray",
+        "divider": "ansiblue", "attention": "bg:ansired ansiwhite bold", "line-number": "ansigray",
     },
     "mono": {
         "bar": "reverse", "active": "bold underline", "selected": "reverse bold",
@@ -146,6 +160,7 @@ class Tab:
     terminal_visible: bool
     identifier: str = field(default_factory=lambda: uuid4().hex)
     shells: list[Shell] = field(default_factory=list)
+    programs: dict[str, Shell] = field(default_factory=dict)
     shell_index: int = 0
     pending_save: asyncio.TimerHandle | None = None
     save_paused: bool = False
@@ -168,10 +183,11 @@ class Workspace:
         self.developer_mode = self.services.state("developer-mode").get("enabled", False)
         self.poke_timer = None
         self.fonts = ConsoleFonts()
+        self.console_mouse = None
         self.chat_pending = set()
         self.open_socket = ""
         self.startup_media = None
-        self.media_playing = False
+        self.playback = None
         document = Document()
         if file:
             kind = media_kind(file)
@@ -212,6 +228,7 @@ class Workspace:
         self.reader = TextArea(read_only=True, wrap_lines=Condition(lambda: self.reader_wrap),
                                scrollbar=True, lexer=MarkdownLexer())
         self.help_return = None
+        self.help_title = "Help & keys"
         self.help_page = TextArea(read_only=True, scrollbar=True, wrap_lines=True)
         self.add_tab(document)
         if file:
@@ -221,6 +238,11 @@ class Workspace:
         self.answer.buffer.on_text_changed += self.answer_changed
         self.terminal = TerminalControl(lambda: self.shell, lambda: self.focus("terminal"),
                                         lambda: self.layout.current_control is self.terminal)
+        self.program_controls = {
+            pane: TerminalControl(lambda pane=pane: self.tab.programs.get(pane), partial(self.focus, pane),
+                                  lambda pane=pane: self.layout.current_control is self.program_controls[pane])
+            for pane in PANES
+        }
         self.layout = Layout(self.containers(), focused_element=self.control(self.pane))
         self.commands = self.workspace_commands()
         self.keys = self.workspace_keys()
@@ -246,6 +268,10 @@ class Workspace:
         self.tab.shell_index = index
 
     def control(self, pane):
+        if pane in self.tab.programs:
+            return self.program_controls[pane]
+        if pane == "editor" and self.reading:
+            return self.reader.control
         return {"files": self.browser.control, "editor": self.tab.editor.control,
                 "terminal": self.terminal}[pane]
 
@@ -259,6 +285,11 @@ class Workspace:
         def bar(content, cursor=None):
             return Window(FormattedTextControl(content, get_cursor_position=cursor), height=1, style="class:bar",
                           wrap_lines=False, always_hide_cursor=True)
+
+        def with_program(pane, normal, **size):
+            program = HSplit([bar(partial(self.program_bar, pane)),
+                              Window(self.program_controls[pane], style="class:terminal", wrap_lines=False)], **size)
+            return DynamicContainer(lambda: program if pane in self.tab.programs else normal)
 
         def file_columns():
             expanded = self.zoom == "files"
@@ -287,6 +318,7 @@ class Workspace:
             bar(self.directory_bar),
             bar(partial(self.directory_bar, names=True)),
         ])
+        files = with_program("files", files, width=lambda: None if self.zoom == "files" else file_columns())
         document = HSplit([
             bar(self.document_bar, lambda: self.tab_position(self.document_bar())),
             DynamicContainer(lambda: self.tab.editor),
@@ -294,11 +326,14 @@ class Workspace:
         ])
         reader = HSplit([bar(self.reader_bar), self.reader])
         editor = DynamicContainer(lambda: reader if self.reading else document)
+        editor = with_program("editor", editor)
         terminal = HSplit([
             bar(self.shell_bar, lambda: self.tab_position(self.shell_bar())),
             Window(self.terminal, style="class:terminal", wrap_lines=False),
-        ], height=lambda: None if self.zoom == "terminal" or self.rows < 15
-            else Dimension.exact(min(self.terminal_height, max(3, self.rows - 6))))
+        ])
+        terminal = HSplit([with_program("terminal", terminal)],
+                          height=lambda: None if self.zoom == "terminal" or self.rows < 15
+                          else Dimension.exact(min(self.terminal_height, max(3, self.rows - 6))))
         files_visible = lambda: self.visible("files")
         center_visible = lambda: self.visible("editor") or self.visible("terminal")
         base = HSplit([
@@ -352,8 +387,8 @@ class Workspace:
         ANSI_SEQUENCES["\x1b[69;6u"] = Keys.F16
         mouse = Condition(lambda: self.config["ui"]["mouse"] and self.answer_action is None)
         app = Application(layout=self.layout, key_bindings=DynamicKeyBindings(lambda: self.keys), full_screen=True,
-                          mouse_support=mouse, min_redraw_interval=1 / 60,
-                          style=DynamicStyle(lambda: STYLES[self.config["ui"]["theme"]]),
+                          mouse_support=mouse & ~Condition(lambda: self.fonts.console), min_redraw_interval=1 / 60,
+                          style=DynamicStyle(self.style),
                           before_render=self.before_render, after_render=self.after_render)
         app.timeoutlen, app.ttimeoutlen = 0.25, 0.08
         if self.fonts.console and self.config["fonts"]["apply_on_start"]:
@@ -362,19 +397,31 @@ class Workspace:
         async def interface(address):
             self.open_socket = address
             self.attempt(self.poke_mail)
-            await app.run_async(pre_run=partial(self.open_media, *self.startup_media) if self.startup_media else None)
+            if self.fonts.console:
+                self.console_mouse = ConsoleMouse(app, self.fonts.device, mouse)
+            try:
+                await app.run_async(pre_run=partial(self.open_media, *self.startup_media) if self.startup_media else None)
+            finally:
+                if self.console_mouse:
+                    self.console_mouse.close()
 
         try:
             with set_app(app):
-                asyncio.run(serve_paths(interface, self.open_request))
+                asyncio.run(serve_paths(interface, self.open_request, self.play_request))
         finally:
             self.flush_edits()
             for tab in self.tabs:
-                for shell in tab.shells:
+                for shell in (*tab.shells, *tab.programs.values()):
                     shell.close()
                 if tab.shell_state:
                     tab.shell_state.cleanup()
             self.fonts.close()
+
+    def style(self):
+        theme = self.config["ui"]["theme"]
+        if theme == "auto":
+            theme = "console" if self.fonts.console or os.environ.get("TERM") in ("linux", "fbterm") else "dark"
+        return STYLES[theme]
 
     def sync_editor_keys(self, app):
         document_focused = self.layout.current_control is self.tab.editor.control
@@ -383,17 +430,23 @@ class Workspace:
     def before_render(self, app):
         self.rows, self.columns = app.output.get_size()
         self.terminal.size = None
+        for control in self.program_controls.values():
+            control.size = None
+        if self.console_mouse:
+            self.console_mouse.sync(self.config["ui"]["mouse"])
         self.sync_editor_keys(app)
         if self.layout.current_control is self.tab.editor.control and self.pane != "editor":
             self.pane = self.upper_pane = "editor"
             self.quoted = False
 
     def after_render(self, app):
-        if self.terminal.size and self.visible("terminal"):
+        if self.terminal.size:
             if self.shell is None:
                 self.add_shell(self.browser.cwd)
-            if not self.shell.exited:
-                self.shell.fit(*self.terminal.size, app.invalidate)
+            self.shell.fit(*self.terminal.size, app.invalidate)
+        for pane, control in self.program_controls.items():
+            if control.size:
+                self.tab.programs[pane].fit(*control.size, app.invalidate)
 
     def hint(self, action):
         keys = self.config["keys"].get(action, [])
@@ -402,23 +455,35 @@ class Workspace:
     def workspace_bar(self):
         parts = [("class:heading", " Shaddai ")]
         if self.help_return is not None:
-            return parts + [("class:active", " Help & keys "),
-                            ("", " Esc Back ", clickable(self.close_help)),
-                            ("", " Commands ", clickable(self.palette))]
-        help_label = f"{self.hint('help')} Help".strip()
-        commands_label = f"{self.hint('shell_palette')} Commands".strip() if self.columns >= 70 else "Commands"
+            parts.extend([("class:active", f" {self.help_title} "),
+                          ("", " Esc Back ", clickable(self.close_help)),
+                          ("", " Commands ", clickable(self.palette)),
+                          ("", " Quit ", clickable(self.quit))])
+            if self.help_title == "Video":
+                parts.extend([("", " Play… ", clickable(self.media_prompt)),
+                              ("", " Demos ", clickable(self.pixel_demos))])
+            return parts
+        help_label = f"{self.hint('help')} Help".strip() if self.columns >= 56 else "Help"
+        commands_label = "Commands" if self.columns >= 56 else "Cmd"
+        if self.columns >= 70:
+            commands_label = f"{self.hint('shell_palette')} Commands".strip()
         parts.extend([
             ("", f" {help_label} ", clickable(self.show_help)),
             ("", f" {commands_label} ", clickable(self.palette)),
+            ("", " Video ", clickable(self.video_help)),
+            ("", " Quit ", clickable(self.quit)),
         ])
-        for pane in PANES:
+        panes = PANES if self.columns >= 56 else (self.pane, *(pane for pane in PANES if pane != self.pane))
+        for pane in panes:
             style = "class:active" if self.pane == pane else "" if self.visible(pane) else "class:muted"
-            parts.append((style, f" {pane.capitalize()} ", clickable(partial(self.focus, pane))))
+            name = pane.capitalize() if self.columns >= 56 or self.pane == pane else str(PANES.index(pane) + 1)
+            parts.append((style, f" {name} ", clickable(partial(self.focus, pane))))
         if world := self.browser.tree.world:
             parts.append(("class:heading", f" [{world.name}] ", clickable(self.leave_world)))
         if self.services.current_level().get("song"):
             parts.append(("class:muted", " ▶ ", clickable(partial(self.attempt, self.play_mode_song))))
         parts.extend([
+            ("", " Run ", clickable(self.program_prompt)),
             ("", " Settings ", clickable(self.settings)),
             ("", " Inbox ", clickable(self.inbox)),
             ("", " [x] ιχ " if self.developer_mode else " [ ] χρ ", clickable(self.toggle_developer_mode)),
@@ -560,6 +625,15 @@ class Workspace:
         ])
         return parts
 
+    def program_bar(self, pane):
+        shell = self.tab.programs[pane]
+        code = f" · Exit {shell.returncode}" if shell.returncode is not None else ""
+        return [
+            ("class:heading", " × ", clickable(partial(self.close_program, pane))),
+            ("class:active" if self.pane == pane else "", f" {label(shell.program)}{code} ",
+             clickable(partial(self.focus, pane))),
+        ]
+
     @staticmethod
     def tab_position(fragments):
         offset = 0
@@ -577,19 +651,25 @@ class Workspace:
         if self.message:
             return " " + label(self.message)
         if self.quoted:
-            return " Next key goes directly to the shell"
-        if self.reading and self.pane == "editor":
+            return " Next key goes directly to the pane"
+        if program := self.tab.programs.get(self.pane):
+            if program.exited:
+                result = f"Exit {program.returncode}   " if program.returncode is not None else ""
+                details = f"{result}Enter Back   q Back"
+            else:
+                details = f"{self.hint('close_shell') or '×'} Close program   Alt+1/2/3 Switch pane"
+        elif self.reading and self.pane == "editor":
             details = "Reading   Esc Back   Alt+G Links"
         elif self.pane == "files":
-            details = "j/k or ↑/↓ Move  Enter Open  / Filter  : Command line"
+            details = "j/k Move  Enter Open  / Filter  : Command line  q Quit"
             if self.columns < 56:
-                details = "j/k Move  Enter Open  / Filter  : Cmd"
+                details = "j/k Move  Enter Open  / Filter  : Cmd  q Quit"
         elif self.pane == "terminal":
             details = ("Shell exited   Enter Restart" if self.shell and self.shell.exited
                        else f"{self.hint('new_shell')} New shell   │   {self.shell_paths()}")
         else:
             cursor = self.tab.editor.document
-            mode = self.config.preferred_editor or "emacs"
+            mode = self.config.preferred_editor
             label_mode = mode.capitalize()
             if mode == "vim":
                 label_mode = "Vim " + get_app().vi_state.input_mode.name.lower()
@@ -597,7 +677,7 @@ class Workspace:
                 label_mode = "Nano   Ctrl+O Write Out   Ctrl+W Where Is   Ctrl+X Close"
             details = f"Ln {cursor.cursor_position_row + 1}, Col {cursor.cursor_position_col + 1}   {label_mode}"
         parts = [details]
-        if self.pane == "editor" and not self.reading:
+        if self.pane == "editor" and not self.reading and not program:
             mode = self.config.preferred_editor
             save = {"vim": ":w", "emacs": "Ctrl+X Ctrl+S", "nano": "Ctrl+O"}.get(mode) or self.hint("save")
             if save and mode != "nano":
@@ -629,7 +709,7 @@ class Workspace:
         self.pane = pane
         self.message = ""
         self.quoted = False
-        self.layout.focus(self.reader if pane == "editor" and self.reading else self.control(pane))
+        self.layout.focus(self.control(pane))
 
     def toggle_files(self):
         if self.visible("files"):
@@ -654,8 +734,8 @@ class Workspace:
     def clear_terminal(self):
         if self.visible("terminal"):
             self.focus("terminal")
-            if self.shell:
-                self.shell.write("\x0c")
+            if shell := self.tab.programs.get("terminal") or self.shell:
+                shell.write("\x0c")
         else:
             self.browser.location()
 
@@ -815,7 +895,7 @@ class Workspace:
             raise FileNotFoundError(path)
         if self.answer_action is not None:
             raise ValueError("Finish the open workspace prompt and retry.")
-        if self.media_playing:
+        if self.playback and not self.playback.finished:
             raise OSError("Close the media player before opening another path.")
         self.close_help()
         index = next((i for i, tab in enumerate(self.tabs) if tab.identifier == identifier), None)
@@ -856,7 +936,7 @@ class Workspace:
         def close():
             if tab.pending_save:
                 tab.pending_save.cancel()
-            for shell in tab.shells:
+            for shell in (*tab.shells, *tab.programs.values()):
                 shell.close()
             if tab.shell_state:
                 tab.shell_state.cleanup()
@@ -956,9 +1036,8 @@ class Workspace:
         for tab in self.tabs:
             self.autosave(tab)
 
-    def add_shell(self, directory):
-        config = self.config["terminal"]
-        command = (config["shell"] or os.environ.get("YHWH_SHELL") or os.environ.get("YHWH_BASH")
+    def shell_settings(self):
+        command = (self.config["terminal"]["shell"] or os.environ.get("YHWH_SHELL") or os.environ.get("YHWH_BASH")
                    or shutil.which("bash", path=self.config.yhwh.environment.get("PATH")) or "/bin/bash")
         library = self.config.library if self.config.library.etc else self.library
         anchor = self.anchor_file(self.tab)
@@ -982,14 +1061,22 @@ class Workspace:
                            YHWH_BUNDLED_COMPLETION=str(library.etc / "completions/yhwh.bash"))
             else:
                 startup = None
-        argv = self.tab.guest_args
+        interactive = ()
+        if startup is None and Path(command).name == "bash":
+            startup = DEFAULTS
+            env["YHWH_SHELL_LIB"] = str(DEFAULTS / "session")
+            interactive = self.config.yhwh.interactive()
+        return command, env, startup, interactive
+
+    def add_shell(self, directory):
+        command, env, startup, interactive = self.shell_settings()
         tab = self.tab
+        argv = tab.guest_args
         if argv:
             command, startup = argv[0], None
         self.shell_number += 1
         self.shells.append(Shell(self.shell_number, command, self.browser.physical(directory),
-                                 config["scrollback"], environment=env,
-                                 interactive=self.config.yhwh.interactive() if not startup and not argv else (),
+                                 self.config["terminal"]["scrollback"], environment=env, interactive=interactive,
                                  startup=startup, argv=argv, native=tab.native_guest,
                                  on_directory=lambda shell, cwd: self.shell_directory(tab, shell, cwd),
                                  on_anchor=lambda value: self.shell_anchor(tab, value)))
@@ -1071,6 +1158,68 @@ class Workspace:
         if not self.shells and self.terminal_visible:
             self.toggle_terminal()
 
+    def close_pane_session(self):
+        if self.pane in self.tab.programs:
+            self.close_program()
+        else:
+            self.close_shell()
+
+    def program_prompt(self):
+        pane = self.pane
+        self.ask(f"Run in {pane.capitalize()}", partial(self.start_program, pane=pane))
+
+    def start_program(self, source, *, pane=None, title=None):
+        if not source.strip():
+            return
+        pane, tab = pane or self.pane, self.tab
+        if previous := tab.programs.get(pane):
+            if not previous.exited:
+                raise ValueError(f"Close the running program with {self.hint('close_shell') or '×'} first.")
+            previous.close()
+
+        command, env, startup, interactive = self.shell_settings()
+        argv = [command, "-ic", source]
+        if tab.guest_args:
+            directory = Path("/") / self.browser.cwd.relative_to(self.shell_root)
+            argv = [*tab.guest_args, "--", "/bin/sh", "-c", 'cd -- "$1" && eval "$2"',
+                    "shaddai", str(directory), source]
+            command, startup = argv[0], None
+
+        def finished(shell):
+            if shell.returncode == 0 and shell.terminal.used_alternate and tab.programs.get(pane) is shell:
+                self.close_program(pane, tab)
+
+        tab.programs[pane] = Shell(0, command, self.browser.physical(self.browser.cwd),
+                                   self.config["terminal"]["scrollback"], environment=env, startup=startup,
+                                   interactive=interactive, argv=argv, program=title or source, on_exit=finished)
+        self.focus(pane)
+
+    def close_program(self, pane=None, tab=None):
+        pane, tab = pane or self.pane, tab or self.tab
+        if shell := tab.programs.pop(pane, None):
+            shell.close()
+        if tab is self.tab:
+            self.browser.refresh()
+            control = self.program_controls[pane]
+            if self.return_focus is control:
+                self.return_focus = self.control(pane)
+            if self.help_return is control:
+                self.help_return = self.control(pane)
+            if self.layout.current_control is control:
+                self.focus(pane)
+
+    def edit_in_vim(self):
+        if self.pane == "editor" and self.tab.document.path:
+            path = self.tab.document.path
+        else:
+            selected = self.browser.selected
+            if not selected or not self.browser.physical(selected).is_file():
+                raise ValueError("Select a file to edit in Vim.")
+            path = selected if self.tab.guest_args else self.browser.physical(selected)
+        if self.tab.guest_args:
+            path = Path("/") / path.relative_to(self.shell_root)
+        self.start_program(shlex.join(["vim", "--", str(path)]), title=f"Vim · {path.name}")
+
     def step_tab(self, step):
         if self.pane == "terminal" and self.shells:
             self.switch_shell(self.shell_index + step)
@@ -1086,6 +1235,8 @@ class Workspace:
             action()
 
     def quit(self):
+        if self.answer_action is not None:
+            self.finish_answer()
         self.flush_edits()
         self.confirm_discard(self.tabs, get_app().exit)
 
@@ -1167,7 +1318,7 @@ class Workspace:
         self.palette(title, [(None, name, action, False) for name, action in choices.items()])
 
     def show_help(self):
-        if self.help_return is not None:
+        if self.help_return is not None and self.help_title == "Help & keys":
             self.close_help()
             return
 
@@ -1186,6 +1337,8 @@ class Workspace:
         shortcut("focus_next", "Next pane (Tab from Files)")
         shortcut("focus_previous", "Previous pane")
         shortcut("shell_palette", "Search workspace commands from any pane")
+        shortcut("run_program", "Run a program in the focused pane")
+        shortcut("close_shell", "Close the program or shell tab")
         shortcut("settings", "Open Settings")
         shortcut("quit", "Quit Shaddai")
         lines += ["", "Files · arrows or h/j/k/l", ""]
@@ -1195,10 +1348,12 @@ class Workspace:
                   ":help or :keys   Open this guide", ":commands   Search workspace commands",
                   ":settings   Open Settings", ":quit or :q   Quit Shaddai",
                   ":cd PATH   Change folder", ":open PATH   Open a file", ":un   Browse universes",
-                  ":!COMMAND   Run a command in the workspace shell", "", "Panes and tabs"]
+                  ":run COMMAND   Run a program in Files", ":!COMMAND   Run in the live shell",
+                  ":play FILE [FILE ...]   Play a list of videos", ":demo   Open the pixel demos",
+                  "", "Panes and tabs"]
         for action, description, _, _ in self.commands:
             if action in {"toggle_tree", "toggle_terminal", "maximize", "maximize_files", "cycle_maximize",
-                          "previous_tab", "next_tab", "app_next", "app_previous", "new_shell", "close_shell"}:
+                          "previous_tab", "next_tab", "app_next", "app_previous", "new_shell"}:
                 shortcut(action, description)
         for name, (title, default, _, _) in PANEL_KEYS.items():
             combo = self.config.yhwh.values.get("key_" + name) or default
@@ -1213,17 +1368,39 @@ class Workspace:
                 shortcut(action, description)
         lines.append("Tab completes in the shell and indents while editing text.")
         lines.append("Shift+Page Up / Down   Scroll shell history")
-        shortcut("terminal_quote", "Send the next key directly to the shell")
+        shortcut("terminal_quote", "Send the next key directly to the pane program or shell")
         shortcut("font_smaller", "Smaller Linux console font")
         shortcut("font_larger", "Larger Linux console font")
+        lines.append("On a Linux console with FbTerm, shaddai --smooth --font-size 18 uses antialiased fonts.")
+        lines += ["", "Video (open the Video button for examples)", *VIDEO_KEYS]
         lines += ["", "Settings → Keys adjusts panel keys and resize steps.",
                   "Settings → Configuration paths shows where to edit other bindings.",
                   "Commands → YHWH keyboard files lists prefix overrides."]
 
+        self.show_guide("Help & keys", lines)
+
+    def video_help(self):
+        self.show_guide("Video", [
+            "In Files, select a video and press Enter, or type :play followed by its paths.",
+            '    :play "first clip.mp4" second.mkv',
+            "",
+            "From any shell with shaddai on PATH", "    shaddai play -- first.mp4 second.mp4",
+            "    find . -name '*.mp4' -print0 | xargs -0 -r shaddai play --",
+            "Inside Shaddai, another play command adds files to the current playlist.",
+            "",
+            *VIDEO_KEYS,
+            "",
+            "The Linux console uses DRM pixels when available and terminal colors otherwise.",
+            "Try the Pixel demos in Commands or type :demo in Files.",
+        ])
+
+    def show_guide(self, title, lines):
+        self.help_title = title
         self.help_page.text = "\n".join(lines)
         self.help_page.buffer.cursor_position = 0
         self.help_page.window.vertical_scroll = 0
-        self.help_return = self.layout.current_control
+        if self.help_return is None:
+            self.help_return = self.layout.current_control
         self.layout.focus(self.help_page)
 
     def close_help(self):
@@ -1288,6 +1465,8 @@ class Workspace:
 
     def tty_command(self, argv, *, pause=False, directory=None, finished=None):
         def run():
+            if self.console_mouse:
+                self.console_mouse.sync(False)
             try:
                 result = subprocess.run(argv, cwd=directory or self.browser.physical(self.browser.cwd),
                                         env=self.config.yhwh.environment)
@@ -1303,38 +1482,59 @@ class Workspace:
         run_in_terminal(run)
 
     def open_media(self, path, kind):
-        if self.media_playing:
+        return self.open_playlist([path], video=kind == "video")
+
+    def open_playlist(self, paths, *, video, cleanup=None):
+        if self.playback and not self.playback.finished:
             self.message = "Close the media player before opening another file."
             return False
-        environment = {**self.config.yhwh.environment,
-                       "TERM": "linux" if self.fonts.console else os.environ.get("TERM", ""),
-                       "COLORTERM": os.environ.get("COLORTERM", "")}
-        for variable in ("DISPLAY", "WAYLAND_DISPLAY"):
-            environment.pop(variable, None)
-        profile = self.config.state / "mpv-profile"
-        program = find_player(environment, profile)
-        if not program and kind == "image":
-            self.message = "Install mpv with terminal video output to view images and videos."
-            return False
-
         app = get_app()
-        self.media_playing = True
+        self.playback = playback = Playback(paths, video=video)
+        environment, prefix = self.config.yhwh.environment, self.config.prefix
 
         async def play():
             try:
                 async with in_terminal():
-                    executable = program or await install_player(environment, profile)
-                    status = await terminal_process(player_command(executable, path, environment), env=environment)
-                    if status not in (0, -signal.SIGINT, 130):
-                        self.message = f"Could not play {path.name} (mpv exited {status})."
+                    if self.console_mouse:
+                        self.console_mouse.sync(False)
+                    await playback.run(environment, prefix, console=self.fonts.console, remote=bool(self.open_socket))
             except OSError as error:
                 self.message = str(error)
             finally:
-                self.media_playing = False
+                if self.playback is playback:
+                    self.playback = None
+                if cleanup:
+                    cleanup()
                 app.invalidate()
 
         app.create_background_task(play())
         return True
+
+    async def play_request(self, paths, _identifier):
+        video = media_list(paths)
+        if self.playback and not self.playback.finished:
+            await self.playback.append(paths, video=video)
+        elif self.answer_action is not None:
+            raise ValueError("Finish the open workspace prompt and retry.")
+        else:
+            self.open_playlist(paths, video=video)
+
+    def play_command(self, source):
+        paths = [self.browser.physical(self.shell_path(value)) for value in shlex.split(source)]
+        if paths:
+            self.open_playlist(paths, video=media_list(paths))
+        else:
+            self.video_help()
+
+    def media_prompt(self):
+        self.close_help()
+        self.ask("Media files (shell quoting)", self.play_command)
+
+    def pixel_demos(self):
+        directory = TemporaryDirectory(prefix="shaddai-demos-")
+        paths = write_demos(Path(directory.name))
+        if not self.open_playlist(paths, video=False, cleanup=directory.cleanup):
+            directory.cleanup()
 
     def universe_command(self, *args):
         executable = self.config.library.command or self.library.command
@@ -1592,7 +1792,8 @@ class Workspace:
         if not self.fonts.console:
             self.show("Console fonts", f"Terminal device: {self.fonts.device or 'unavailable'}\n\n"
                       "Set the font in your terminal emulator for /dev/pts devices. "
-                      "Run Shaddai from a Linux virtual console such as /dev/tty2 to preview bitmap fonts.")
+                      "Run Shaddai from a Linux virtual console such as /dev/tty2 to preview bitmap fonts. "
+                      "With FbTerm installed, shaddai --smooth --font-size 18 uses antialiased fonts.")
             return
         candidates = (Path(__file__).resolve().parents[2] / "bin/shaddai-fonts",
                       Path(sys.executable).with_name("shaddai-fonts"))
@@ -1676,11 +1877,17 @@ class Workspace:
             self.config.save("ui", "theme", theme)
             self.message = f"Theme set to {theme}"
 
+        def toggle_mouse():
+            enabled = not self.config["ui"]["mouse"]
+            self.config.save("ui", "mouse", enabled)
+            self.message = "Mouse on" if enabled else "Mouse off"
+
         booleans = ("true", "false")
         self.pick("Settings", {
             "Appearance": lambda: self.pick("Appearance", {
                 "Console fonts": self.font_settings,
-                "TTY colors": lambda: self.pick("TTY colors", {theme: partial(set_theme, theme) for theme in THEMES}),
+                "TTY colors": lambda: self.pick("TTY colors", {theme: partial(set_theme, theme) for theme in ("auto", *THEMES)}),
+                "Toggle mouse": toggle_mouse,
             }),
             "YHWH-ness": self.levels,
             "Files and editor": lambda: self.pick("Files and editor", {
@@ -2040,6 +2247,8 @@ class Workspace:
     def run_shell(self, source):
         if self.tab.native_guest:
             raise ValueError("Enter commands directly in the chroot terminal.")
+        if "terminal" in self.tab.programs:
+            raise ValueError("Close the Terminal program before sending a command to its shell.")
         self.focus("terminal")
         if self.shell and self.shell.exited:
             self.close_shell()
@@ -2076,6 +2285,12 @@ class Workspace:
                 self.prefix_menu()
             elif command == "open" and argument:
                 self.open(self.shell_path(argument))
+            elif command in ("run", "exec"):
+                self.start_program(argument) if argument else self.program_prompt()
+            elif command == "play":
+                self.play_command(argument)
+            elif command == "demo" and not argument:
+                self.pixel_demos()
             elif command == "mkdir" and argument:
                 self.browser.write_path(Path(os.path.abspath(self.browser.cwd / argument))).mkdir()
                 self.browser.refresh()
@@ -2196,6 +2411,11 @@ class Workspace:
     def workspace_commands(self):
         return [
             ("help", "Help & keys", self.show_help, True),
+            ("run_program", "Run in this pane", self.program_prompt, True),
+            (None, "Edit in Vim", self.edit_in_vim, True),
+            (None, "Video · how to play", self.video_help, True),
+            (None, "Play videos or images", self.media_prompt, True),
+            (None, "Pixel demos · desktop and colors", self.pixel_demos, True),
             ("quick_open", "Quick open file", self.quick_open, False),
             ("new", "New document", self.new_document, False),
             (None, "New app tab", self.new_tab, True),
@@ -2219,7 +2439,7 @@ class Workspace:
             ("focus_next", "Focus next pane", self.cycle_focus, True),
             ("focus_previous", "Focus previous pane", partial(self.cycle_focus, -1), True),
             ("new_shell", "New shell tab", self.new_shell, True),
-            ("close_shell", "Close shell tab", self.close_shell, True),
+            ("close_shell", "Close program or shell tab", self.close_pane_session, True),
             ("previous_tab", "Previous tab", lambda: self.step_tab(-1), True),
             ("next_tab", "Next tab", lambda: self.step_tab(1), True),
             ("app_next", "Next document tab", lambda: self.switch_tab(self.tab_index + 1), True),
@@ -2279,6 +2499,8 @@ class Workspace:
         keys = KeyBindings()
         answering = Condition(lambda: self.answer_action is not None)
         terminal = Condition(lambda: self.layout.current_control is self.terminal)
+        program = Condition(lambda: self.layout.current_control is self.program_controls[self.pane])
+        in_pty = terminal | program
         helping = Condition(lambda: self.help_return is not None)
         browsing = Condition(lambda: self.layout.current_control is self.browser.control)
         reading = Condition(lambda: self.reading and self.layout.current_control is self.reader.control)
@@ -2323,42 +2545,51 @@ class Workspace:
         def close_reader(event):
             self.close_reader()
 
-        @keys.add("escape", filter=~answering & ~helping & ~terminal & ~reading & ~vim & Condition(lambda: self.zoom is not None))
+        @keys.add("escape", filter=~answering & ~helping & ~in_pty & ~reading & ~vim & Condition(lambda: self.zoom is not None))
         def restore(event):
             self.zoom = None
 
         def scroll(event):
-            if self.shell:
-                self.shell.scroll(event.key_sequence[-1].key == Keys.ShiftPageUp)
+            if shell := self.tab.programs.get(self.pane) if program() else self.shell:
+                shell.scroll(event.key_sequence[-1].key == Keys.ShiftPageUp)
 
         def send(event):
             self.quoted = False
-            if self.shell:
-                if self.shell.exited and event.key_sequence[-1].key == Keys.ControlM:
+            if shell := self.tab.programs.get(self.pane) if program() else self.shell:
+                key = event.key_sequence[-1].key
+                if shell.program and shell.exited and key in ("q", Keys.ControlM):
+                    self.close_program()
+                elif not shell.program and shell.exited and key == Keys.ControlM:
                     self.close_shell()
                     self.new_shell()
                 else:
-                    self.shell.send_keys(event.key_sequence)
+                    shell.send_keys(event.key_sequence)
 
         # Explicit key bindings also beat Prompt Toolkit's built-in editing bindings.
         skip = {Keys.Any, Keys.Vt100MouseEvent, Keys.WindowsMouseEvent, Keys.CPRResponse,
                 Keys.Ignore, Keys.ScrollUp, Keys.ScrollDown}
         single_keys = [Keys.Any, *(key for key in Keys if key not in skip)]
         for key in single_keys:
-            keys.add(key, filter=terminal)(send)
-        keys.add("escape", Keys.Any, filter=terminal)(send)
-        keys.add("s-pageup", filter=terminal & ~Condition(lambda: self.quoted))(scroll)
-        keys.add("s-pagedown", filter=terminal & ~Condition(lambda: self.quoted))(scroll)
-        keys.add(Keys.Any, filter=terminal & Condition(lambda: self.quoted), eager=True)(send)
+            keys.add(key, filter=in_pty)(send)
+        keys.add("escape", Keys.Any, filter=in_pty)(send)
+        keys.add("s-pageup", filter=in_pty & ~Condition(lambda: self.quoted))(scroll)
+        keys.add("s-pagedown", filter=in_pty & ~Condition(lambda: self.quoted))(scroll)
+        keys.add(Keys.Any, filter=in_pty & Condition(lambda: self.quoted), eager=True)(send)
         for key in single_keys[1:]:
-            keys.add(key, filter=terminal & Condition(lambda: self.quoted), eager=True)(send)
+            keys.add(key, filter=in_pty & Condition(lambda: self.quoted), eager=True)(send)
 
         def bind(action, handler, available_in_shell=False):
-            active = ~answering & ~Condition(lambda: self.quoted)
-            if action not in {"help", "shell_palette"}:
+            active = ~Condition(lambda: self.quoted)
+            if action != "quit":
+                active &= ~answering
+            if action not in {"help", "quit", "shell_palette"}:
                 active &= ~helping
             if not available_in_shell:
                 active &= ~terminal
+            if not action.startswith("focus_") and action not in {
+                "help", "quit", "shell_palette", "run_program", "close_shell", "maximize", "terminal_quote",
+            }:
+                active &= ~program
             for key in self.config["keys"][action]:
                 if key in {"c-b", "c-d", "c-f", "c-n", "c-p", "c-w", "c-y", "c-o", "c-r"}:
                     key_active = active & ~emacs
@@ -2379,7 +2610,7 @@ class Workspace:
             bind(f"resize_{direction}", lambda event, direction=direction: self.resize(direction), True)
         bind("palette", lambda event: self.palette(), False)
         bind("shell_palette", lambda event: self.palette(), True)
-        bind("terminal_quote", lambda event: setattr(self, "quoted", self.pane == "terminal"), True)
+        bind("terminal_quote", lambda event: setattr(self, "quoted", in_pty()), True)
         for key, step in (("font_smaller", -1), ("font_larger", 1)):
             bind(key, lambda event, step=step: self.attempt(self.fonts.step, step, self.config["fonts"]), True)
         prefix_keys = self.config.yhwh.keys()
@@ -2392,7 +2623,7 @@ class Workspace:
             elif binding.kind == "disabled":
                 handler = lambda: None
             if handler and (stroke := self.prefix_key(name)):
-                active = ~answering & ~helping & ~Condition(lambda: self.quoted)
+                active = ~answering & ~helping & ~program & ~Condition(lambda: self.quoted)
                 if binding.when:
                     active &= Condition(lambda pane=binding.when: self.pane == pane)
                 try:
@@ -2419,7 +2650,7 @@ class Workspace:
                     continue
                 if stroke := self.prefix_key(combo):
                     try:
-                        keys.add(*stroke, filter=~answering & ~helping & ~Condition(lambda: self.quoted))(move)
+                        keys.add(*stroke, filter=~answering & ~helping & ~program & ~Condition(lambda: self.quoted))(move)
                     except ValueError:
                         continue
         def cut_line(event):

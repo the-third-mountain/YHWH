@@ -111,8 +111,8 @@ class Config:
             raise ValueError("agent.backend must be codex, command, or offline")
         if data["agent"]["sandbox"] not in ("read-only", "workspace-write"):
             raise ValueError("agent.sandbox must be read-only or workspace-write")
-        if data["ui"]["theme"] not in ("dark", "light", "mono"):
-            raise ValueError("ui.theme must be dark, light, or mono")
+        if data["ui"]["theme"] not in ("auto", "console", "dark", "light", "mono"):
+            raise ValueError("ui.theme must be auto, console, dark, light, or mono")
         self.cwd, self.yhwh, self.library, self.paths, self.data = cwd, yhwh, library, paths, data
         return self
 
@@ -141,7 +141,9 @@ class Config:
     @property
     def preferred_editor(self):
         mode = self.data["editor"]["mode"]
-        return editor_from_environment(os.environ.get("EDITOR", "")) if mode == "auto" else mode
+        if mode == "auto":
+            return editor_from_environment(os.environ.get("EDITOR", "")) or "vim"
+        return mode
 
     @property
     def state(self):

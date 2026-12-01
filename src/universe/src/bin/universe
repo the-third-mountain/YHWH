@@ -1,0 +1,171 @@
+#!/bin/sh
+
+. "${0%/*}/../lib/sh/universe"
+
+die() {
+    printf '%s: %s\n' "${0##*/}" "$*" >&2
+    exit 2
+}
+
+usage() {
+    cat <<'EOF'
+universe worlds [list [--user|--system]]
+universe path [list [--user|--system]]
+universe path|worlds add [--user|--system] --first|--last PATH
+universe bin/NAME|etc/NAME|lib/NAME|src/NAME|var/NAME
+world [list|add ...]
+place NAME
+place PREFIX NAME
+name NAME
+EOF
+}
+
+entry() {
+    case "$1" in
+        ''|*'
+'*) die 'supply one path' ;;
+    esac
+    expanded=$(printf '%s\n' "$1" | universe_read -) || exit 2
+    [ -n "$expanded" ] || die 'supply an absolute path'
+}
+
+add() {
+    case "$scope" in
+        system) directory=${UNIVERSE_SYSTEM_ETC:-/etc} ;;
+        *) directory=${UNIVERSE_USER_ETC:-${HOME:+$HOME/etc}} ;;
+    esac
+    [ -n "$directory" ] || die 'set HOME or UNIVERSE_USER_ETC for personal files'
+    entry "$2"
+    mkdir -p "$directory" || exit
+    file=$directory/$group
+    lock=$file.lock
+    mkdir "$lock" || die "could not lock $file"
+    trap 'rm -f "$lock/next"; rmdir "$lock"' 0
+    trap 'exit 1' HUP INT TERM
+    if [ -L "$file" ] || { [ -e "$file" ] && [ ! -f "$file" ]; }; then
+        die "edit $file directly to preserve its file type"
+    fi
+    existing=$(universe_scope_entries "$directory" "$group") || exit
+    if printf '%s\n' "$existing" | grep -Fxq -- "$expanded"; then
+        return
+    fi
+    if [ -f "$file" ]; then
+        cp -p "$file" "$lock/next" || exit
+    fi
+    {
+        [ "$1" != --first ] || printf '%s\n' "$2"
+        if [ -s "$file" ]; then
+            awk '{ print }' "$file" || exit
+        elif [ -n "$existing" ]; then
+            printf '%s\n' "$existing"
+        fi
+        [ "$1" != --last ] || printf '%s\n' "$2"
+    } > "$lock/next" || exit
+    mv -f "$lock/next" "$file"
+}
+
+manage() {
+    group=$1
+    shift
+    action=${1-list}
+    [ "$#" -eq 0 ] || shift
+    scope=all
+    case "${1-}" in
+        --user|--system) scope=${1#--}; shift ;;
+    esac
+    case "$action" in
+        list)
+            [ "$#" -eq 0 ] || die 'list accepts one optional scope'
+            universe_entries "$group" "$scope"
+            ;;
+        add)
+            [ "$#" -eq 2 ] || die 'add requires --first or --last and a path'
+            case "$1" in
+                --first|--last) add "$@" ;;
+                *) die 'specify --first or --last' ;;
+            esac
+            ;;
+        *) die 'expected list or add' ;;
+    esac
+}
+
+find_entries() {
+    for relative do
+        case "$relative/" in
+            *//*|*/./*|*/../*|*'
+'*) die 'supply a relative name beneath its prefix directory' ;;
+        esac
+    done
+    worlds=$(universe_entries worlds) || exit 2
+    found=
+    while IFS= read -r prefix; do
+        [ -n "$prefix" ] || continue
+        for relative do
+            candidate=${prefix%/}/$relative
+            if [ -e "$candidate" ] || [ -L "$candidate" ]; then
+                printf '%s\n' "$candidate"
+                found=1
+            fi
+        done
+    done <<EOF
+$worlds
+EOF
+    [ -n "$found" ]
+}
+
+live_commands() {
+    [ "${PATH+x}" = x ] || return 0
+    search=$PATH:
+    while [ -n "$search" ]; do
+        directory=${search%%:*}
+        search=${search#*:}
+        case "$directory" in
+            /*) ;;
+            '') directory=$PWD ;;
+            *) directory=$PWD/$directory ;;
+        esac
+        candidate=${directory%/}/$1
+        if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+            printf '%s\n' "$candidate"
+        fi
+    done
+}
+
+leaf() {
+    case "$1" in
+        ''|.|..|*/*|*'
+'*) die 'supply one name' ;;
+    esac
+}
+
+case "${0##*/}" in
+    world) manage worlds "$@" ;;
+    place)
+        case "$#" in
+            1) leaf "$1"; find_entries "src/$1" ;;
+            2) entry "$1"; leaf "$2"; printf '%s/src/%s\n' "${expanded%/}" "$2" ;;
+            *) die 'usage: place [PREFIX] NAME' ;;
+        esac
+        ;;
+    name)
+        [ "$#" -eq 1 ] || die 'usage: name NAME'
+        leaf "$1"
+        matches=$(find_entries "bin/$1" "etc/$1" "lib/$1" "src/$1" "var/$1") ||
+            [ "$?" -eq 1 ] || exit 2
+        {
+            live_commands "$1"
+            printf '%s\n' "$matches"
+        } | awk 'length && !seen[$0]++ { print; found = 1 } END { if (!found) exit 1 }'
+        ;;
+    *)
+        case "${1-}" in
+            worlds|path) manage "$@" ;;
+            bin/*|etc/*|lib/*|src/*|var/*)
+                [ "$#" -eq 1 ] || die 'supply one name'
+                find_entries "$1"
+                ;;
+            ''|-h|--help) usage ;;
+            *) die 'see universe --help' ;;
+        esac
+        ;;
+esac

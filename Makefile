@@ -129,3 +129,9 @@ tty-check: tty-deps
 
 world chroot:
 	@exec sinai $@
+
+.PHONY: nsh universe bootstrap-check bootstrap-chroot bootstrap-chroot-lord bootstrap-qemu bootstrap-qemu-lord bootstrap-lord bootstrap-generate bootstrap-independent
+nsh universe:
+	+@$(MAKE) -C "$(ROOT)/src/$@"
+bootstrap-check bootstrap-chroot bootstrap-chroot-lord bootstrap-qemu bootstrap-qemu-lord bootstrap-lord bootstrap-generate bootstrap-independent:
+	+@$(MAKE) -C "$(ROOT)/src/bootstrap" $(@:bootstrap-%=%)

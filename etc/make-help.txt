@@ -35,6 +35,17 @@ make chroot          Enter Sinai
 make clean           Remove temporary build outputs
 
 Installation alone supports PREFIX=/disposable/prefix for testing.
+
+make nsh             Build the standalone sh/bash place
+make universe        Build flat-file prefix tools
+make bootstrap-check Run the local shell and prefix proofs
+make bootstrap-chroot Rebuild and replace sh in a disposable Linux root
+make bootstrap-qemu  Boot jwnix and run its smoke check
+make bootstrap-qemu-lord Test live Codex and shell generation in jwnix
+make bootstrap-lord  Send one text-only Codex test request
+make bootstrap-chroot-lord Send a live request from the disposable Linux root
+make bootstrap-generate Rebuild after changing gen in a disposable place
+make bootstrap-independent Check login and live lord on the current system
 Desktop entries/icons install to $XDG_DATA_HOME (default ~/.local/share).
 Uninstall always verifies exactly $HOME/world. It never follows symlink targets.
 Node >=22.12, npm, Make, Bash, Git, tar, fold, Python 3 and file are required.

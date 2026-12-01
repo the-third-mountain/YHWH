@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+if [ -x "$1/lib/nsh/bash" ]; then
+    printf '%s\n' "$1/lib/nsh/bash"
+    exit
+fi
+
+bash=$(command -v bash)
+core=${bash%/*}/../lib/nsh/bash
+if [ -x "$core" ]; then
+    printf '%s\n' "$core"
+else
+    printf '%s\n' "$bash"
+fi

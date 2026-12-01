@@ -1,0 +1,4 @@
+# One command directory per line. A personal path goes in $HOME/etc/path.
+/usr/local/bin
+/usr/bin
+/bin

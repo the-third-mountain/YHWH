@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+prefix=${1:?supply the disposable prefix}
+root=${prefix%/}
+test -f "$root/.nsh-proof-root"
+place=$root/src/nsh
+
+make -C "$place" check install PREFIX="$prefix"
+test "$("$root/bin/sh" -c 'echo before')" = before
+
+sed '/if (argc == 0)/i\    if (getenv("NSH_CC_PROBE")) fputs("NSH_CC_OK\\n", stderr);' \
+    "$place/src/nsh.c" > "$place/src/nsh.c.new"
+mv "$place/src/nsh.c.new" "$place/src/nsh.c"
+make -C "$place" install PREFIX="$prefix"
+test "$(NSH_CC_PROBE=1 "$root/bin/sh" -c 'echo after' 2>"$root/cc-output")" = after
+grep -qx NSH_CC_OK "$root/cc-output"
+printf '%s\n' 'NSH_CC_OK: rebuilt and replaced the disposable system sh'

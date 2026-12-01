@@ -1,0 +1,63 @@
+# Read paths as data. An exported variable supplies literal bytes.
+universe_read() {
+    awk -v suffix="${2-}" '
+        function fail(message) {
+            print FILENAME ":" FNR ": " message > "/dev/stderr"
+            exit 1
+        }
+        function expand(line, output, variable) {
+            while (match(line, /\$([A-Za-z_][A-Za-z_0-9]*|\{[A-Za-z_][A-Za-z_0-9]*\})/)) {
+                variable = substr(line, RSTART + 1, RLENGTH - 1)
+                if (variable ~ /^\{/) variable = substr(variable, 2, length(variable) - 2)
+                if (!(variable in ENVIRON)) fail("undefined variable " variable)
+                output = output substr(line, 1, RSTART - 1) ENVIRON[variable]
+                line = substr(line, RSTART + RLENGTH)
+            }
+            return output line
+        }
+        /^[[:blank:]]*(#|$)/ { next }
+        {
+            path = expand($0)
+            if (path !~ /^\// || path ~ /[:\r\n]/)
+                fail("expected an absolute path without colons or line breaks")
+            if (suffix != "") sub(/\/+$/, "", path)
+            print path suffix
+        }
+    ' "$1"
+}
+
+universe_scope_entries() {
+    if [ -f "$1/$2" ]; then
+        universe_read "$1/$2"
+    elif [ "$2" = path ] && [ -f "$1/worlds" ]; then
+        universe_read "$1/worlds" /bin
+    fi
+}
+
+universe_entries() (
+    user=
+    system=
+    case "${2-all}" in
+        all|user)
+            directory=${UNIVERSE_USER_ETC:-${HOME:+$HOME/etc}}
+            if [ -n "$directory" ]; then
+                user=$(universe_scope_entries "$directory" "$1") || exit
+            fi
+            ;;
+    esac
+    case "${2-all}" in
+        all|system)
+            system=$(universe_scope_entries "${UNIVERSE_SYSTEM_ETC:-/etc}" "$1") || exit
+            ;;
+    esac
+    printf '%s\n' "$user" "$system" | awk 'length && !seen[$0]++'
+)
+
+universe_startup() {
+    _universe_paths=$(universe_entries path) || return
+    if [ -n "$_universe_paths" ]; then
+        _universe_paths=$(printf '%s\n' "$_universe_paths" | paste -sd : -) || return
+        export PATH="$_universe_paths"
+    fi
+    unset _universe_paths
+}

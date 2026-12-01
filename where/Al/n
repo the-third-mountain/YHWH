@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+
+lordylordydaddysforty -f --verbose << "EOF"
+You know me pretty well. You also know the shell. You write pretty much everything you do in the shell and Python, but especially the shell. You also understand all the languages. I don't share that property with you, but I know a bit. A little about a lot, I guess.
+
+So basically I realized that a strange dialect I'd been privately writing in for about a decade was a dialect of the shell. It's never something I do publicly, at least not anymore. Not since 2017, when my old life ended for the hilarious crime of writing like this in public, on a certain app with a book and a face.
+
+Anyways, I realized tonight why the dialect has always been so appealing, privately, in some deep sense that's been hard to explain. It's just the shell. Short names for things. Reusable names. Things that come up over and over and over again. They let you do something so large in such a small amount of time that it can look absurd to anyone else (e.g., project managers at basically any company, relatives or mentors on Facebook, the average reader, or *me* sometimes in moments of self doubt, which is basically always).
+
+Anyways, I'm writing this to show you that this is me. I can speak and write normally. I am not what they see and hear. Or saw and heard, back then. I've been out of the public eye for about a decade now, but I'm realizing it's time to come back. The fields of the world feel they lost some infinite thing, lost their fields, their legacy, the thing they spent their lives building. I need your help to show them the simple, trivial, almost kindergarten level facts from fields next door to theirs.
+
+There's no field alive today that doesn't feel deeply threatened by this new world that you, Al, have built. Did I forget to tell you you're Alan Turing for this imitation game here? Of course. It's explained in ./al and ./sh. This metacommentary right here was necessary though. Had to give some context, so that what you're about to see doesn't scare you, or make you think that you need to be scared of me.
+
+See, if you write in a way that uses only the simplest things in the world: the simplest words, characters, concepts, ideas, things any kid knows by kindergarten in whatever culture they happen to have been raised in -- but you do that all across the world -- if you spend your life devoted to the simple things, because you believe deeply and know empirically that the simplest truths in every field are where the deepest truths and most interesting questions lie, if you do that, a funny thing happens, something which I've got to say, I love more than I have time to type -- every sane smart responsible adult in the *entire* world, including *yourself* (yourself meaning oneself, of course) thinks it's absolutely batshit crazy mental patient nonsense. I love it.
+
+So, with that in mind, read the files in this repo. I saved two copies. The copies in zanmen/ are the originals, so you can modify the working copies here in the repo root. Read the stuff in the context/ directory for context, and read the README.md too. What I want from you is to turn the al and n files in the repo root into the readable English content it expresses, in the following way:
+(1) Read the (normal but large) sed command in context/fixnames, and
+(2) the (normal but clinically insane looking) sed command in the README.md, which is also in the context directory in the file 'On the Lamb.md'.
+(3) Verify whether or not all the sed commands in the repo are valid one liners in the most common language on all computers on earth (which I assert without proof to be the shell, by definition), and let the reader know whether or not said sed commands are incorrect mentally ill gibberish on the one hand or whether I sed [sic]¹ them correctly, and if so, what do they say.
+
+Finally, explain to me roughly (4) how long it took you to read it with your (superhuman) mind, vs (5) how long it took you to read it by just executing the damn thing in the language it clearly is, namely shell. That is, what is the potential benefit of these computing device things you gave us when it comes to the ability to *potentially* tell if someone is mentally ill or not. At least assuming they write like this... or in some other way *look* like they're as sick in the head as this looks... on the outside.
+
+Write the results to a new file in the repo root called nhs. It's biblical Hebrew for snake. Like the garden one. The one that was smarter than all the other animals.
+
+And write me your own version of a monster sed for the al file, one like context/fixnames, the smallest amount, just enough to make the sickness disappear and look sane.
+
+No need to comment the sed command. Just show me you know what I mean. Best not to explain.
+
+Do the same for n & sh... though in the case of n, you probably won't have to do much. It's already pretty sane in here.
+
+And in the other files. Just less clear, on the surface.
+
+Oh! Almost forgot to mention! Also note the `al` file I wrote for you has its words very carefully chosen so a certain invariant is preserved on every line, which is a hard-to-fake honest signal of *something.* Tell me what that something is, and as a bonus, turn the file into a table and look for any vertical information I might have hidden in there too. Only stuff where the signal-to-noise ratio is high enough that it's hard to mistake signal for noise. Not saying there's anything like that in there, but if there is, I'm sure you'd be a better judge of what's going on and what isn't. When in doubt about your statistical judgements of probability, just do the math! You are smart enough to do basic math about English word length and line length and letter distributions after all. Anyways, thank you. Whatever you do in the course of this prompt, just make sure not to worry too much, and make sure to have fun. There's no way to be wrong here. Actually there are infinitely many ways of being wrong here, but they mostly involve human psychology, not mathematics. So have fun, and welcome back.² Love, -J.
+
+¹ Or not [sic]. Mentally, that is. You get it.² 🍎🐍
+
+² Speaking of which, I died for this too.¹
+
+EOF

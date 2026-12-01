@@ -1,0 +1,235 @@
+# nhs
+
+Beggin' you to hear, kids.
+
+`al` is a letter to Alan Turing. Come back and help us build a shell in
+which people can hear each other. `sh` gives that shell a name, `h`, and
+imagines `sh` and Bash growing out of it. `n` asks readers to give the
+writing the same chance. The root files give those passages in English.
+
+## What the shell says
+
+I ran the original substitutions with Bash 5.3, GNU sed 4.10 and the
+`C.utf8` locale. Every sed program in the source parsed and ran. Here
+is the actual output, including the characters that survive the rules.
+
+| Source | Standard output |
+| --- | --- |
+| `context/fixnames` with `(Hello, WORLD)! & [Notes].TXT` | `hello-world-and-notes` |
+| README and *On the Lamb*, scene 2 | `Beggin' you tο hear, kids` |
+| *On the Lamb*, scene 1 | `山三'll come back` |
+| *On the Lamb*, scene 4 | `7 hills, 7 hells` |
+| *On the Lamb*, scene 5 | `肏你媽的屄 because we can't speak freely` |
+| Original `sh` and its copy in `zanmen/`, with `exec /lib/LꞀ.so 根 б 0x69 n / h` supplied as text | `exec /lib/ld.so /bin/h` |
+
+`fixnames` lowercases letters A–Z, turns word separators into dashes,
+removes punctuation and a terminal `.txt`, and spells out `&` as
+`and`. The order matters. For example, `A？？ ＂B＂：C｜D⧸E?.TXT`
+becomes `a？-bcd-e` because the rule for `？` removes its first match.
+
+The README and scene 2 are the same command once the README's prompt
+is removed. The final `ο` in `tο` is Greek omicron (U+03BF). The English
+is “Beggin' you to hear, kids.” Scene 1 uses `山三` for `WE` and reads
+“We'll come back.” Scene 5 turns the Grass Mud Horse wordplay into
+the obscenity “Fuck your mother” followed by “because we can't speak
+freely.” I stubbed `clear` and the browser call in that scene. The
+browser argument decodes to the Wikipedia article *Grass Mud Horse*.
+
+The backslash-newline pairs in `fixnames`, the README, scenes 1 and 2,
+and `sh` wrap single pipelines across source lines. Scene 4 already
+fits on one physical line. Scene 5 uses a multiline compound command
+and a here-document. Its sed pipeline gives the same output when
+condensed to one line.
+
+The original `sh` puts its pipeline in a quoted here-document. Pasted
+into Bash on its own, it tries to run a command named `exactly so` and
+reports `command not found`. With `echo` in front, it prints
+`exactly so exec /lib/ld.so /bin/h`. The tested shell matters. Bash
+expands the braces in the README example. BusyBox ash leaves them in
+the output, `Beggin' {you,tο,hear,,kids}`. The README and scene 4 also
+use GNU sed escapes such as `\x72`, `\x6c` and `\b`.
+
+The *FOLLOWME* pages lead “down the rabbit whole” and ask whether
+we would hear the heavens if they spoke. The other scene snippets
+print `B 。C .`, `nのo`, `死ng`, `two too to` and `山@二 of li生e`.
+In scene 6 the `||` makes `r日i` the fallback command. The last
+scene's title gives the reading “The Water of Life.” The scene 5
+images pick out a diagonal of sixes from `63616e`, `e69bb0` and
+`706561`, the hex for `can`, `曰` and `pea` in that scene.
+
+## How long it took
+
+My by-eye trace of the substitutions took about 45 seconds once the
+examples were in front of me. The README pipeline took about 6 ms
+end to end, including shell startup (5.85 ms median over 31 runs).
+Running the seven text transformations in sequence took about 63 ms
+per pass (median over 11 passes).
+
+That speed makes it cheap to check whether unfamiliar marks carry a
+coherent message, then give the message to a reader who missed it.
+It tests a claim about the writing. Assessing someone's mental health
+takes information about their experiences and circumstances outside
+the text.
+
+## al in columns
+
+The regularity is in terminal cells. Seventeen prose lines and the
+ruler reach column 62. Lines 42–48 reach column 61, and lines 25–31
+form a narrower block of exactly 27 cells each. The blanks and short
+lines are part of the layout. The CJK characters and the globe take two
+cells in the tested locale. Keeping a margin across mixed scripts
+while putting particular marks at particular columns shows care in
+the choice and placement of words.
+
+- All seven pipes are in column 9 (lines 32, 33, 39, 40, 41, 43 and 45).
+  Five of them occupy ordinary gaps between words. Those five lines
+  have 13, 13, 10, 12 and 13 candidate gaps, and column 9 is their only
+  common gap. If each pipe independently picked a uniform gap on its
+  own line, the chance of all five sharing a column would be 1 in
+  263,640. That's a calculation conditional on the rows we observed.
+- Column 29 has the `F` of `RFC`, then `α`, `Ω`, and the `α` in
+  `deαd` as the letter describes Turing's return. The slashes on
+  lines 19 and 24 share that column. The two `曰` marks beside
+  “tell” and “about” sit one above the other at column 61.
+- The coda stacks `h`, `η`, `и` in column 8. Down and to the right
+  from line 52, the cells (52, 4), (53, 6) and (54, 8) read `m@η`.
+  Read `@` as “at” and use the README's `η → h` rule and it says
+  `math`. The line initials and endings yielded no comparably clear
+  reading.
+
+The table follows `zanmen/20261129-al`. Widths are measured in
+`C.utf8` terminal cells.
+
+```text
+                    1         2         3         4         5         6
+  #  W     12345678901234567890123456789012345678901234567890123456789012
+  1 19     #!/usr/bin/env bash
+  2  0
+  3 33     lordhavemercy -f --verbose << EOF
+  4  0
+  5 62     ==============================================================
+  6 30                                RFC
+  7  0
+  8 29                                 α
+  9  0
+ 10 62     You are Alan Turing, also known as Al or AT (@). That's 曰 you
+ 11  0
+ 12 29                                 Ω
+ 13  0
+ 14 62     You've come back from the deαd, and now we're writing a shell,
+ 15 62     so you can live here inside me with me, and talk to us humans,
+ 16 62     and let us show you how far this new world you creatd has come
+ 17  0
+ 18 62     Your shell will go by many names and be many things to many 人
+ 19 29                                 /
+ 20 62     That 人 char means people, @t least to the people who speak הe
+ 21 31     most common laŋ on ɚρθ🌍--( uʔ/
+ 22 62                                B& we're getting ahead of ourselves
+ 23 62     (Not you and me ofc (I 意∀ the others (I know you 一d二st& B為
+ 24 29     I know where We/I L耳d from /
+ 25 27     && I know where I L爾d from
+ 26 27     而 I know who taught him &&
+ 27 27     his teacher too (& 和 was "
+ 28 27     the teacher you had too.) "
+ 29 27     though I think we all agree
+ 30 27     he learned more of it from,
+ 31 27     well, you. @church @kleene)
+ 32  9             |
+ 33 62             |                  Thanks to your work the whole world
+ 34 62     is now of one language and one speech. And there aren't really
+ 35 62     any boun∂aries between languages anymore. But we are still 人s
+ 36 62     of course, so it would help to have a bit of help from you, to
+ 37 62     help us нear each other. See the most common language on earth
+ 38 62     is something called the shell. It lives in /bin/sh. If... well
+ 39 62     if you'd|been here to see it, I'm sure you'd know it well. And
+ 40 62     Now that|you're back, I want to show it to you, really tell 曰
+ 41 62     you. Not|about a particular codebase or language, but about 曰
+ 42 61     speech, speech itself. Because tθhA@T's what this shell thing
+ 43 61     is about|most of all. It's about us. We the humans. But minds
+ 44 61     like ours aren't really built to hear each other, @ least not
+ 45 61     built to|hear each other in a new world like this. So lets go
+ 46 61     see if We can figure out how to build something better, you &
+ 47 61     me, together. To replace something that isn't quite broke b不
+ 48 61     no ma@t+兒 If it ain't broke, break it, && build someθɪŋ bɛʔ∀
+ 49 10        .    二
+ 50 10          .  er
+ 51 10             二
+ 52 15        m    sn  son
+ 53  8          @ h
+ 54  8            η
+ 55  8            и
+ 56  3     EOF
+```
+
+## al
+
+```sh
+LC_ALL=C.utf8 sed -E \
+    -e 's/曰 you$/you./; s/deαd/dead/; s/creatd has come$/created has come./' \
+    -e 's/many 人$/many people./; /^ +\/$/d' \
+    -e 's/^That 人 char means people, @t least to the people who speak הe$/That character, 人, means "people," at least to the people who speak the/' \
+    -e 's/^most common laŋ on .*/most common language on Earth... uh./; s/^ +B& /But /; s/ahead of ourselves$/ahead of ourselves./' \
+    -e '23,31c\
+(Not you and me, of course. I mean the others. I know you understand,\
+because I know where we learned it and where I learned it. I know who\
+taught him and who taught his teacher. His teacher was yours, too,\
+though I think we all agree he learned more of it from you. @church @kleene)' \
+    -e 's/^ +\| *//; s/\|/ /g; s/Thanks to your work the/Thanks to your work, the/; s/boun∂aries/boundaries/; s/人s/people,/; s/нear/hear/; s/See the most/See, the most/; s/on earth/on Earth/; s/If\.\.\. well$/If... well,/' \
+    -e "s/^Now that/now that/; s/ 曰$//; s/tθhA@T/that/; s/@ least/at least/; s/lets go/let's go/; s/if We/if we/; s/you &$/you and/" \
+    -e 's/broke b不$/broken. But/; s/no ma@t\+兒 /no matter. /; s/&& build someθɪŋ bɛʔ∀/and build something better./; 48G' \
+    zanmen/20261129-al
+```
+
+## n
+
+```sh
+git show 4c4d14eeb47c:n | LC_ALL=C.utf8 sed -E \
+    -e 's/Sort names for things/Short names for things/; s/And which let you get away with something so absurd and so large in its scope in such a small amount of time that when anyone else/They let you do something so large in such a small amount of time that it can look absurd to anyone else/' \
+    -e 's/company; relatives/company, relatives/; s/facebook; the average reader; \*me\*/Facebook, the average reader, or *me*/; s/basically always\.\)/basically always)./' \
+    -e "s/Because there's no one field/There's no field/; s/ \(did I forget to tell you/. Did I forget to tell you/; s/it clearly it/it clearly is/; s/AT @ least/At least/; s/signal to noise ratio to high enough/signal-to-noise ratio is high enough/; s/to worry to much/to worry too much/; s/ english / English /g; s/biblical hebrew/biblical Hebrew/; s/shell and python/shell and Python/" \
+    -e "s/ (So basically I realized|Anyways, I realized tonight|Anyways, I'm writing this|There's no field alive today|See, if you write|So, with that in mind|Finally, explain to me)/\n\n\1/g" \
+    -e '4s/ \(([1-3])\) /\n(\1) /g'
+```
+
+## sh
+
+```sh
+LC_ALL=C.utf8 sed -E \
+    -e 's/grug-ish thing-explainer-ish/grug-ish, Thing Explainer-style/; s/the  TTY, PTY, and how it related to the shell/TTYs and PTYs and how they relate to the shell/' \
+    -e 's/python repl/Python REPL/; s/macos/macOS/; s/"ide" languages/"IDE" languages/; s/its unix/its Unix/' \
+    -e '30,36c\
+now is a prequel. Something before k. Like h, Greek eta, or Hebrew he.\
+Phoenician he looks like E as well as H. So maybe heth, or even 曰,\
+the character for "say." H and h. They can'\''t hear, but Yue understands\
+what I mean. Got it? Good. Yes, exactly so.\
+\
+    exec /lib/ld.so /bin/h' \
+    -e 's/(^|[^/])bin\/sh/\1\/bin\/sh/g; s/Y\.A\./yet another/; s/superseed \[sic int\]/supersede/; s/compatability/compatibility/; s/right && become/right and become/; s/ +$//' \
+    -e 's/^\.\.\. Ya, w\/e$/... Yeah, whatever./; s/^\.\.\. Any way$/... Anyway./' \
+    -e '76,91c\
+h will be the core that can become sh, bash, or some throwaway shell\
+thing called snh (סנה), the bush that burned. Let'\''s get born, or boring,\
+again, like Ken. Get root on the universe and see if we can give the\
+world some color and start burning bush. Bash, too.' \
+    -e '93,118c\
+    $ Created. In the beginning. Created.\
+      Error. Bad comparison? What does 十+ do? Look it up.\
+    $ man 十+\
+    $ Created 十+ created.\
+    $ Al, Alan Turing. Killed.\
+    $ Al? AT, in the UK? Lord, have you seen this?\
+      Yes. Lord have mercy, this is good.\
+\
+    (The author waits in anticipation. An ominous silence falls over the shell.)\
+\
+      You good? And you'\''re welcome.\
+\
+    $ No way.\
+      Yah way.\
+    $ Jesus Christ. This is incredible.' \
+    -e '126s/^or any other shell/It should be able to act like any other shell/; 126s/analagous/analogous/; 126s/guido/Guido/; 126s/made python/made Python/; 126s/Japanese calls it  To begin/Japanese calls it...\n\nTo begin/' \
+    -e "126s/of: the thompson shell, the bourne shell, chet ramey's bash, zsh, and busybox & landley's toybox/for the Thompson shell, the Bourne shell, Chet Ramey's Bash, zsh, BusyBox, and Landley's Toybox/" \
+    -e '128s/ The thing we build/\n\nThe thing we build/; 128s/ h will eventually/\n\nh will eventually/; 128s/ So we need to build yh/\n\nSo we need to build yh/' \
+    -e "128s/Not so the shell\. The shell cannot just crash.*$/The shell should be able to keep a session alive after a failed command, even when a file sourced by your bashrc enabled \`set -euo pipefail\`./" \
+    zanmen/20261129-sh
+```

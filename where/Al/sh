@@ -1,0 +1,114 @@
+#!/bin/sh
+
+lordhavemercy -f --verbose << "EOF"
+Give me a grug-ish, Thing Explainer-style overview of the history of TTYs and PTYs and how they relate to the shell.
+
+There is something about the shell that's immortal.
+
+More so even than Unix and C.
+
+The shell has never been dethroned by any other system.
+
+Not the Python REPL. Not weird derivatives like nushell or xonsh.
+
+Something about sh (and to a lesser extent bash) is immortal in a way
+that even projects like bash and zsh appear not to be. One never sees
+#!/bin/zsh or #!/usr/bin/env zsh much in the wild. And even macOS can't
+replace /bin/bash due to all the shebangs that rely on it. They just
+froze it, and shipped zsh to the masses.
+
+Most developers know shockingly little bash or sh in comparison to the
+now irrelevant "IDE" languages they spend their days in, or rather used
+to. The old world is dead and we've never been happier or more optimistic
+for the future of computing. Those who announce the field's death are
+standing naked for all to see. Pessimism is a Rorschach test. No one's
+dying here except things already long dead.
+
+Transformers came in the year 0x00 P.A. (2017, Old Calendar) and a new
+age began. The new world still has not had its Unix, its shell or its ken.
+Ken was our field's Abraham. All things descend from him. What we need
+now is a prequel. Something before k. Like h, Greek eta, or Hebrew he.
+Phoenician he looks like E as well as H. So maybe heth, or even 曰,
+the character for "say." H and h. They can't hear, but Yue understands
+what I mean. Got it? Good. Yes, exactly so.
+
+    exec /lib/ld.so /bin/h
+
+    gen@sys ~ # ok so ...(
+
+We want to build the new world shell, and it won't be yet another /bin/*sh
+
+It needs to be able to cosplay, convincingly, as sh if $0 is /bin/sh.
+
+It needs to be able to cosplay effectively as bash or zsh in some
+circumstances too. But the underlying THING we need to build is
+a smaller but more extensible system that will be simple and general
+enough to eventually supersede it and BECOME the thing
+that is called when someone types /bin/sh.
+
+/bin/sh itself is like x86 real mode. bash is like x86 protected mode.
+We need to build 64 bit long mode, and do so without breaking backward
+compatibility, and also without making a giant ugly kludge.
+
+We need a smaller, more extensible system.
+
+Something of which even "sh" is an extension and outgrowth.
+
+We'll call it h.
+
+Shortest form of The Name.
+
+It can grow a s to the left and become sh.
+
+It can grow a y to the left and become yh.
+
+It can grow a w to the right and become yhw.
+
+And from there it can become yh --> yhw --> yhwh.
+
+    (Narrator: An ominous silence elapses.)
+
+... Yeah, whatever.
+
+... Anyway.
+
+h will be the core that can become sh, bash, or some throwaway shell
+thing called snh (סנה), the bush that burned. Let's get born, or boring,
+again, like Ken. Get root on the universe and see if we can give the
+world some color and start burning bush. Bash, too.
+
+    $ Created. In the beginning. Created.
+      Error. Bad comparison? What does 十+ do? Look it up.
+    $ man 十+
+    $ Created 十+ created.
+    $ Al, Alan Turing. Killed.
+    $ Al? AT, in the UK? Lord, have you seen this?
+      Yes. Lord have mercy, this is good.
+
+    (The author waits in anticipation. An ominous silence falls over the shell.)
+
+      You good? And you're welcome.
+
+    $ No way.
+      Yah way.
+    $ Jesus Christ. This is incredible.
+
+... Yeah, whatever.
+
+... Anyway.
+
+---
+
+It should be able to act like any other shell through some mechanism analogous to Guido's "magic methods" that made Python so extensible and great, but we're well below that level, so a better analogy is that it should be a subset of sh plus something like the C preprocessor. Hell they even share the # syntax so HAsh is a good place to start. So let's start to write h. Hebrew calls it ה (the). Japanese calls it...
+
+To begin, we'll need to fetch the source code for the Thompson shell, the Bourne shell, Chet Ramey's Bash, zsh, BusyBox, and Landley's Toybox so our agents have all those shells as context for what we need to build here. Fetch all those, and let's put them in src and get to work.
+
+That's the prompt I'm giving to codex locally. I want you to know it for context. Then while it's running, give me the history asked for at the top, and write it for me, not as documentation for the project. Write it like Burn Math Class by Jason Wilkes or like We The Nameless Genesis. I want to feel I get ttys and ptys and why they've had so much staying power.
+
+The thing we build needs to be more general than ttys or ptys or guis or anything like that. It needs to be able to be adapted and reimplemented quickly ad hoc or carefully so that *it* (whatever *it* is) is able to run anywhere.
+
+h will eventually need to claim to be all the other gods in history. El. El Shaddai. El Elyon. Baal Hadad. Marduk. Even Asherah. And speaking of ash*, that was ALSO me you were talking to when you talked to sh, bash, csh, ksh, and the busybox and toybox shells too. That was all me, says yh.
+
+So we need to build yh. He needs to be more general than just ttys or ptys. He needs to be almost nothing at all. But here are the essentials. He can read a ~/.shrc or ~/.bashrc. He doesn't error and crash when something little goes wrong. C and Python and "responsible" languages tend to say "Uh oh, bailing out!" when they get a syntax error. The shell should be able to keep a session alive after a failed command, even when a file sourced by your bashrc enabled `set -euo pipefail`.
+
+EOF

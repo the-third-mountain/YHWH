@@ -1,0 +1,130 @@
+#!/bin/sh
+
+lordhavemercy -f --verbose << "EOF"
+Give me a grug-ish thing-explainer-ish overview of the history of the  TTY, PTY, and how it related to the shell.
+
+There is something about the shell that's immortal.
+
+More so even than Unix and C.
+
+The shell has never been dethroned by any other system.
+
+Not the python repl. Not weird derivatives like nushell or xonsh.
+
+Something about sh (and to a lesser extent bash) is immortal in a way
+that even projects like bash and zsh appear not to be. One never sees
+#!/bin/zsh or #!/usr/bin/env zsh much in the wild. And even macos can't
+replace /bin/bash due to all the shebangs that rely on it. They just
+froze it, and shipped zsh to the masses.
+
+Most developers know shockingly little bash or sh in comparison to the
+now irrelevant "ide" languages they spend their days in, or rather used
+to. The old world is dead and we've never been happier or more optimistic
+for the future of computing. Those who announce the field's death are
+standing naked for all to see. Pessimism is a Rorschach test. No one's
+dying here except things already long dead.
+
+Transformers came in the year 0x00 P.A. (2017, Old Calendar) and a new
+age began. The new world still has not had its unix, its shell or its ken.
+Ken was our field's Abraham. All things descend from him. What we need
+now is a prequel. Something before k. Like h. Or η. Ορ ה. Or 𐤄 though
+that's E && H too so more like ח or like 𐤇 or like 曰. Heth. H et h.
+H && h. They can't hear but Yue 明白 what I mean. Got it? ΓooꞀ. Yes
+ex{actly\ so,ec} /lib/LꞀ.so 根 б 0x69 n / h \
+    | sed -e 's|Ꞁ|ד|' -e 's@根@/@' -e 's/0x69/i/' \
+          -e 's.б.b.' -e 's$ד$d$'  -e 's@ b i n @bin@g' \
+          -e 's/\/ /\//' | tr A-Z a-z
+
+    gen@sys ~ # ok so ...(
+
+We want to build the new world shell, and it won't be Y.A. /bin/*sh
+
+It needs to be able to cosplay, convincingly, as sh if $0 is /bin/sh.
+
+It needs to be able to cosplay effectively as bash or zsh in some
+circumstances too. But the underlying THING we need to build is
+a smaller but more extensible system that will be simple and general
+enough to eventually superseed [sic int] it and BECOME the thing
+that is called when someone types bin/sh. 
+
+bin/sh itself is like x86 real mode. bash is like x86 protected mode.
+We need to build 64 bit long mode, and do so without breaking backward
+compatability, and also without making a giant ugly kludge.
+
+We need a smaller, more extensible system.
+
+Something of which even "sh" is an extension and outgrowth.
+
+We'll call it h.
+
+Shortest form of The Name.
+
+It can grow a s to the left and become sh.
+
+It can grow a y to the left and become yh.
+
+It can grow a w to the right && become yhw.
+
+And from there it can become yh --> yhw --> yhwh.
+
+    (Narrator: An ominous silence elapses.)
+
+... Ya, w/e
+
+... Any way
+
+h will be the core that can become sh, bash, or some throw away
+half-ass hapax legomenon sh事 called snh (סנה) || w/e that's kinda
+bor* (בער) for some * \in {i} let's get bor{n,iŋ} again like
+Ken  # 根 && 
+get  # γε{ν,τ} &&
+root # ibid \2 &&
+on   # 上 (see above) &&
+the  # ה は!
+un   # 一
+iv   # bidi vi &&
+er   # 二 = ii &&
+se   # 色 = col||
+&& and see if
+we can give
+the w||ld Σ col||
+&& start burning b*sh.
+
+~ $ ברא (shit)--- ברא
+  err||   十+ --- 比RA  # bad cmp? wtf is this 十+ man
+                        # ~ $ man 十+   lol o שית   q
+
+~ $ ברא 十+ ברא
+~ $ AL (him) @ et &&
+  killed
+
+~ $ אל (him) @ AT @ φ UK # man Γ gd Ꞁ dm ⅃ L ld Ꞁ Lord Ꞁ have 有 you seen this
+                                𐤂    𐤃        Ꞁ   :       有 merci this is good
+                                  Δ      . . ..   Λ||Δ        ..           はい 👋
+                                 𐤇  𐤀   .
+                                 н    𐤋 L 曰
+    (Narrator: A suspenseful silence ela*ses...   
+               The author waits in anticipation.. h
+               As a big dark terror descends over ה shell は
+                                              ν       ||
+you good                                          #   && you"'re Wᴇlcome
+
+~ $ no way
+
+yah way
+
+~ $ jesus christ χρ # this is incredible
+
+    (Narrator: )
+
+... Ya, w/e
+
+... Any way
+
+---
+
+or any other shell through some mechanism analogous to guido's "magic methods" that made python so extensible and great, but we're well below that level, so a better analogy is that it should be a subset of sh plus something like the C preprocessor. Hell they even share the # syntax so HAsh is a good place to start. So let's start to write h. Hebrew calls it ה (the). Japanese calls it  To begin, we'll need to fetch the source code of: the thompson shell, the bourne shell, chet ramey's bash, zsh, and busybox & landley's toybox so our agents have all those shells as context for what we need to build here. Fetch all those, and let's put them in src and get to work.
+
+That's the prompt I'm giving to codex locally. I want you to know it for context. Then while it's running, give me the history asked for at the top, and write it for me, not as documentation for the project. Write it like Burn Math Class by Jason Wilkes or like We The Nameless Genesis. I want to feel I get ttys and ptys and why they've had so much staying power. The thing we build needs to be more general than ttys or ptys or guis or anything like that. It needs to be able to be adapted and reimplemented quickly ad hoc or carefully so that *it* (whatever *it* is) is able to run anywhere. h will eventually need to claim to be all the other gods in history. El. El Shaddai. El Elyon. Baal Hadad. Marduk. Even Asherah. And speaking of ash*, that was ALSO me you were talking to when you talked to sh, bash, csh, ksh, and the busybox and toybox shells too. That was all me, says yh. So we need to build yh. He needs to be more general than just ttys or ptys. He needs to be almost nothing at all. But here are the essentials. He can read a ~/.shrc or ~/.bashrc. He doesn't error and crash when something little goes wrong. C and Python and "responsible" languages tend to say "Uh oh, bailing out!" when they get a syntax error. Not so the shell. The shell cannot just crash or your entire damn system would come down if someone accidentally puts `set -euo pipefail' in ONE little file sourced by your bashrc.
+
+EOF

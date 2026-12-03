@@ -556,12 +556,14 @@ export default class YHWH extends Plugin {
     const modal = new Modal(this.app);
     const el = modal.contentEl;
     let reading: Component | undefined;
+    let goBack: () => void;
     const messages: InboxLetter[] = [...email.messages, ...modeMail.messages];
     let level = this.level().id;
     type Preview = ReturnType<typeof previewMail>[number];
     const clear = () => { reading?.unload(); reading = undefined; el.empty(); };
     const list = (returnTo?: string) => {
       clear();
+      goBack = () => modal.close();
       modal.setTitle('YHWH emails');
       if (this.settings.developerMode) button(el, 'All emails', 'All emails', () => catalog(true));
       const subjects = el.createEl('ul');
@@ -573,10 +575,11 @@ export default class YHWH extends Plugin {
     const catalog = (focusLevel: boolean, returnTo?: string) => {
       clear();
       modal.setTitle('All emails');
-      button(el, '← YHWH emails', 'Back to YHWH emails', () => {
+      goBack = () => {
         list();
         el.querySelector<HTMLButtonElement>('button')?.focus();
-      });
+      };
+      button(el, '← YHWH emails', 'Back to YHWH emails', goBack);
       const picker = el.createEl('label', { text: 'Preview mode ' }).createEl('select');
       for (const mode of levels) picker.add(new Option(mode.label, mode.id));
       picker.value = level;
@@ -596,8 +599,9 @@ export default class YHWH extends Plugin {
     const read = async (message: InboxLetter, preview?: Preview) => {
       clear();
       modal.setTitle(preview ? addressLetter(message, preview, message.title) : message.title);
-      if (preview) button(el, '← All emails', 'Back to all emails', () => catalog(false, message.id)).focus();
-      else button(el, '← YHWH emails', 'Back to YHWH emails', () => list(message.id)).focus();
+      goBack = preview ? () => catalog(false, message.id) : () => list(message.id);
+      if (preview) button(el, '← All emails', 'Back to all emails', goBack).focus();
+      else button(el, '← YHWH emails', 'Back to YHWH emails', goBack).focus();
       const senders = (preview?.senders || [email.sender]).map(sender => `<${sender}>`).join(' or ');
       el.createEl('p', { text: `From: YHWH ${senders}` });
       const to = preview?.to || message.to;
@@ -633,6 +637,11 @@ export default class YHWH extends Plugin {
         credit.append('.');
       }
     };
+    modal.scope.register(['Alt'], 'ArrowLeft', event => {
+      event.preventDefault();
+      if (!event.repeat) goBack();
+      return false;
+    });
     modal.onClose = clear;
     list();
     modal.open();

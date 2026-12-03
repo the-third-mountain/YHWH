@@ -735,6 +735,19 @@ async function navigate(directory, tab = active(), history = true, focusFiles = 
   emit('navigate', { id: tab.id, cwd: tab.cwd });
 }
 const navigateFiles = (directory, tab = active(), history = true) => navigate(directory, tab, history, true);
+async function moveDirectoryHistory(offset) {
+  const tab = active(), index = tab.historyIndex + offset;
+  const directory = tab.history[index];
+  if (directory === undefined) return;
+  await navigateFiles(directory, tab, false);
+  tab.historyIndex = index;
+}
+function goBack() {
+  if (active().focusView !== 'inbox') return moveDirectoryHistory(-1);
+  const previous = $('#mail-content').querySelector('[data-mail-back], [data-catalog-back]');
+  if (previous) previous.click();
+  else focusView('document', true);
+}
 function homeDirectory(tab) {
   const root = tab.worldRoot || tab.systemRoot;
   if (tab.guestMode) return join(root, 'root');
@@ -1931,8 +1944,9 @@ const definitions = [
   ['@-get', '@-get · Show tab anchor', '', async () => { const anchor = await call('@-get', active().id); notice(`@ · ${basename(anchor)}`); return anchor; }],
   ['@-set', '@-set · Choose tab anchor', '', chooseAnchor],
   ['root-directory', 'Root directory', '', () => { const tab = active(); return navigateFiles(tab.worldRoot || tab.systemRoot, tab); }],
-  ['back', ui("back"), ui("alt-left"), async () => { const tab = active(); if (tab.historyIndex > 0) { tab.historyIndex--; await navigateFiles(tab.history[tab.historyIndex], tab, false); } }],
-  ['forward', ui("forward"), ui("alt-right"), async () => { const tab = active(); if (tab.historyIndex < tab.history.length - 1) { tab.historyIndex++; await navigateFiles(tab.history[tab.historyIndex], tab, false); } }],
+  ['back', ui("back"), ui("alt-left"), goBack],
+  ['files-back', 'Previous directory', '', () => moveDirectoryHistory(-1)],
+  ['forward', ui("forward"), ui("alt-right"), () => moveDirectoryHistory(1)],
   ['location', 'Clear terminal / edit location', ui("ctrl-l"), () => {
     const tab = active();
     if (visible($('#terminals')) && tab.terminalId) {

@@ -125,7 +125,7 @@ export function installMobile(app, storage) {
   command('mobile-back', 'Back', () => {
     const dialog = document.querySelector('dialog[open]'); if (dialog) { dialog.close(); return; }
     if (app.active().showFiles) { closeDrawer(); return; }
-    if (app.active().focusView === 'inbox' || app.active().pluginView?.id === app.active().focusView) return app.run('focus-document');
+    if (app.active().pluginView?.id === app.active().focusView) return app.run('focus-document');
     if (document.activeElement?.isContentEditable) { document.activeElement.blur(); return; }
     return app.run('back');
   });
@@ -157,7 +157,7 @@ export function installMobile(app, storage) {
     return content;
   }
   command('mobile-create', 'Create or find note', () => menu('Create or find note', [['New note', 'new-file'], ['Find a file', 'open-file'], ['New folder', 'new-directory'], ['Make new universe', 'universe-new'], ['Import files…', 'mobile-import']]));
-  command('mobile-actions', 'Mobile menu', () => menu('YHWH', [['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut));
+  command('mobile-actions', 'Mobile menu', () => menu('YHWH', [['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['Keyboard bindings', 'hotkeys'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut));
   command('mobile-guide', 'Mobile files and backups', () => {
     const dialog = sheet('Files and backups'); dialog.querySelector('.mobile-sheet-content').innerHTML = '<p><code>/</code> opens the app’s storage. Use Import files for documents from shared device storage and Export or share file to send files elsewhere. On iOS, see Files → On My iPhone/iPad → YHWH.</p><p>Save edits before leaving. YHWH also keeps a recovery draft if the operating system stops the app. Trash moves files to the hidden <code>/.Trash</code> folder; enable hidden files to recover them.</p><p>Keep exported backups. Uninstalling the app removes its local files and settings. Use the Initial for programmable in-app commands, aliases and Words. Connect YHWH explains the available Codex account workflow.</p>';
   });

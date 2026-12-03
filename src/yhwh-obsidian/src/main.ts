@@ -14,6 +14,7 @@ import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../lib/ci
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, levels, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../lib/levels.cjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
+import { installHotkeys } from './hotkeys';
 import { NHS, NHSView } from './nhs';
 import { createSeed, hostOnly, seeds, universeName } from '../../lib/universe-seeds.cjs';
 
@@ -39,6 +40,9 @@ export default class YHWH extends Plugin {
   samuelMode = false;
   private status!: HTMLElement;
   private editor?: WorkspaceLeaf;
+  private hotkeys?: ReturnType<typeof installHotkeys>;
+  private folderHistory: string[] = [];
+  private folderHistoryIndex = -1;
   private closed = false;
 
   async onload() {
@@ -52,6 +56,7 @@ export default class YHWH extends Plugin {
     this.current = { ...this.settings };
     this.folder = this.app.vault.getAbstractFileByPath(this.settings.folder) instanceof TFolder ? this.settings.folder : '';
     this.anchor = this.folder;
+    this.hotkeys = installHotkeys(this);
     this.registerView(NAV, leaf => new Navigator(leaf, this));
     this.registerView(CONSOLE, leaf => new ConsoleView(leaf, this));
     this.registerView(TEXT, leaf => new TextView(leaf, this));
@@ -70,6 +75,7 @@ export default class YHWH extends Plugin {
       ['new-human-school', 'New Human School', () => this.school(null)],
       ['new-human-school-folder', 'New Human School · Practice this folder', () => this.school(this.folder)],
       ['emails', 'Read YHWH emails', () => this.emails()],
+      ['manage-bshrc', 'Manage ~/.bshrc', () => this.manageBshrc()],
       ['up', ui("go-to-parent-folder"), () => this.go(parent(this.folder))],
       ['new-file', ui("new-file-in-current-folder"), () => this.newFile()],
       ['new-folder', ui("new-folder-in-current-folder"), () => this.newFolder()],
@@ -85,6 +91,7 @@ export default class YHWH extends Plugin {
       ['hello-world', ui("hello-world"), () => new Notice(this.current.energy ? this.settings.copy.hello : ui("hello-world-"))],
       ['offerings', ui("offerings"), () => this.offerings()],
       ['upgrades', 'Upgrade YHWH', () => this.upgrades()],
+      ['hotkeys', 'Keyboard bindings', () => this.hotkeys?.open()],
       ['help', ui("help-and-about"), () => this.help()],
     ];
     for (const [id, name, callback, key] of commands) this.addCommand({ id, name,
@@ -121,6 +128,9 @@ export default class YHWH extends Plugin {
   run(action: () => unknown) {
     Promise.resolve().then(action).catch(error => { console.error(ui("yhwh-"), error); new Notice((error as Error).message); });
   }
+  navigatorKey(event: KeyboardEvent, navigator: Navigator) {
+    return this.hotkeys?.dispatch(event, { pane: 'files', navigator }) ?? true;
+  }
   watch(callback: () => void): () => void {
     this.listeners.add(callback);
     return () => this.listeners.delete(callback);
@@ -142,7 +152,7 @@ export default class YHWH extends Plugin {
     this.changed();
     await this.save();
   }
-  async go(path: string) {
+  async go(path: string, historyIndex?: number) {
     path = resolvePath('', path);
     const folder = this.app.vault.getAbstractFileByPath(path || '/');
     if (!(folder instanceof TFolder)) throw new Error(ui("folder-not-found-", path));
@@ -161,12 +171,26 @@ export default class YHWH extends Plugin {
       }
     }
     if (serial !== this.navigation || this.closed) return;
+    if (historyIndex !== undefined) this.folderHistoryIndex = historyIndex;
+    else if (this.folderHistory[this.folderHistoryIndex] !== path) {
+      this.folderHistory.splice(this.folderHistoryIndex + 1, Infinity, path);
+      this.folderHistoryIndex = this.folderHistory.length - 1;
+    }
     this.folder = path;
     this.current = current;
     this.configErrors = errors;
     this.settings.folder = path;
     this.changed();
     await this.save();
+  }
+  async goHistory(step: number) {
+    for (let index = this.folderHistoryIndex + step; index >= 0 && index < this.folderHistory.length; index += step) {
+      const path = this.folderHistory[index];
+      if (this.app.vault.getAbstractFileByPath(path || '/') instanceof TFolder) {
+        await this.go(path, index);
+        return;
+      }
+    }
   }
   entries(directory = this.folder): Array<TFile | TFolder> {
     const folder = this.app.vault.getAbstractFileByPath(directory || '/');
@@ -201,6 +225,10 @@ export default class YHWH extends Plugin {
       center.forEach(leaf => leaf.detach());
       await this.show(NAV);
     } else await this.show(NAV, true);
+  }
+  focusDocument() {
+    if (this.editor && this.app.workspace.getLeavesOfType(this.editor.view.getViewType()).includes(this.editor))
+      this.app.workspace.setActiveLeaf(this.editor, { focus: true });
   }
   async open(file: TFile, newTab = false, keepFolder = false) {
     // Obsidian owns its supported formats and the editor the user already knows.
@@ -255,6 +283,39 @@ export default class YHWH extends Plugin {
         else resolve();
       });
     });
+  }
+  async manageBshrc() {
+    if (!Platform.isDesktopApp || !['linux', 'darwin'].includes(process.platform))
+      throw new Error('Host shell setup is available in Obsidian on Linux and macOS. Use the vault console on this device.');
+    const { execFile } = require('node:child_process') as typeof import('node:child_process');
+    const run = (args: string[]) => new Promise<string>((resolve, reject) => {
+      execFile('yhwh', args, (error, stdout, stderr) => {
+        if (error) reject(new Error(error.code === 'ENOENT' ? 'Install yhwh on PATH to manage the host shell.' : stderr.trim() || error.message));
+        else resolve(stdout);
+      });
+    });
+    const read = async () => JSON.parse(await run(['rc', '--status'])) as { filename: string; installed: boolean; exists: boolean };
+    const modal = new Modal(this.app);
+    const refresh = async () => {
+      const status = await read();
+      modal.contentEl.empty();
+      const el = modal.contentEl;
+      el.createEl('p', { text: status.installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat.' });
+      const setup = status.installed ? 'Refresh setup' : 'Install setup';
+      button(el, setup, setup, () => this.run(async () => {
+        await run(['rc', '--bshrc-only']);
+        await refresh();
+      }));
+      button(el, 'Connect shell startup', 'Connect shell startup', () => this.run(async () => {
+        await run(['rc']);
+        await refresh();
+      }));
+      if (status.exists) button(el, 'Edit ~/.bshrc', 'Edit ~/.bshrc', () => this.run(() => run(['open', 'default', status.filename])));
+      el.createEl('p', { text: 'You can also source ~/.bshrc from Bash or Zsh.' });
+    };
+    modal.titleEl.setText('Manage ~/.bshrc');
+    await refresh();
+    modal.open();
   }
   async makeUniverse(name: string, template = 'plain', image?: string) {
     const { vault } = this.app, directory = resolvePath(this.folder, universeName(name));
@@ -637,11 +698,7 @@ export default class YHWH extends Plugin {
         credit.append('.');
       }
     };
-    modal.scope.register(['Alt'], 'ArrowLeft', event => {
-      event.preventDefault();
-      if (!event.repeat) goBack();
-      return false;
-    });
+    this.hotkeys?.registerMail(modal, () => goBack());
     modal.onClose = clear;
     list();
     modal.open();

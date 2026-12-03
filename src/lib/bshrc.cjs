@@ -59,16 +59,31 @@ async function changeBshrc(filename, change) {
 
 function shellSetup(prefix, env) {
   const bin = path.join(prefix, 'bin');
-  const directories = [...new Set([bin, env.YHWH_LAUNCHER_DIR || path.join(paths.root, 'bin')])];
-  if (directories.some(directory => !path.isAbsolute(directory) || /[:\r\n]/.test(directory))) {
+  const launcher = env.YHWH_LAUNCHER_DIR || path.join(paths.root, 'bin');
+  if ([bin, launcher].some(directory => !path.isAbsolute(directory) || /[:\r\n]/.test(directory))) {
     throw new Error('Choose an absolute shell prefix and launcher directory without colons or newlines.');
   }
   const bashCompletion = quote(path.join(paths.root, 'lib/bash/completions/yhwh.bash'));
   const zshCompletion = quote(path.join(paths.root, 'lib/zsh/completions/yhwh.zsh'));
   return [begin,
     `if [ -z "\${YHWH_USER_PREFIX-}" ]; then export YHWH_USER_PREFIX=${quote(prefix)}; fi`,
-    'case ":${PATH-}:" in *":$YHWH_USER_PREFIX/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$YHWH_USER_PREFIX/bin" ;; esac',
-    ...directories.slice(1).map(dir => `case ":\${PATH-}:" in *:${quote(dir)}:*) ;; *) export PATH="\${PATH:+$PATH:}"${quote(dir)} ;; esac`),
+    '__yhwh_shell_path() (',
+    '  next=$1',
+    '  if [ "$1" != "$2" ]; then next="$next:$2"; fi',
+    '  if [ "${PATH+x}" = x ]; then',
+    '    remaining=$PATH',
+    '    while :; do',
+    '      entry=${remaining%%:*}',
+    '      if [ "$entry" != "$1" ] && [ "$entry" != "$2" ]; then next="$next:$entry"; fi',
+    '      case $remaining in *:*) remaining=${remaining#*:} ;; *) break ;; esac',
+    '    done',
+    '  fi',
+    '  printf "%s." "$next"',
+    ')',
+    `__yhwh_path=$(__yhwh_shell_path ${quote(launcher)} "$YHWH_USER_PREFIX/bin")`,
+    'export PATH="${__yhwh_path%.}"',
+    'unset __yhwh_path',
+    'unset -f __yhwh_shell_path',
     'if ! command -v getat >/dev/null 2>&1; then getat() { command yhwh get at "$@"; }; fi',
     'if ! command -v setat >/dev/null 2>&1; then setat() { command yhwh set at "$@"; }; fi',
     `if [ -n "\${BASH_VERSION-}" ] && command -v complete >/dev/null 2>&1 && [ -r ${bashCompletion} ]; then . ${bashCompletion}; fi`,

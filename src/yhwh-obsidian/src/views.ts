@@ -58,8 +58,7 @@ export class Navigator extends ItemView {
   constructor(leaf: WorkspaceLeaf, private plugin: YHWH) {
     super(leaf);
     this.scope = new Scope(this.app.scope);
-    this.scope.register(['Ctrl'], '1', () => { this.changeView(true); return false; });
-    this.scope.register(['Ctrl'], '2', () => { this.changeView(false); return false; });
+    this.scope.register(null, null, event => this.plugin.navigatorKey(event, this));
   }
   getViewType() { return NAV; }
   getDisplayText() { return ui("yhwh-files"); }
@@ -75,6 +74,7 @@ export class Navigator extends ItemView {
         if (!event.repeat) this.plugin.run(() => this.plugin.go(this.plugin.anchor));
         return;
       }
+      if (event.altKey && event.key.startsWith('Arrow')) return;
       if (event.key === 'Enter' && target.closest('button:not([data-index])')) return;
       const row = target.closest('.yhwh-file-row')?.querySelector<HTMLElement>('[data-index]');
       if (row?.dataset.index !== undefined) this.index = Number(row.dataset.index);
@@ -83,7 +83,7 @@ export class Navigator extends ItemView {
           folder instanceof TFolder && this.expanded.delete(folder.path)) {
         event.preventDefault(); this.clickedFolder = undefined; this.render(); return;
       }
-      if ((event.altKey && event.key === 'ArrowUp') || (!this.icons && event.key === 'ArrowLeft' && !event.repeat && target.tagName !== 'INPUT') ||
+      if ((!this.icons && event.key === 'ArrowLeft' && !event.repeat && target.tagName !== 'INPUT') ||
         (event.key === 'Backspace' && target.tagName !== 'INPUT')) {
         event.preventDefault(); this.plugin.run(() => this.plugin.go(parent(this.plugin.folder))); return;
       }
@@ -99,8 +99,6 @@ export class Navigator extends ItemView {
         const entry = this.visible[this.index];
         if (entry === null) this.plugin.run(() => this.plugin.go(parent(this.plugin.folder)));
         else if (entry) this.openEntry(entry, event.ctrlKey || event.metaKey);
-      } else if (event.key === ui("f2")) {
-        event.preventDefault(); const entry = this.visible[this.index]; if (entry) this.plugin.run(() => this.plugin.rename(entry));
       }
     });
     this.render();
@@ -108,7 +106,12 @@ export class Navigator extends ItemView {
   openEntry(entry: TFile | TFolder, newTab = false) {
     this.plugin.run(() => entry instanceof TFolder ? this.plugin.go(entry.path) : this.plugin.open(entry, newTab, true));
   }
-  private changeView(icons: boolean) {
+  renameSelected() {
+    const activeRow = this.contentEl.ownerDocument.activeElement?.closest<HTMLElement>('[data-index]');
+    const entry = this.visible[Number(activeRow?.dataset.index ?? this.index)];
+    if (entry) return this.plugin.rename(entry);
+  }
+  changeView(icons: boolean) {
     this.icons = icons;
     this.render();
     this.focusRow();
@@ -330,7 +333,7 @@ export class Navigator extends ItemView {
   async onClose() { this.unsubscribe?.(); }
 }
 
-const HELP = ui("vault-commands-quote-paths-containing-spaces-hel") + '\ncwat [DIRECTORY] · print or set @\nun [new | cd | go | ls]';
+const HELP = ui("vault-commands-quote-paths-containing-spaces-hel") + '\ngetat · print @\nsetat [DIRECTORY] · set @\ncwat [DIRECTORY] · print or set @\nun [new | cd | go | ls]';
 
 export class ConsoleView extends ItemView {
   private unsubscribe?: () => void;
@@ -382,6 +385,10 @@ export class ConsoleView extends ItemView {
       if (/\s$/.test(this.input.value)) tokens.push('');
       if (tokens.length < 2) return;
       const value = tokens.at(-1)!;
+      if (['get', 'set'].includes(tokens[0]) && tokens.length === 2 && 'at'.startsWith(value)) {
+        this.input.value = `${tokens[0]} at `;
+        return;
+      }
       if (tokens[0] === 'un' && tokens.length === 2) {
         const matches = ['new', 'cd', 'go', 'ls'].filter(command => command.startsWith(value));
         if (matches.length === 1) this.input.value = `un ${matches[0]} `;
@@ -401,7 +408,12 @@ export class ConsoleView extends ItemView {
     } catch { /* Incomplete quotes are still being typed. */ }
   }
   async execute(line: string) {
-    const p = this.plugin, [command, ...args] = words(line);
+    const p = this.plugin;
+    let [command, ...args] = words(line);
+    if ((command === 'get' || command === 'set') && args[0] === 'at') {
+      args.shift();
+      command += 'at';
+    }
     const at = (i = 0) => {
       const value = args[i] ?? '';
       return value === '@' || value.startsWith('@/') ? resolvePath(p.anchor, value.slice(2)) : resolvePath(p.folder, value);
@@ -416,6 +428,8 @@ export class ConsoleView extends ItemView {
     if (command === 'help') { arity(0); this.write(HELP); }
     else if (command === 'clear') { arity(0); this.output.empty(); }
     else if (command === 'pwd') { arity(0); this.write('/' + p.folder); }
+    else if (command === 'getat') { arity(0); this.write('/' + p.anchor); }
+    else if (command === 'setat') { arity(0, 1); p.setAnchor(at()); }
     else if (command === 'cwat') { arity(0, 1); if (args.length) p.setAnchor(at()); else this.write('/' + p.anchor); }
     else if (command === 'cd') { arity(0, 1); await p.go(args.length ? at() : ''); }
     else if (command === 'ls') {

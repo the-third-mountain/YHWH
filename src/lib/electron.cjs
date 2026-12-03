@@ -3,6 +3,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 module.exports = function electronExecutable() {
+  if (process.env.YHWH_PYPI) {
+    try {
+      require.resolve("node-pty");
+    } catch {
+      throw new Error("Run yhwh-runtime to install the native desktop dependencies.");
+    }
+  }
   if (process.env.YHWH_ELECTRON) return process.env.YHWH_ELECTRON;
   if (process.platform === "linux" && fs.existsSync("/etc/NIXOS")) {
     // npm's generic Linux binary cannot find NixOS shared libraries. Use the

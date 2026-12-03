@@ -65,6 +65,16 @@ verified. The plugin uses public Obsidian APIs and browser APIs only.
 
 ### Command line
 
+`getat` and `setat [DIRECTORY]` use the vault navigator’s anchor. On desktop
+Linux and macOS, run **YHWH: Manage ~/.bshrc** from the command palette to
+install, refresh, edit, or connect the host shell setup with `yhwh` on PATH.
+
+Press **F12**, **Alt+?**, or **?** in the Navigator to capture a shortcut
+for a YHWH action. **YHWH: Keyboard bindings** is also in the command palette.
+Changes use `# yhwh-key` lines in `~/.bshrc` when `yhwh` is on PATH on Linux
+or macOS, and `.bshrc` at the vault root on other hosts. Use Obsidian's
+Hotkeys settings for other Obsidian commands.
+
 This is a vault command line, **not a shell or terminal emulator**. It doesn't
 launch processes. Type `help` for the full list. Examples:
 

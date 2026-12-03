@@ -2,6 +2,7 @@
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
 NODE ?= node
+PYTHON ?= python3
 ADB ?= adb
 export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
 export YHWH_NODE := $(shell command -v $(NODE))
@@ -81,6 +82,24 @@ clean:
 	rm -rf var/tmp/yhwh
 package: build
 	$(NODE) src/tools/prefix.cjs package
+
+.PHONY: pypi push-test push-prod pull-test pull-prod
+PYPI_VERSION = $(shell $(NODE) -p 'require("./src/package.json").version')
+PYPI_ARTIFACTS = dist/yhwh-$(PYPI_VERSION)-py3-none-any.whl dist/yhwh-$(PYPI_VERSION).tar.gz
+pypi: deps
+	$(NODE) src/tools/pypi.cjs "$(PYTHON)"
+push-test: pypi
+	"$(PYTHON)" -m twine upload --repository testpypi $(PYPI_ARTIFACTS)
+push-prod: pypi
+	"$(PYTHON)" -m twine upload --repository pypi $(PYPI_ARTIFACTS)
+pull-test:
+	@set -e; \
+	wheels=$$(mktemp -d); \
+	trap 'rm -rf "$$wheels"' EXIT; \
+	$(PYTHON) -m pip download --index-url https://test.pypi.org/simple/ --no-deps --only-binary=:all: --dest "$$wheels" "yhwh==$(PYPI_VERSION)"; \
+	$(PYTHON) -m pip install --upgrade "$$wheels"/*.whl
+pull-prod:
+	$(PYTHON) -m pip install --upgrade yhwh
 nix-shell:
 	nix-shell src/yhwh-default/shell.nix
 

@@ -1,12 +1,49 @@
 _yhwh_complete() {
-    local current="${COMP_WORDS[COMP_CWORD]}" command="${COMP_WORDS[1]}" line
+    local current="${2-${COMP_WORDS[COMP_CWORD]}}" kind value candidate attached='' word binary=${1-${COMP_WORDS[0]}}
+    local -a words
+    local i
     COMPREPLY=()
-    if (( COMP_CWORD == 1 )); then
-        while IFS= read -r line; do [[ $line == "$current"* ]] && COMPREPLY+=("$line"); done < <(yhwh commands 2>/dev/null)
-    elif [[ $command == open ]]; then
-        mapfile -t COMPREPLY < <(compgen -W 'default three obsidian sinammon tty' -- "$current")
-    elif [[ $command =~ ^(begin|review|run|add|commit)$ ]]; then
-        while IFS= read -r line; do [[ $line == "$current"* ]] && COMPREPLY+=("$line"); done < <(yhwh _complete "$command" 2>/dev/null)
+    case ${binary##*/} in
+        getat) words=(get at) ;;
+        setat) words=(set at) ;;
+        yhwh-*) word=${binary##*/}; words=("${word#yhwh-}") ;;
+        *) words=() ;;
+    esac
+    for ((i=1; i<COMP_CWORD; i++)); do
+        word=${COMP_WORDS[i]}
+        # Readline splits NAME=VALUE into three words by default.
+        if [[ $word == '=' && $i -gt 1 && ${COMP_WORDS[i-1]} == -* ]]; then
+            if (( i + 1 < COMP_CWORD )); then
+                unset 'words[${#words[@]}-1]'
+                words+=("${COMP_WORDS[i-1]}=${COMP_WORDS[++i]}")
+            fi
+        else
+            words+=("$word")
+        fi
+    done
+    if [[ $current == -*=* ]]; then
+        words+=("${current%%=*}")
+        attached="${current%%=*}="
+        current=${current#*=}
+    elif [[ $current == '=' && ${COMP_WORDS[COMP_CWORD-1]} == -* ]]; then
+        current=''
+        attached='='
     fi
+    while IFS=$'\t' read -r kind value; do
+        case $kind in
+            value)
+                [[ $value == "$current"* ]] && COMPREPLY+=("$attached$value")
+                ;;
+            directory|file)
+                [[ $kind == directory ]] && kind=-d || kind=-f
+                while IFS= read -r candidate; do
+                    COMPREPLY+=("$attached$candidate")
+                done < <(compgen "$kind" -- "$current")
+                compopt -o filenames 2>/dev/null || :
+                ;;
+        esac
+    done < <(command yhwh _complete --shell "${words[@]}" 2>/dev/null)
+    return 0
 }
 complete -F _yhwh_complete yhwh
+complete -F _yhwh_complete getat setat yhwh-default yhwh-three yhwh-sinammon yhwh-obsidian yhwh-tty yhwh-runtime

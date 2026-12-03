@@ -20,7 +20,7 @@ function start({ id, cwd, env = {}, guest }) {
     name = path.basename(shell);
     const environment = { ...process.env, ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', YHWH_TAB: env.YHWH_TAB || id };
     environment.YHWH_PREFIX_SHELL ||= path.join(__dirname, '../prefix-shell.cjs');
-    environment.YHWH_BUNDLED_COMPLETION ||= completion('bash');
+    environment.YHWH_BUNDLED_COMPLETION ||= completion(/zsh/.test(name) ? 'zsh' : 'bash');
     environment.YHWH_SHELL_LIB = path.join(root, 'lib/yhwh/session');
     let args = [];
     try {

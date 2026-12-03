@@ -63,7 +63,8 @@ VIDEO_KEYS = [
 ]
 MODIFIED_KEYS = {
     "ctrl/alt/1": ("f13", "49;7"), "ctrl/alt/2": ("f14", "50;7"), "ctrl/alt/3": ("f15", "51;7"),
-    "ctrl/shift/e": ("f16", "101;6"), "ctrl/tab": ("f20", "9;5"), "ctrl/shift/tab": ("f21", "9;6"),
+    "ctrl/shift/e": ("f16", "101;6"), "ctrl/shift/n": ("f17", "110;6"),
+    "ctrl/alt/shift/k": ("f18", "107;8"), "ctrl/tab": ("f20", "9;5"), "ctrl/shift/tab": ("f21", "9;6"),
 }
 PANEL_KEYS = {
     "terminal_expand": ("Terminal up", "ctrl/up", "up", False),
@@ -217,6 +218,7 @@ class Workspace:
         self.columns, self.rows = 80, 24
         self.message = next(iter(config.yhwh.warnings), "")
         self.question = ""
+        self.answer_back = None
         self.answer_action = None
         self.answer_change = None
         self.capturing_key = False
@@ -791,7 +793,8 @@ class Workspace:
     def cycle_focus(self, step=1):
         panes = [pane for pane in PANES if pane == "editor"
                  or pane == "files" and self.tree_visible or pane == "terminal" and self.terminal_visible]
-        self.focus(panes[(panes.index(self.pane) + step) % len(panes)])
+        index = panes.index(self.pane) if self.pane in panes else panes.index("editor")
+        self.focus(panes[(index + step) % len(panes)])
 
     def direction(self, direction):
         match direction, self.pane:
@@ -1089,14 +1092,16 @@ class Workspace:
         if startup:
             prefix = library.etc.parent
             session = prefix / "lib/yhwh/session"
+            shell_type = "zsh" if Path(command).name == "zsh" else "bash"
+            completion = f"{shell_type}/completions/yhwh.{shell_type}"
             if session.is_file():
                 env.update(YHWH_SHELL_LIB=str(session),
                            YHWH_PREFIX_SHELL=str(prefix / "src/tools/prefix-shell.cjs"),
-                           YHWH_BUNDLED_COMPLETION=str(prefix / "lib/bash/completions/yhwh.bash"))
+                           YHWH_BUNDLED_COMPLETION=str(prefix / "lib" / completion))
             elif (startup / "session").is_file():
                 env.update(YHWH_SHELL_LIB=str(startup / "session"),
                            YHWH_PREFIX_SHELL=str(prefix / "bin/prefix-shell.cjs"),
-                           YHWH_BUNDLED_COMPLETION=str(library.etc / "completions/yhwh.bash"))
+                           YHWH_BUNDLED_COMPLETION=str(library.etc / f"completions/yhwh.{shell_type}"))
             else:
                 startup = None
         interactive = ()
@@ -1283,8 +1288,9 @@ class Workspace:
         self.flush_edits()
         self.confirm_discard(self.tabs, get_app().exit)
 
-    def ask(self, question, action, initial="", *, choices=None, hints=None, on_change=None):
+    def ask(self, question, action, initial="", *, choices=None, hints=None, on_change=None, back=None):
         self.question = question
+        self.answer_back = back
         self.return_focus = self.layout.current_control
         self.answer_change = None
         completer = WordCompleter(choices, ignore_case=True, sentence=True, meta_dict=hints) if choices else None
@@ -1303,7 +1309,7 @@ class Workspace:
             self.answer_change(buffer.text)
 
     def finish_answer(self):
-        self.answer_action = self.answer_change = None
+        self.answer_action = self.answer_change = self.answer_back = None
         self.capturing_key = False
         self.layout.focus(self.return_focus)
         self.sync_editor_keys(get_app())
@@ -1338,7 +1344,7 @@ class Workspace:
 
         self.ask("Quick open", choose, choices=list(names))
 
-    def palette(self, title="Commands", commands=None):
+    def palette(self, title="Commands", commands=None, *, back=None):
         self.close_help()
         commands = self.commands if commands is None else commands
         names = {name.casefold(): action for _, name, action, _ in commands}
@@ -1356,10 +1362,10 @@ class Workspace:
             elif name.strip():
                 self.message = f"Unknown command: {name}"
 
-        self.ask(title, execute, choices=[name for _, name, _, _ in commands], hints=hints)
+        self.ask(title, execute, choices=[name for _, name, _, _ in commands], hints=hints, back=back)
 
-    def pick(self, title, choices):
-        self.palette(title, [(None, name, action, False) for name, action in choices.items()])
+    def pick(self, title, choices, *, back=None):
+        self.palette(title, [(None, name, action, False) for name, action in choices.items()], back=back)
 
     def show_help(self):
         if self.help_return is not None and self.help_title == "Help & keys":
@@ -1746,6 +1752,8 @@ class Workspace:
         choices = {"Edit ~/.bshrc": edit, "Keyboard bindings": self.capture_binding}
         if command:
             choices.update({"Install or refresh shell setup": partial(setup, "--bshrc-only"), "Connect shell startup": setup})
+        if path.is_file():
+            choices["Load in this shell"] = lambda: self.run_shell('. "$HOME/.bshrc"')
         self.pick("Manage ~/.bshrc", choices)
 
     def external(self, target, *, graphical=False):
@@ -2057,7 +2065,7 @@ class Workspace:
             self.inbox()
 
         commands[toggle] = block
-        self.pick("Inbox" if letters else "Inbox · no letters yet", commands)
+        self.pick("Inbox" if letters else "Inbox · no letters yet", commands, back=commands["Back to workspace"])
 
     def mail_preview_levels(self):
         if not self.config.library.etc:
@@ -2065,7 +2073,7 @@ class Workspace:
             return
         choices = {"Back to Inbox": self.inbox}
         choices.update({level["label"]: partial(self.mail_preview, level) for level in self.services.levels["levels"]})
-        self.pick("All emails · YHWH-ness", choices)
+        self.pick("All emails · YHWH-ness", choices, back=self.inbox)
 
     def mail_preview(self, level):
         choices = {"Back to YHWH-ness": self.mail_preview_levels}
@@ -2078,7 +2086,7 @@ class Workspace:
         if len(choices) == 1:
             self.show(title, "No letters in this mode.", back=self.mail_preview_levels)
         else:
-            self.pick(title, choices)
+            self.pick(title, choices, back=self.mail_preview_levels)
 
     def read_letter(self, key, preview_level=None):
         letter = self.services.letters[key]
@@ -2402,6 +2410,7 @@ class Workspace:
             "new-tab": self.new_tab, "close-tab": self.close_document, "reopen-tab": self.reopen_tab,
             "open-file": self.quick_open,
             "new-file": self.new_document, "open-directory": self.browser.location,
+            "home": self.go_home,
             "focus-editor": partial(self.focus, "editor"), "focus-files": partial(self.focus, "files"),
             "focus-terminal": partial(self.focus, "terminal"), "toggle-terminal": self.toggle_terminal,
             "expand-files": partial(self.maximize, "files"), "expand-terminal": partial(self.maximize, "terminal"),
@@ -2423,6 +2432,9 @@ class Workspace:
 
     def prefix_command(self, binding):
         return self.key_actions().get(binding.command)
+
+    def go_home(self):
+        self.browser.navigate(Path("/") if self.tab.guest_args else Path.home())
 
     def back(self):
         if self.reading and self.layout.current_control is self.reader.control:
@@ -2467,7 +2479,8 @@ class Workspace:
         source = filename.read_text() if filename.is_file() else ""
         expected = home_key_bindings(source, filename).get(combo)
         prior = self.config.yhwh.keys().get(combo)
-        description = prior.command if prior and prior.command else prior.kind if prior else "Choose an action"
+        default = self.default_key_title(combo)
+        description = (prior.command or prior.kind) if prior else (default or "Choose an action")
 
         def save(action):
             save_home_key(filename, combo, action, expected, DEFAULTS / "bshrc")
@@ -2479,6 +2492,18 @@ class Workspace:
                    "Capture another combination": self.capture_binding}
         actions.update({f"Bind {action}": partial(save, action) for action in sorted(self.key_actions())})
         self.pick(f"{combo.replace('/', '+')} · {description}", actions)
+
+    def default_key_title(self, combo):
+        stroke = self.prefix_key(combo)
+        for name, (title, default, _, _) in PANEL_KEYS.items():
+            if (self.config.yhwh.values.get("key_" + name) or default) == combo:
+                return title
+        for action, title, _, _ in [*self.commands,
+                                    ("font_smaller", "Smaller Linux console font", None, True),
+                                    ("font_larger", "Larger Linux console font", None, True)]:
+            if action and any(tuple(keys.split()) == stroke for keys in self.config["keys"][action]):
+                return title
+        return None
 
     def list_key_files(self):
         keys = self.config.yhwh.keys()
@@ -2638,7 +2663,7 @@ class Workspace:
         in_pty = terminal | program
         helping = Condition(lambda: self.help_return is not None)
         capturing = Condition(lambda: self.capturing_key)
-        inbox_prompt = answering & Condition(lambda: self.question.startswith("Inbox"))
+        inbox_prompt = answering & Condition(lambda: self.answer_back is not None)
         browsing = Condition(lambda: self.layout.current_control is self.browser.control)
         reading = Condition(lambda: self.reading and self.layout.current_control is self.reader.control)
         editing = Condition(lambda: self.layout.current_control is self.tab.editor.control)
@@ -2650,8 +2675,11 @@ class Workspace:
         def cancel(event):
             self.finish_answer()
 
-        # In the Inbox picker, Alt+Left is the same as returning from the list.
-        keys.add("escape", "left", filter=inbox_prompt & ~capturing)(cancel)
+        @keys.add("escape", "left", filter=inbox_prompt & ~capturing)
+        def go_back(event):
+            back = self.answer_back
+            self.finish_answer()
+            self.attempt(back)
 
         @keys.add("escape", filter=helping)
         @keys.add("q", filter=helping)
@@ -2785,6 +2813,7 @@ class Workspace:
         default_key(("escape", "right"), file_focus, lambda event: self.browser.step_history(1))
         default_key(("escape", "up"), file_focus, lambda event: self.browser.navigate(self.browser.cwd.parent))
         default_key(("c-l",), file_focus, lambda event: self.browser.location())
+        default_key(("escape", "home"), file_focus, lambda event: self.attempt(self.go_home))
         for key, action in (("c-c", partial(self.browser.copy, cut=False)), ("c-x", partial(self.browser.copy, cut=True)),
                             ("c-v", self.browser.paste)):
             default_key((key,), file_focus, lambda event, action=action: self.attempt(action))
@@ -2820,7 +2849,7 @@ class Workspace:
                 if alternate not in panel_combos.values():
                     combos.append(alternate)
             for combo in combos:
-                if not panel_overrides[name] and combo in prefix_keys:
+                if combo in prefix_keys:
                     continue
                 if stroke := self.prefix_key(combo):
                     try:

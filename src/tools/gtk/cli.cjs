@@ -18,11 +18,16 @@ async function main(argv = process.argv.slice(2)) {
   const runtime = await require('./runtime.cjs').runtime();
   const { cjs, env, version } = runtime;
   if (argv.length === 1 && argv[0] === '--check-runtime') { console.log(version); return; }
-  try { require.resolve('esbuild'); } catch { throw new Error('Build dependencies are missing. Run make deps in the YHWH checkout.'); }
   const { userDirectory } = require('../../yhwh-default/app/config.cjs');
   const profile = path.resolve(env.SINAMMON_DATA_DIR || path.join(userDirectory(), 'state-sinammon'));
-  const cache = existsSync(path.join(root, 'var/lib/yhwh/installed.json')) ? path.join(profile, 'cache') : output('sinammon');
-  const ui = await require('./build.cjs').build(cache);
+  const prebuilt = output('sinammon/ui');
+  const installed = existsSync(path.join(root, 'var/lib/yhwh/installed.json'));
+  const cache = installed || existsSync(prebuilt) ? path.join(profile, 'cache') : output('sinammon');
+  let ui = prebuilt;
+  if (!existsSync(path.join(prebuilt, 'index.html'))) {
+    try { require.resolve('esbuild'); } catch { throw new Error('Build dependencies are missing. Run make deps in the YHWH checkout.'); }
+    ui = await require('./build.cjs').build(cache);
+  }
   const args = [];
   let positional = false;
   for (let i = 0; i < argv.length; i++) {

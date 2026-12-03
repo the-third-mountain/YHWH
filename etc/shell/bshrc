@@ -7,7 +7,7 @@
 
 # Bind a key with a line like:
 #
-# yhwh-key ctrl/alt/k hotkeys
+#   # yhwh-key ctrl/alt/k hotkeys
 #
 # Use off in place of the command to drop a binding.
 

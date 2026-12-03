@@ -13,6 +13,7 @@ import verseCopy from '../../../etc/default/text-verses.json';
 const verseText = interfaceText(verseCopy);
 import { canonical, fromEvent, match as matchKey } from '../../lib/key-names.cjs';
 import panelKeys from '../../../etc/default/panel-keys.json';
+import { commandSource } from '../../lib/bshrc-format.cjs';
 import { showHotkeys } from './hotkeys.js';
 import { mountViewer } from './viewers.js';
 import { imageName } from '../../lib/file-type.cjs';
@@ -121,10 +122,15 @@ function bindingFor(config, combo, context) {
   if (combo) for (const [id, spec] of Object.entries(panelKeys)) {
     if (boot.interface === 'mobile' && spec.panel === 'terminal') continue;
     const custom = config.values['key_' + id];
-    if (combo === (custom || spec.key) && (custom || !binding)) return { kind: 'panel', spec };
+    if (!binding?.bshrc && combo === (custom || spec.key) && (custom || !binding)) return { kind: 'panel', spec };
     if (!custom && !binding && combo === spec.alternate) alternate = spec;
   }
   if (alternate) return { kind: 'panel', spec: alternate };
+  const panel = binding?.kind === 'js' && binding.command
+    && (binding.source === commandSource(binding.command, binding.when) || boot.interface === 'mobile' && !binding.source)
+    && panelKeys[binding.command.replaceAll('-', '_')];
+  if (panel && (panel.panel !== 'terminal' || boot.capabilities?.terminal !== false))
+    return { kind: 'panel', spec: panel, when: binding.when };
   if (!binding?.when && (context === 'terminal' && ['view-mode', 'markdown-source'].includes(binding?.command)
     || context === 'editor' && binding?.command === 'parent')) return;
   return binding;
@@ -369,7 +375,16 @@ function activate(id) {
     if (tab.focusRevision === revision) restoreFocus(tab);
   });
 }
+let reportedTabOrder;
 function tabTitles() {
+  if (boot.interface !== 'mobile') {
+    const order = tabs.map(tab => tab.id);
+    const signature = [activeId, ...order].join(':');
+    if (signature !== reportedTabOrder) {
+      reportedTabOrder = signature;
+      call('focus:order', order, activeId).catch(error => notice(error.message));
+    }
+  }
   const label = tab => tab.customTitle || focusViews.get(tab.focusView)?.title || ({ margins: 'In the margins', inbox: 'Inbox', chat: 'Conversation' })[tab.focusView] || tab.file?.name || basename(tab.cwd);
   $('#tabs').innerHTML = tabs.map(tab => ui("--3", tab.id === activeId, tab.id, escape(displayPath(tab.file?.path || tab.cwd, tab)), tab.dirty ? '● ' : '', escape(label(tab)), tab.id, escape(label(tab)))).join('');
   for (const element of $('#tabs').querySelectorAll('[data-tab]')) element.draggable = true;
@@ -493,6 +508,39 @@ function focusView(view, restore = false) {
   else focusCurrent(tab);
 }
 
+function inheritedPanelBindings() {
+  const result = [];
+  for (const [id, spec] of Object.entries(panelKeys)) {
+    if (boot.capabilities?.terminal === false && spec.panel === 'terminal') continue;
+    const custom = active().config.values['key_' + id];
+    for (const combo of [custom || spec.key, !custom && spec.alternate]) {
+      if (!combo || combo === 'off') continue;
+      result.push({ combo, kind: 'panel', command: id.replaceAll('_', '-') });
+    }
+  }
+  return result;
+}
+
+function cycleFocus(step) {
+  const tab = active();
+  const pane = panePath(tab, document.activeElement)[0]?.name;
+  const panes = [tab.showFiles && 'files', tab.focusView, tab.showTerminal && 'terminal'].filter(Boolean);
+  const next = panes[(Math.max(0, panes.indexOf(pane)) + step + panes.length) % panes.length];
+  if (next === pane) return;
+  tab.expanded = ''; update();
+  if (next === 'files') $('#file-list').focus();
+  else if (next === 'terminal') focusTerminal(tab);
+  else focusCurrent(tab);
+  requestAnimationFrame(fitTerminal);
+}
+
+function toggleFocusedPane() {
+  const tab = active();
+  const pane = panePath(tab, document.activeElement)[0]?.name;
+  tab.expanded = tab.expanded ? '' : pane === 'files' || pane === 'terminal' ? pane : 'document';
+  update(); restoreFocus(tab); requestAnimationFrame(fitTerminal);
+}
+
 function panelSize(panel) {
   const files = panel === 'files';
   const element = $(files ? '#navigation-area' : '#terminal-panel');
@@ -503,6 +551,7 @@ function panelSize(panel) {
 }
 
 async function moveSplit({ panel, step, incremental }) {
+  if (panel === 'terminal' && boot.capabilities?.terminal === false) return;
   const tab = active(), files = panel === 'files', visibility = files ? 'showFiles' : 'showTerminal';
   const current = tab.expanded === panel ? 2 : tab[visibility] ? 1 : 0;
   const element = $(files ? '#navigation-area' : '#terminal-panel');
@@ -567,7 +616,7 @@ function update() {
   });
   $('#workspace').dataset.expanded = tab.expanded;
   for (const item of tabs) {
-    if (item !== tab || view !== 'document' || tab.expanded) item.viewer?.hide();
+    if (item !== tab || view !== 'document' || ['files', 'terminal'].includes(tab.expanded)) item.viewer?.hide();
   }
   $('#title-row').hidden = !tab.file;
   if (document.activeElement !== $('#file-title')) $('#file-title').value = tab.file?.name || '';
@@ -589,7 +638,7 @@ function renderDocumentPath(tab) {
   $('#document-path').title = displayPath(directory, tab);
 }
 function updateEditorStatus(tab) {
-  const editing = Boolean(tab.editor) && tab.focusView === 'document' && !tab.expanded;
+  const editing = Boolean(tab.editor) && tab.focusView === 'document' && !['files', 'terminal'].includes(tab.expanded);
   $('#document').toggleAttribute('data-text-editor', Boolean(tab.editor));
   document.body.toggleAttribute('data-editing-text', editing);
   $('#language-controls').hidden = !editing;
@@ -1890,7 +1939,7 @@ const definitions = [
   ['move-tab-left', 'Move tab left', 'Ctrl+Shift+PageUp', () => moveTab(-1)],
   ['move-tab-right', 'Move tab right', 'Ctrl+Shift+PageDown', () => moveTab(1)],
   ...Array.from({ length: 9 }, (_, index) => [`tab-${index + 1}`, index === 8 ? 'Last tab' : `Tab ${index + 1}`, `Ctrl+${index + 1}`, () => { const tab = tabs[index === 8 ? tabs.length - 1 : index]; if (tab) activate(tab.id); }]),
-  ['hotkeys', 'Keyboard bindings', 'Ctrl+Alt+Shift+K', () => showHotkeys({ modal, active, call, refresh, commands, escape, notice, openFile, newTab, mobile: boot.interface === 'mobile' })],
+  ['hotkeys', 'Keyboard bindings', 'F12 / Alt+? / Ctrl+Alt+Shift+K', () => showHotkeys({ modal, active, call, refresh, commands, escape, notice, openFile, newTab, mobile: boot.interface === 'mobile', panelBindings: inheritedPanelBindings })],
   ['reload-keys', 'Reload configuration and keys', '', async () => { await call('config:reload'); await refresh(); notice('Configuration and keys reloaded.'); }],
   ['terminal-copy', 'Copy terminal selection', 'Ctrl+Shift+C', () => navigator.clipboard.writeText(active().terminal.getSelection())],
   ['terminal-paste', 'Paste into terminal', 'Ctrl+Shift+V', async () => bridge.terminal('write', { id: active().terminalId, data: await (bridge.readClipboard ? bridge.readClipboard() : navigator.clipboard.readText()) })],
@@ -1931,7 +1980,14 @@ const definitions = [
   ['toggle-navigation', ui("toggle-files-and-terminal-together"), ui("ctrl-shift-d"), async () => { const tab = active(); const show = !(tab.showFiles || tab.showTerminal); if (show && boot.capabilities?.terminal !== false && !tab.terminals.length) await newTerminal(tab); tab.showFiles = show; tab.showTerminal = show && boot.capabilities?.terminal !== false; tab.expanded = ''; update(); if (tab.showTerminal) focusTerminal(tab); else focusCurrent(tab); requestAnimationFrame(fitTerminal); }],
   ['focus-editor', ui("focus-editor"), 'Ctrl+Alt+1', () => { active().expanded = ''; focusView('document'); requestAnimationFrame(fitTerminal); }],
   ['focus-files', ui("focus-file-manager"), 'Ctrl+Alt+2', () => { active().showFiles = true; active().expanded = ''; update(); $('#file-list').focus(); }],
-  ['focus-terminal', ui("focus-terminal"), 'Ctrl+Alt+3', () => { active().expanded = ''; return revealTerminal(); }],
+  ['focus-terminal', ui("focus-terminal"), 'Ctrl+Alt+3', () => {
+    active().expanded = '';
+    return boot.capabilities?.terminal === false ? run('initial') : revealTerminal();
+  }],
+  ['focus-next', 'Focus next pane', 'Ctrl+F6', () => cycleFocus(1)],
+  ['focus-previous', 'Focus previous pane', 'Ctrl+Shift+F6', () => cycleFocus(-1)],
+  ['maximize', 'Maximize or restore focused pane', 'F6 / Alt+Enter', toggleFocusedPane],
+  ...Object.entries(panelKeys).map(([id, spec]) => [id.replaceAll('_', '-'), spec.label, '', () => moveSplit(spec)]),
   ['parent', ui("parent-directory"), ui("alt-up"), () => navigateFiles(parent(active().cwd))],
   ['home', ui("home-directory"), '', () => navigateFiles(homeDirectory(active()))],
   ['directory-actions', 'Shell directory actions', '', directoryActions],
@@ -1947,14 +2003,14 @@ const definitions = [
   ['back', ui("back"), ui("alt-left"), goBack],
   ['files-back', 'Previous directory', '', () => moveDirectoryHistory(-1)],
   ['forward', ui("forward"), ui("alt-right"), () => moveDirectoryHistory(1)],
-  ['location', 'Clear terminal / edit location', ui("ctrl-l"), () => {
+  ['location', 'Edit location / clear focused terminal', ui("ctrl-l"), () => {
     const tab = active();
-    if (visible($('#terminals')) && tab.terminalId) {
+    if ($('#terminal-panel').contains(document.activeElement) && tab.terminalId) {
       tab.terminal?.clear();
       bridge.terminal('write', { id: tab.terminalId, data: '\x0c' });
       return;
     }
-    tab.showFiles = true; update(); $('#location').focus(); $('#location').select();
+    tab.showFiles = true; tab.expanded = ''; update(); $('#location').focus(); $('#location').select();
   }],
   ['refresh', ui("refresh-directory-and-configuration"), ui("f5"), () => refresh()],
   ['toggle-hidden', ui("toggle-hidden-files"), ui("ctrl-h-in-files-"), async () => { const tab = active(); await call('settings:save', { show_hidden: tab.config.values.show_hidden === 'true' ? 'false' : 'true' }, tab.cwd); await refresh(); }],
@@ -2634,7 +2690,9 @@ document.addEventListener('keydown', event => {
   const field = event.target.closest('input, textarea, select');
   if (binding && binding.kind !== 'disabled') {
     const native = ownsNativeKey(event);
-    if (event.target.closest('.initial-workbench input') && binding.kind !== 'panel') return;
+    if (binding.command === 'hotkeys' && combo === 'shift/slash' && native) return;
+    if (binding.command === 'location' && field) return;
+    if (event.target.closest('.initial-workbench input') && binding.kind !== 'panel' && binding.command !== 'hotkeys') return;
     if (binding.when && native && !(context === 'terminal' || context === 'editor' && !field)) return;
     dispatchBinding(event, binding, tab, context);
     return;

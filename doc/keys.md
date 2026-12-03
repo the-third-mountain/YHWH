@@ -93,8 +93,10 @@ the editing route for those files.
 
 ## Inspect, search, edit
 
-**Ctrl+Alt+Shift+K** opens Keyboard bindings. Shaddai also opens it with F12 or
-Alt+?, and with `?` while Files has focus. Normal mode records the actual
+**F12**, **Alt+?**, and **Ctrl+Alt+Shift+K** open Keyboard bindings when the
+host delivers those chords. Press `?` while browsing Files or reading.
+Shaddai keeps `?` available in Files and reserves it for input in the editor
+and terminal. Normal mode records the actual
 combination and shows its current action and source. Escape stops recording;
 a second Escape can close the dialog. The binding editor can choose an app
 command, disable the combination, or reveal its inherited definition. It
@@ -109,7 +111,7 @@ writes the same directives you can enter with any text editor:
 The optional last word limits a shortcut to `files`, `editor`, or `terminal`.
 `off` removes the app binding for the chord. Delete the directive or choose
 **Use inherited binding** to reveal the lower layers. Each interface can run
-the commands it provides. On native phones, the file lives inside app storage.
+the commands it provides. On Android and iOS, edit `/.bshrc` at the workspace root.
 
 Advanced mode searches text, wildcards, or regular expressions. `ctrl`,
 `ctrl/*/k`, and `/ctrl.*shift/` are examples. Invalid expressions produce a
@@ -212,7 +214,13 @@ Ctrl+Shift+PageUp / PageDown move the active tab. Middle-click closes a tab;
 dragging reorders it. Closing a background tab retains the active tab; closing
 the final tab returns to the welcome screen after the normal unsaved-file check.
 Reopening starts a new shell, since the closed shell process has exited.
-Pane focus uses Ctrl+Alt+1/2/3. Linux Ctrl bindings are literal; a `meta` file
+Alt+1/2/3 focus Files, the document, or the terminal. Ctrl+F6 and
+Ctrl+Shift+F6 cycle the enabled panes. F6 and Alt+Enter maximize or restore
+the pane with focus. Ctrl+Shift+Arrow and Alt+Shift+Arrow resize panels. In
+Files, Ctrl+L edits the location even with a terminal open. Alt+Left/Right
+traverse folder history, Alt+Up visits the parent, Alt+Home visits home, and
+Ctrl+Shift+N creates a folder. In mail, Alt+Left returns one level from a
+letter, catalog, or inbox. The Ctrl+Alt+1/2/3 pane shortcuts also work. Linux Ctrl bindings are literal; a `meta` file
 can define a separate Command binding on macOS.
 
 Desktop, Three, and mobile keep a keyboard PATH per tab. App-wide bindings
@@ -233,6 +241,10 @@ those chords. F6 and Alt+Enter maximize or restore the focused pane. In Files,
 Alt+Left and Alt+Right move through history, Alt+Up goes to the parent, and
 Ctrl+L opens the location field. Alt+Left also returns from a letter to Inbox.
 Some outer terminals cannot distinguish Ctrl+Shift or Ctrl+Tab sequences,
-and browser DOM modules require the desktop. Obsidian controls its own host
-shortcuts alongside the YHWH Navigator shortcuts. The common `yhwh keys`
+and browser DOM modules require the desktop. Obsidian's Navigator supports
+Alt+Left/Right for folder history, Alt+Up for the parent, and Alt+Home for the
+vault root. Open **YHWH: Keyboard bindings** or press F12 or Alt+? to capture
+a chord for a supported YHWH action. Linux and macOS use `yhwh` on PATH to
+edit `~/.bshrc`. Mobile Obsidian writes `.bshrc` at the vault root. Use
+Obsidian's Hotkeys settings for other Obsidian commands. The common `yhwh keys`
 command makes the desktop binding list available to terminal tooling.

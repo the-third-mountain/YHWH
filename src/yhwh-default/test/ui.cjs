@@ -546,7 +546,7 @@ process.stdin.on('end', () => {
     await page.evaluate(() => window.YHWH.active().terminal.focus());
     await page.keyboard.type("printf 'SYNC:%s\\n' \"$PWD\""); await page.keyboard.press('Enter');
     await page.waitForFunction(directory => { const t = window.YHWH.active().terminal; for (let i = 0; i < t.buffer.active.length; i++) if (t.buffer.active.getLine(i)?.translateToString().includes(`SYNC:${directory}`)) return true; return false; }, directory);
-    await page.keyboard.type("@-set nested && printf 'ANCHOR:%s\\n' \"$(yhwh @-get)\""); await page.keyboard.press('Enter');
+    await page.keyboard.type("yhwh set at nested && printf 'ANCHOR:%s\\n' \"$(yhwh get at)\""); await page.keyboard.press('Enter');
     await page.waitForFunction(({ nested, directory }) => {
       const tab = window.YHWH.active(), buffer = tab.terminal.buffer.active;
       const output = Array.from({ length: buffer.length }, (_, i) => buffer.getLine(i)?.translateToString(true));

@@ -5,8 +5,8 @@ const path = require('node:path');
 const sharedCLI = require('../../lib/cli.cjs');
 const paths = require('../../lib/paths.cjs');
 const root = path.join(__dirname, '../../yhwh-default');
-const anchor = require('../../lib/tab-anchor.cjs');
-const builtin = ['open', 'create', 'read', 'append', 'prepend', 'list', 'search', 'move', 'rename', 'config', ...anchor.commands, 'commands', 'completion', 'help'];
+const sessionCommands = ['get', 'set', 'ps', 'internals'];
+const builtin = ['open', 'create', 'read', 'append', 'prepend', 'list', 'search', 'move', 'rename', 'config', ...sessionCommands, 'commands', 'completion', 'help'];
 const help = `YHWH — Toward a pro-human AI apocalypse.
 
 Usage: yhwh-default [path] [--theme genesis|exodus|nietzsche|dawkins]
@@ -22,8 +22,10 @@ Usage: yhwh-default [path] [--theme genesis|exodus|nietzsche|dawkins]
   move <source> <destination>     Rename/move without overwriting another file
   rename <source> <name>          Rename within its directory
   config [path]                  Print resolved hierarchical config as JSON
-  @-get                          Print the calling tab's directory anchor
-  @-set [directory]              Set it, defaulting to the shell directory
+  ps                             List open windows and tabs
+  get at [WINDOW [TAB]]          Print a tab’s directory anchor
+  set at [WINDOW [TAB]] [DIR]    Assign @ (see yhwh set at --help)
+  internals                      List low-level commands
   commands                       List builtins and adjacent yhwh-* executables
   completion bash|zsh             Print a shell completion script
   help                           Show this help
@@ -59,7 +61,8 @@ async function start(args) {
 }
 async function main(argv = process.argv.slice(2), bin = process.env.YHWH_BIN || path.join(root, 'bin')) {
   const [command, ...args] = argv;
-  if (anchor.commands.includes(command)) return anchor.cli(command, args);
+  if (sessionCommands.includes(command) || command === '@-get' || command === '@-set')
+    return sharedCLI.main(argv);
   if (command && !command.startsWith('-') && !command.includes('/') && !command.includes('\\')) {
     const candidate = path.join(bin, `yhwh-${command}`);
     try { await fs.access(candidate, constants.X_OK); if ((await fs.stat(candidate)).isFile()) { execute(candidate, args); return; } } catch {}

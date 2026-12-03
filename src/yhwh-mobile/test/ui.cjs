@@ -49,6 +49,17 @@ async function main() {
       await page.waitForFunction(() => window.YHWH?.commands.has('mobile-tabs'));
       assert.equal(await page.locator('#mobile-nav').isVisible(), true);
       assert.equal(await page.locator('#navigation-area').isVisible(), false);
+      await page.keyboard.press('F12');
+      await page.locator('[data-capture]').waitFor();
+      await page.keyboard.press('F8');
+      await page.locator('[data-action]').selectOption('inbox');
+      await page.locator('[data-bind]').click();
+      await page.getByRole('status').filter({ hasText: 'Binding saved.' }).waitFor();
+      await page.getByRole('button', { name: 'Close dialog' }).tap();
+      await page.keyboard.press('F8');
+      await page.locator('#inbox-view').waitFor();
+      await page.keyboard.press('Alt+ArrowLeft');
+      await page.locator('#inbox-view').waitFor({ state: 'hidden' });
       await page.evaluate(() => {
         const open = window.open;
         window.open = url => { window.openedSong = url; window.open = open; };
@@ -103,7 +114,7 @@ async function main() {
       const parentRow = page.locator('#file-list > .file-row').first();
       assert.equal(await parentRow.locator('.file-name').textContent(), '..');
       assert.equal(await parentRow.locator('.file-control-icon').count(), 1);
-      assert.equal(await page.locator('#files [data-command="parent"]').count(), 0);
+      assert.equal(await page.locator('#files [data-command="parent"]').getAttribute('aria-label'), 'Parent directory');
       await parentRow.tap();
       await parentRow.tap();
       await page.waitForFunction(() => window.YHWH.active().cwd === '/');

@@ -10,8 +10,11 @@ Usage: yhwh <command> [arguments]
   cd [DIRECTORY]     Print the path to a universe for the calling shell.
   go [DIRECTORY]     Start a Linux guest. Use --native for system chroot.
   cvnt               Covenant. Open an interactive root login shell through sudo.
-  @-get              Print the calling tab’s directory anchor.
-  @-set [DIRECTORY]  Set the calling tab’s anchor, defaulting to the shell directory.
+  ps                           List open windows and tabs with @ and cwd.
+  get at [WINDOW [TAB]]        Print a tab’s directory anchor.
+  set at [WINDOW [TAB]] [DIR]  Assign @, defaulting to the caller’s directory.
+  set at -a|--all [DIR]        Assign @ in every open tab.
+  internals                    List low-level commands.
   gen REQUEST      Draft a prompt and refine it in the terminal
   ex | names       Clarify a prompt. nm is quick, ask opens quiz mode
   code | shell     Rewrite a prompt as Sudocode. sh is explicit, nsh is compact

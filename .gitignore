@@ -11,3 +11,6 @@ node_modules/
 .zsh_history
 history_[0-9]*.txt
 ywnix
+
+# Python release artifacts
+/dist/

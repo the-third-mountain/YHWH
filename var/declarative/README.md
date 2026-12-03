@@ -11,6 +11,11 @@ Commands live in `bin/`, editable defaults in `etc/`, shell and terminal
 support in `lib/`, shared assets in `share/`, and app implementation in `src/`.
 The root Makefile owns build, launch, and test targets.
 
+The Python release installs the Unix prefix with its launchers, shell
+integration, Shaddai, and prebuilt interfaces. Platform-specific Electron
+and PTY binaries live in a per-user runtime cache. `make pypi` prepares
+and checks the wheel and source archive. Twine uploads are explicit.
+
 - [Interface](interface.md), [World and conversation](world-and-conversation.md),
   and [YHWH in the interface](yhwh-character.md) describe the shared app.
 - [YHWH merch](merch.md) describes shop discovery, setup, and fulfillment.

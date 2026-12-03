@@ -25,6 +25,13 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'sinammon-test-'));
   const cwd = path.join(temporary, 'workspace');
   const config = path.join(temporary, 'config');
+  const env = { ...process.env, HOME: temporary, YHWH_CONFIG_HOME: config, YHWH_USER_PREFIX: config,
+    XDG_RUNTIME_DIR: temporary, YHWH_TAB_ANCHOR: '', SINAMMON_PROFILE: path.join(temporary, 'state'), YHWH_NODE: process.execPath };
+  function yhwh(...args) {
+    const result = spawnSync(path.join(root, 'bin/yhwh'), args, { cwd, env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trimEnd();
+  }
   const prefix = path.join(cwd, '.yhwh', 'etc');
   await fs.mkdir(prefix, { recursive: true });
   await fs.writeFile(path.join(prefix, 'profile'), 'yhwh_stylesheet=theme.css\nyhwh_font_size=21\n');
@@ -39,8 +46,7 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   // Use Unix pipes like Gio.Subprocess, which launches the production backend.
   const child = spawn('bash', ['-c', 'exec "$3" "$4" --open=notes.md < "$1" > "$2"', 'sinammon-test', requests, responses,
     process.execPath, path.join(root, 'src/yhwh-sinammon/app/backend.cjs')], {
-    cwd, env: { ...process.env, HOME: temporary, YHWH_CONFIG_HOME: config, YHWH_USER_PREFIX: config,
-      SINAMMON_PROFILE: path.join(temporary, 'state'), YHWH_NODE: process.execPath }, stdio: 'inherit',
+    cwd, env, stdio: 'inherit',
   });
   const close = once(child, 'close');
   const writer = createWriteStream(requests);
@@ -91,6 +97,15 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   assert.equal(tab.config.css, 'body { color: red; }\n');
   assert.equal(await call('@-get', 'tab'), cwd);
   assert.equal((await call('shell:prefix', 'tab', 'layout')).anchor, cwd);
+  await call('focus:new', 'other', temporary);
+  await call('focus:order', ['other', 'tab'], 'tab');
+  assert.equal(yhwh('ps'), `window\ttab\t@\tcwd\n1\t1\t${temporary}\t${temporary}\n1\t2\t${cwd}\t${cwd}`);
+  assert.equal(yhwh('get', 'at'), cwd);
+  yhwh('set', 'at', '1', '2', temporary);
+  assert.deepEqual((await waitFor(message => message.channel === 'anchor-changed')).value, { id: 'tab', anchor: temporary });
+  assert.equal(await call('@-get', 'tab'), temporary);
+  assert.equal(yhwh('ps').split('\n')[2], `1\t2\t${temporary}\t${cwd}`);
+  await call('focus:close', 'other');
   const note = await call('file:read', filename);
   await fs.writeFile(filename, '# Elsewhere\n');
   await assert.rejects(call('file:save', filename, '# Mine\n', note.modified), /changed/i);
@@ -110,6 +125,7 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   await waitFor(message => message.type === 'close');
   writer.end();
   assert.deepEqual(await close, [0, null]);
+  assert.equal(yhwh('ps'), 'window\ttab\t@\tcwd');
 });
 
 test('the installer registers the checkout launcher and preserves an existing entry', async t => {

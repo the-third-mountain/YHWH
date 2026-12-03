@@ -13,6 +13,7 @@ function fromEvent(event) {
   if (['control', 'alt', 'shift', 'meta', 'altgraph', 'dead', 'unidentified'].includes(key)) return '';
   // Shift changes the printed glyph on digit and punctuation keys.
   if (/^Digit[0-9]$/.test(event.code)) key = event.code.slice(-1);
+  if (event.code === 'Slash' || key === '?') key = 'slash';
   if (event.code === 'Backquote') key = 'backtick';
   if (event.code === 'Comma') key = 'comma';
   try { return canonical([...modifiers.filter(mod => event[`${mod === 'ctrl' ? 'ctrl' : mod}Key`]), aliases[key] || key].join('/')); } catch { return ''; }

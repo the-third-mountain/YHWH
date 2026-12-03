@@ -286,6 +286,9 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 #workspace[data-expanded='files'] .file-row { padding-block: 6px; }
 #workspace[data-expanded='files'] #file-list[data-view='list'] .file-size { display: block; width: 80px; }
 #workspace[data-expanded='files'] #file-list[data-view='list'] .file-date { display: block; width: 160px; }
+#workspace[data-expanded='document'] .navigation-area,
+#workspace[data-expanded='document'] .terminal-panel,
+#workspace[data-expanded='document'] .right-panels { display: none; }
 #workspace[data-expanded='terminal'] #reading-stack { display: none; }
 #workspace[data-expanded='terminal'] .terminal-panel { height: 100%; max-height: none; flex: 1; }
 .statusbar { height: 26px; min-height: 26px; display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); color: var(--faint); padding: 0 12px; font-size: .8125rem; background: var(--sidebar); }

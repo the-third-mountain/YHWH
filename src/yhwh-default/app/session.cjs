@@ -18,6 +18,7 @@ const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.c
 const { bshrcStatus, installBshrc } = require('../../lib/bshrc.cjs');
 const paths = require('../../lib/paths.cjs');
 const tabAnchor = require('../../lib/tab-anchor.cjs');
+const { openWindow } = require('../../lib/tab-sessions.cjs');
 const folderMenu = require('./folder-menu.cjs');
 const universes = require('../../lib/universes.cjs');
 const { universeName } = require('../../lib/universe-seeds.cjs');
@@ -34,6 +35,21 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   const verses = require('../../lib/verses.cjs').createVerseStore({ stateDirectory: profile });
   let host, samuel = false, loaded = false, quitting = false;
   const focuses = new Map();
+  let windowSession, activeTab;
+  let tabOrder = [];
+
+  function publishTabs() {
+    if (!windowSession) return;
+    const order = new Set([...tabOrder, ...focuses.keys()]);
+    const rows = [...order].flatMap(id => {
+      const focus = focuses.get(id);
+      return focus?.anchor ? [{
+        id, cwd: focus.cwd, anchor: focus.anchor.filename, ...(focus.guest && { root: focus.guest.cwd }),
+      }] : [];
+    });
+    try { windowSession.update(rows, activeTab); }
+    catch (error) { process.stderr.write(`yhwh: ${error.message}\n`); }
+  }
   const terminals = new Map();
   const pendingOpens = [];
   const configCache = new Map();
@@ -169,6 +185,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const stat = await fs.stat(await worlds.physical(focus, directory));
     if (!stat.isDirectory()) throw new Error(ui("choose-a-directory-"));
     focus.cwd = directory;
+    publishTabs();
     await watchDirectory(focus);
     if (!fromShell && focus.terminalId && !focus.guest?.native) {
       const cwd = focus.guest ? '/' + path.relative(focus.guest.cwd, directory) : await worlds.physical(focus, directory);
@@ -227,7 +244,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (focus.cwd !== focus.guest.cwd) host.send({ type: 'cd', id, cwd: '/' + path.relative(focus.guest.cwd, focus.cwd) });
       return;
     }
-    host.send({ type: 'start', id, cwd, env: { ...config.environment, YHWH_USER_PREFIX: userPrefix(), YHWH_TAB: focus.id, YHWH_TAB_ANCHOR: focus.anchor.filename, YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root, YHWH_INTERFACE: interfaceName, YHWH_THREE_DATA_DIR: three ? profile : '', PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter) } });
+    host.send({ type: 'start', id, cwd, env: { ...config.environment, YHWH_USER_PREFIX: userPrefix(), YHWH_TAB: focus.id, YHWH_WINDOW: windowSession?.id, YHWH_TAB_ANCHOR: focus.anchor.filename, YHWH_CWAT: await tabAnchor.read(focus.anchor.filename), YHWH_ROOT: path.parse(cwd).root, YHWH_INTERFACE: interfaceName, YHWH_THREE_DATA_DIR: three ? profile : '', PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter) } });
   }
 
   async function shellState(focus) {
@@ -374,6 +391,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         focus.guestLayout = message.values;
       }
     });
+    try { windowSession = openWindow(); }
+    catch (error) { process.stderr.write(`yhwh: ${error.message}\n`); }
     handle('bootstrap', async () => {
       loaded = true;
       return { root, interface: interfaceName, samuel, effectsURL: three ? pathToFileURL(require('../../lib/paths.cjs').output('three/renderer.js')).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance };
@@ -392,10 +411,16 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
           send('anchor-changed', { id, anchor });
         });
         await startTerminal(focus, id);
+        publishTabs();
         return { ...result, anchor: result.cwd };
-      } catch (error) { focus.anchor?.close(); focus.watcher?.close(); clearTimeout(focus.watchTimer); focuses.delete(id); throw error; }
+      } catch (error) { focus.anchor?.close(); focus.watcher?.close(); clearTimeout(focus.watchTimer); focuses.delete(id); publishTabs(); throw error; }
     }
     handle('focus:new', (id, directory) => newFocus(id, directory));
+    handle('focus:order', (order, active) => {
+      tabOrder = order.filter(id => focuses.has(id));
+      activeTab = focuses.has(active) ? active : undefined;
+      publishTabs();
+    });
     handle('@-get', id => accessAnchor(id));
     handle('@-set', (id, directory) => accessAnchor(id, directory ?? focuses.get(id)?.cwd));
     handle('folder-menu:list', folderMenu.list);
@@ -471,6 +496,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('focus:close', id => {
       const focus = focuses.get(id); focus?.watcher?.close(); clearTimeout(focus?.watchTimer); focuses.delete(id);
       focus?.anchor?.close();
+      publishTabs();
       focus?.creatingUniverse?.abort();
       for (const [terminalId, owner] of terminals) if (owner === id) { terminals.delete(terminalId); host.send({ type: 'close', id: terminalId }); }
     });
@@ -557,7 +583,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
           ? selectedEnergy : freeEnergy(config.values);
         const runtime = await shellState(tabFocus);
         const commandPrefix = process.platform !== 'win32' ? await fs.realpath(userPrefix()).catch(() => undefined) : undefined;
-        const environment = { ...config.environment, YHWH_TAB: tabId, YHWH_INTERFACE: interfaceName, YHWH_USER_PREFIX: commandPrefix,
+        const environment = { ...config.environment, YHWH_TAB: tabId, YHWH_TAB_ANCHOR: tabFocus.anchor.filename, YHWH_INTERFACE: interfaceName, YHWH_USER_PREFIX: commandPrefix,
           PATH: [path.join(paths.root, 'bin'), liveSearchPath(runtime, config.environment.PATH || process.env.PATH),
             commandPrefix && path.join(commandPrefix, 'bin')].filter(Boolean).join(path.delimiter) };
         const app = { configDirectory: await fs.realpath(userDirectory()), commandPrefix, environment,
@@ -618,7 +644,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const binding = config.keys.bindings.find(item => item.combo === combo);
       if (!binding) throw new Error('Key binding no longer exists. Reload keys.');
       if (binding.kind !== 'exec') return binding;
-      return keys.program(binding.filename, help === true ? ['--help'] : [], { cwd: await worlds.physical(focus), env: { ...config.environment, PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter), YHWH_KEY: combo, YHWH_PREFIX: binding.prefix, YHWH_TAB: id }, input: String(context) });
+      return keys.program(binding.filename, help === true ? ['--help'] : [], { cwd: await worlds.physical(focus), env: { ...config.environment, PATH: [path.join(paths.root, 'bin'), config.environment.PATH || process.env.PATH].join(path.delimiter), YHWH_KEY: combo, YHWH_PREFIX: binding.prefix, YHWH_TAB: id, YHWH_TAB_ANCHOR: focus.anchor.filename }, input: String(context) });
     });
     handle('keys:shell', async (id, command, directory = '') => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
@@ -688,6 +714,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
 
   function stop() {
     quitting = true;
+    windowSession?.close();
+    windowSession = undefined;
     for (const controller of conversations.values()) controller.abort();
     for (const focus of focuses.values()) {
       focus.anchor?.close();

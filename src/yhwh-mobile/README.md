@@ -19,6 +19,8 @@ Three share the shell and can switch to it from the terminal header.
 Files also shares the desktop keyboard behavior, including Left to fold an
 open directory. Ghostty appearance and host shell synchronization apply to
 desktop PTYs. On mobile the Shell button opens the Initial.
+The Initial offers `getat` and `setat` for the current tab in app storage.
+The host session registry used by `yhwh ps` is outside the mobile sandbox.
 
 ## Feature inheritance is required
 
@@ -200,7 +202,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Configuration | Native JSON settings with global/directory scopes, local CSS/backgrounds; Bash rc evaluation and rc editing require desktop |
 | External vaults and sync | App-owned workspace only; no Android SAF folder grants, iCloud vault selection, Obsidian Sync or cross-device sync yet |
 | Initial · in-app shell | Tap **Shell** to type commands or use the shared Atomics, Builtins, Letters and Logos. Drag tiles into the 5×5 script grid and use Run for file writes or app actions. **Set /** opens a folder as / in a new tab. The Initial’s `chroot` sets the current tab’s folder root. |
-| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts with directory names and an assignment menu. `~` opens app storage or the root of the current folder view. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. Sourcing shell files, executable hooks, and native PATH require a Unix host. The folder row menu still reads text actions from `/.yhwh/etc/folder-menu`. |
+| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts with directory names and an assignment menu. `~` opens app storage or the root of the current folder view. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. Managing the host’s `~/.bshrc`, sourcing startup files, executing hooks, and updating native PATH require a Unix host. The folder row menu still reads text actions from `/.yhwh/etc/folder-menu`. |
 | Universes | `un new` creates the bundled Empty and Lord workshop starters in the workspace. `un cd` enters a marked directory and sets `@`. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
 | Unix processes / PTYs | Mobile shell shortcuts open the Initial. Native PATH discovery, Bash startup, and publishing chat prompts as host executables require a Unix host process. |
 | cvnt · Covenant | The command palette explains that the system root shell requires a Unix terminal with sudo. Android and iOS use the app’s workspace and the Initial interpreter. |
@@ -263,13 +265,12 @@ their shared WebView media viewers.
 
 ## Prefix keyboard system
 
-Hardware keyboards use the shared desktop dispatcher, bundled file-derived defaults,
-tab switching/reordering/reopening and Ctrl+Alt+Shift+K capture/search dialog.
-Text, wildcard and regex search work on-device. Custom executable/JS files,
-shell pipelines, virtual shell namespace commands and editing desktop prefix
-files require desktop filesystem/process APIs and return explicit unavailable
-messages on Android and iOS. The last mobile tab remains a usable blank tab.
-These source changes require rebuilding and installing a new native app.
+Hardware keyboards use the shared dispatcher and bundled bindings. Press F12,
+Alt+?, or Ctrl+Alt+Shift+K to open Keyboard bindings. Capture a chord to
+change, disable, or restore its binding. Edits are ordinary `# yhwh-key` lines
+in `/.bshrc` at the workspace root. Enable hidden files to edit it directly.
+Shell pipelines, executable bindings, and external prefix files require a
+desktop host. The last mobile tab remains a usable blank tab.
 
 The Initial’s gesture and tile UI is shared with desktop/Three. TTY and the
 Obsidian plugin do not yet host its interpreter; their existing command interfaces

@@ -155,7 +155,7 @@ cwat() {
                 target=$(CDPATH= command cd -- "$1" && printf '%s.' "$PWD") || return
                 __yhwh_set_at "${target%.}"
             else
-                command yhwh @-set "$@" && __yhwh_at
+                command yhwh internals setat "$@" && __yhwh_at
             fi ;;
     esac
 }

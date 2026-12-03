@@ -3,6 +3,10 @@ if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
     if [[ ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
     if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
 fi
+if [[ -r "${YHWH_BUNDLED_COMPLETION:-}" ]] && ! typeset -f _yhwh >/dev/null; then
+    if ! command -v compdef >/dev/null; then autoload -Uz compinit && compinit; fi
+    if command -v compdef >/dev/null; then . "$YHWH_BUNDLED_COMPLETION"; fi
+fi
 if [[ -f "$YHWH_PREFIX_SHELL" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --zsh)"
 fi

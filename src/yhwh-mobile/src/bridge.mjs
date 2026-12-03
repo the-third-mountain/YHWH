@@ -1,3 +1,5 @@
+import { parseBindings, updateBinding } from '../../lib/bshrc-format.cjs';
+import { canonical } from '../../lib/key-names.cjs';
 import { fileType } from '../../lib/file-type.cjs';
 import { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } from '../../lib/editor-language.mjs';
 import { addressCopy, levelAt } from '../../lib/levels.cjs';
@@ -6,12 +8,12 @@ import { draft, message } from '../../lib/mail-message.cjs';
 import { createSeed, universeName, hostOnly } from '../../lib/universe-seeds.cjs';
 
 export const HOME = '/';
+const homeRc = '/.bshrc';
 const folderMenuDirectory = '/.yhwh/etc/folder-menu';
 export const legacyPath = value => /^\/YHWH(?=\/|$)/.test(value) ? value.slice(5) || '/' : value;
 export const unavailable = {
   'keys:run': 'Custom executable and JavaScript key files require the desktop host. Bundled commands work here.',
   'keys:shell': 'Shell pipelines and modifier-directory commands require desktop process APIs. Text, wildcard and regex search work here.',
-  'keys:save': 'Editing prefix key files requires the desktop filesystem. Bundled keyboard bindings work here.',
   'world:books': 'The desktop world libraries are not bundled on mobile.',
   'config:open': 'Mobile settings use JSON rather than shell rc files. Use Settings to edit them.',
   'offering:piece': 'Use Export or share file to attach a document on mobile.',
@@ -57,10 +59,24 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     const entries = [['/', migrated], ...Object.entries(previous).filter(([scope]) => scope.startsWith('/YHWH/')).map(([scope, values]) => [legacyPath(scope), values])];
     return Object.fromEntries(entries.map(([scope, values]) => [scope, Object.fromEntries(Object.entries(values).map(([key, value]) => [key, ['bg', 'stylesheet', 'default_directory'].includes(key) ? legacyPath(value) : value]))]));
   }
+  async function readHomeRc() {
+    const stat = await storage.stat(homeRc);
+    if (!stat) return '';
+    if (stat.directory || stat.size > 1024 * 1024) throw new Error('/.bshrc must be a text file of up to 1 MiB.');
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await storage.read(homeRc));
+  }
+  function keyBindings(source = '') {
+    const bundled = typeof YHWH_BUILTIN_KEYS === 'undefined' ? [] : YHWH_BUILTIN_KEYS;
+    const effective = new Map(bundled.map(binding => [binding.combo, binding]));
+    for (const binding of parseBindings(source, homeRc)) effective.set(binding.combo, binding);
+    return [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo));
+  }
   async function config(path) {
     const values = { ...defaults, file_manager: 'false', terminal: 'false' };
     for (const scope of Object.keys(settings).filter(scope => scope === '/' || inside(path, scope)).sort((a,b) => a.length - b.length)) Object.assign(values, settings[scope]);
-    const result = { values, origins: {}, files: [], warnings: [], userDirectory: HOME, keys: { bindings: typeof YHWH_BUILTIN_KEYS === 'undefined' ? [] : YHWH_BUILTIN_KEYS, directories: [], warnings: [] } };
+    const result = { values, origins: {}, files: [], warnings: [], userDirectory: HOME, keys: { bindings: keyBindings(), directories: [], warnings: [] } };
+    try { result.keys.bindings = keyBindings(await readHomeRc()); }
+    catch (error) { result.keys.warnings.push(error.message); }
     if (values.stylesheet) result.css = new TextDecoder().decode(await storage.read(normalize(values.stylesheet, HOME)));
     if (values.bg) { const path = normalize(values.bg, HOME); result.background = `data:${mime(path)};base64,${base64(await storage.read(path))}`; }
     return result;
@@ -141,7 +157,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       return { root: HOME, interface: 'mobile', home: HOME, defaultDirectory, platform, samuel, initial, pending: [], words: { ...words, ...customWords }, capabilities: { terminal: false, chat: false } };
     },
     'focus:new': (id, directory) => newFocus(id, directory),
-    'focus:close': id => focuses.delete(id), navigate,
+    'focus:close': id => focuses.delete(id), 'focus:order': () => {}, navigate,
     '@-get': id => focus(id).anchor,
     async '@-set'(id, directory) {
       const current = focus(id), anchor = normalize(directory ?? current.cwd, current.cwd);
@@ -201,6 +217,16 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     },
     list: id => list(id),
     'directory:list': async (id, directory) => (await list(id, directory)).entries,
+    async 'keys:save'(id, value, action, command, expected, when) {
+      focus(id);
+      const combo = canonical(value), source = await readHomeRc();
+      const actual = keyBindings(source).find(binding => binding.combo === combo) || null;
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('This binding changed on disk. Reload keys before editing.');
+      const updated = updateBinding(source, combo, action, command, when);
+      if (updated === source) return;
+      await storage.write(homeRc, new TextEncoder().encode(updated));
+      changed();
+    },
     'path:stat': async filename => { const path = normalize(filename), stat = await storage.stat(path); if (!stat) throw new Error('ENOENT: path not found.'); return { ...stat, path }; },
     'file:read': read,
     'editor:language-rule': (filename, language, scope) => storage.appendText(ruleFile, languageRuleLine(normalize(filename), language, scope)),
@@ -329,7 +355,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     'verse:get': reference => verses.get(reference), 'verse:random': () => verses.random('Genesis'),
     'verse:commentary': (...args) => verses.saveCommentary(...args),
   };
-  const mutations = new Set(['file:save', 'file:create', 'file:move', 'file:copy', 'file:trash', 'settings:save', 'words:save', 'world:enter', 'world:leave', 'editor:language-rule', 'editor:language-feedback', 'universe:create', 'shell:prefix']);
+  const mutations = new Set(['keys:save', 'file:save', 'file:create', 'file:move', 'file:copy', 'file:trash', 'settings:save', 'words:save', 'world:enter', 'world:leave', 'editor:language-rule', 'editor:language-feedback', 'universe:create', 'shell:prefix']);
   return {
     // Parity tests require an explicit decision for every shared operation.
     supports: channel => Object.hasOwn(handlers, channel) || Object.hasOwn(unavailable, channel),

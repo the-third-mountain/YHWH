@@ -16,8 +16,8 @@ export const atomics = [
   ['pwd', 'Where am I?', 'pwd', 'Print the current folder.'],
   ['cwat', 'Current @', 'cwat [folder]', 'Print @, or assign a new directory to it.'],
   ['un', 'Universes', 'un [new | cd | go | ls]', 'Create, enter, and list universe templates.'],
-  ['@-get', 'Print tab anchor', '@-get', 'Print the directory assigned to @ in this tab.'],
-  ['@-set', 'Set tab anchor', '@-set [folder]', 'Assign a directory to @ in this tab. Omit the folder to use the current directory.'],
+  ['getat', 'Print tab anchor', 'getat', 'Print the directory assigned to @ in this tab.'],
+  ['setat', 'Set tab anchor', 'setat [folder]', 'Assign a directory to @ in this tab. Omit the folder to use the current directory.'],
   ['ls', 'List files', 'ls [folder]', 'Produce a fixed list of files. Pipe to view to browse it.'],
   ['cd', 'Change folder', 'cd [folder]', 'Go to a folder; no argument returns home.'],
   ['mkdir', 'New folder', 'mkdir name', 'Create a folder without replacing anything.'],
@@ -242,6 +242,10 @@ export function createInitial(host) {
     const atomicPath=name.startsWith('/bin/');
     if (atomicPath) name=name.slice(5);
     if (name === 'man') name='help';
+    if ((name === 'get' || name === 'set') && args[0] === 'at') {
+      args.shift();
+      name += 'at';
+    }
     if (args.includes('--help')) return text(help(name));
     const anchor = args.some(value => value === '@' || value.startsWith('@/')) && await host.anchor?.();
     const path = value => {
@@ -276,7 +280,7 @@ export function createInitial(host) {
         await host.reloadShell();
         return text('');
       }
-      name = args.length ? '@-set' : '@-get';
+      name = args.length ? 'setat' : 'getat';
     }
     if (name === 'un') {
       const [subcommand, ...options] = args;
@@ -287,12 +291,12 @@ export function createInitial(host) {
       context.cwd = host.cwd();
       return text(typeof result === 'string' ? result : '');
     }
-    if (name === '@-get') {
-      if (args.length) throw new Error('Usage: @-get');
+    if (name === 'getat' || name === '@-get') {
+      if (args.length) throw new Error('Usage: getat');
       return text(await host.anchor());
     }
-    if (name === '@-set') {
-      if (args.length > 1 || args[0] === '') throw new Error('Usage: @-set [folder]');
+    if (name === 'setat' || name === '@-set') {
+      if (args.length > 1 || args[0] === '') throw new Error('Usage: setat [folder]');
       if (context.capture) throw new Error('Set the tab anchor outside $().');
       if (context.preview) requireRun('set the tab anchor');
       await host.anchor(path(args[0] ?? '.'));

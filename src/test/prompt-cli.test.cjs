@@ -14,6 +14,7 @@ async function fixture(t) {
   const env = { ...process.env, PATH: directory + path.delimiter + process.env.PATH, TMPDIR: directory, HOME: directory, SHELL: 'bash' };
   delete env.YHWH_USER_PREFIX;
   delete env.YHWH_CONFIG_HOME;
+  delete env.YHWH_LAUNCHER_DIR;
   const run = async (program, args, input = '', cwd = directory) => {
     const streams = await fs.mkdtemp(path.join(directory, 'stdio-'));
     const inputPath = path.join(streams, 'stdin'), stdoutPath = path.join(streams, 'stdout'), stderrPath = path.join(streams, 'stderr');
@@ -120,6 +121,57 @@ test('rc setup preserves authored code and key directives and sources Bash only 
   const result = await run('bash', ['--noprofile', '-ic', 'printf "%s:" "$runs"; type -t yhwh; type -t getat; type -t setat; complete -p yhwh']);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /^1:file\nfunction\nfunction\ncomplete.*yhwh/m);
+  await fs.mkdir(path.join(directory, 'old bin'));
+  await write('old bin/yhwh', '#!/bin/sh\necho old YHWH\n', { mode: 0o700 });
+  const precedence = await run('bash', ['--noprofile', '--norc', '-c', `
+    launcher=$1
+    user_bin="$HOME/.yhwh/bin"
+    export PATH="$HOME/old bin:$launcher::$PATH:$user_bin:$launcher"
+    . "$HOME/.bshrc"
+    first=$PATH
+    . "$HOME/.bshrc"
+    [[ $PATH == "$first" && $PATH == "$launcher:$user_bin:$HOME/old bin::"* ]] || exit 1
+    command -v yhwh
+  `, 'bash', path.dirname(yhwh)]);
+  assert.equal(precedence.code, 0, precedence.stderr);
+  assert.equal(precedence.stdout.trim(), yhwh);
+
+  await write('yhwh-trial', '#!/bin/sh\nexit 88\n', { mode: 0o700 });
+  await fs.mkdir(path.join(directory, 'trial directory'));
+  const completion = await run('bash', ['--noprofile', '--norc', '-c', `
+    . "$HOME/.bshrc"
+    complete_for() {
+      COMP_WORDS=("$@")
+      COMP_CWORD=$((\${#COMP_WORDS[@]} - 1))
+      _yhwh_complete
+      printf '<%s>\\n' "\${COMPREPLY[@]}"
+    }
+    complete_for yhwh tri
+    complete_for yhwh get a
+    complete_for yhwh rc --b
+    complete_for yhwh nu --template = alp
+    complete_for setat -a tri
+  `]);
+  assert.equal(completion.code, 0, completion.stderr);
+  assert.equal(completion.stdout, '<trial>\n<at>\n<--bshrc-only>\n<alpine>\n<trial directory>\n');
+
+});
+
+test('home key edits retain other .bshrc lines and reject stale edits', async t => {
+  const { cli, directory, write } = await fixture(t);
+  const authored = 'export FAVORITE=terminal\n# yhwh-key ctrl/alt/k hotkeys\n';
+  await write('.bshrc', authored);
+  const keys = (...args) => cli(['keys', 'bshrc', ...args]);
+  const edit = await keys('bind', 'f8', 'focus-files', 'files', '--expect=null');
+  assert.equal(edit.code, 0, edit.stderr);
+  const existing = JSON.parse((await keys('list')).stdout).find(binding => binding.combo === 'f8');
+  assert.equal(existing.command, 'focus-files');
+  assert.equal(existing.when, 'files');
+  const stale = await keys('disable', 'f8', '--expect=null');
+  assert.notEqual(stale.code, 0);
+  assert.match(stale.stderr, /changed on disk/);
+  assert.equal((await keys('reset', 'f8', '--expect=' + JSON.stringify(existing))).code, 0);
+  assert.equal(await fs.readFile(path.join(directory, '.bshrc'), 'utf8'), authored);
 });
 
 test('Covenant is discoverable and requires an interactive Unix terminal', async t => {

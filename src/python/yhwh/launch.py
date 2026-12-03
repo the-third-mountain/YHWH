@@ -14,7 +14,7 @@ from ._version import __version__
 
 
 PREFIX = Path(__file__).resolve().parent / "prefix"
-TTY_COMMANDS = {"shaddai", "el-shaddai", "yhwh-tty"}
+PYTHON_COMMANDS = {"shaddai", "el-shaddai", "yhwh-tty", "shaddai-fonts", "review"}
 
 
 def runtime_directory():
@@ -24,9 +24,16 @@ def runtime_directory():
 
 def environment():
     env = os.environ.copy()
-    env["YHWH_LAUNCHER_DIR"] = str(Path(sys.argv[0]).absolute().parent)
+    launcher = Path(sys.argv[0]).absolute()
+    env["YHWH_LAUNCHER_DIR"] = str(launcher.parent)
+    env["YHWH_PYPI"] = "1"
+    search = [str(launcher.parent), str(launcher.resolve().parent), env.get("PATH")]
+    env["PATH"] = os.pathsep.join(dict.fromkeys(filter(None, search)))
     env.setdefault("YHWH_HOME", str(PREFIX))
+    env.setdefault("YHWH_PYTHON", sys.executable)
     env.setdefault("SHADDAI_PYTHON", sys.executable)
+    if "YHWH_ELECTRON" not in env and (electron := shutil.which("electron", path=env["PATH"])):
+        env["YHWH_ELECTRON"] = electron
     modules = runtime_directory() / "node_modules"
     if modules.is_dir():
         env["NODE_PATH"] = os.pathsep.join(filter(None, [str(modules), env.get("NODE_PATH")]))
@@ -38,10 +45,10 @@ def main():
         sys.exit("YHWH's command-line and terminal interfaces require a Unix host.")
     command = Path(sys.argv[0]).name
     env = environment()
-    if command not in TTY_COMMANDS | {"shaddai-fonts"}:
+    if command not in PYTHON_COMMANDS:
         node = env.get("YHWH_NODE", "node")
-        if not shutil.which(node):
-            sys.exit("YHWH requires Node.js 24.15+ or 22.22.2+ on the corresponding LTS line. Set YHWH_NODE to its executable or add it to PATH.")
+        if not shutil.which(node, path=env["PATH"]):
+            sys.exit("Install Node.js 24.15+ or 22.22.2+ on its LTS line, or install yhwh[node]. Set YHWH_NODE to its executable or add it to PATH.")
     executable = PREFIX / "bin" / command
     os.execve(executable, [str(executable), *sys.argv[1:]], env)
 
@@ -54,8 +61,12 @@ def install_runtime():
         sys.exit("YHWH's native runtime setup requires a Unix host.")
     env = environment()
     node = env.get("YHWH_NODE", "node")
-    if not shutil.which(node) or not shutil.which("npm"):
-        sys.exit("Install Node.js and npm before running yhwh-runtime.")
+    node_path = shutil.which(node, path=env["PATH"])
+    if not node_path or not shutil.which("npm", path=env["PATH"]):
+        sys.exit("Install Node.js and npm, or install yhwh[node], before running yhwh-runtime.")
+    host_electron = env.get("YHWH_ELECTRON") or Path("/etc/NIXOS").is_file()
+    if args.host_electron and not host_electron:
+        sys.exit("Set YHWH_ELECTRON or add a host Electron executable to PATH.")
     target = runtime_directory()
     if target.is_dir():
         print(f"YHWH runtime is installed at {target}")
@@ -64,12 +75,12 @@ def install_runtime():
     with tempfile.TemporaryDirectory(prefix=".install-", dir=target.parent) as directory:
         staged = Path(directory) / "runtime"
         shutil.copytree(PREFIX / "runtime", staged)
-        env["PATH"] = os.pathsep.join([str(Path(shutil.which(node)).absolute().parent), env.get("PATH", "")])
+        node = str(Path(node_path).absolute())
+        env["PATH"] = os.pathsep.join([str(Path(node).parent), env["PATH"]])
         try:
             subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=staged, env=env, check=True)
             subprocess.run([node, "-e", "require('node-pty')"], cwd=staged, env=env, check=True)
-            host_electron = env.get("YHWH_ELECTRON") or shutil.which("electron")
-            if not (args.host_electron or host_electron or Path("/etc/NIXOS").is_file()):
+            if not host_electron:
                 subprocess.run([node, "node_modules/electron/install.js"], cwd=staged, env=env, check=True)
             try:
                 staged.rename(target)

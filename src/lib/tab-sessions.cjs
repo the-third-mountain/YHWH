@@ -26,12 +26,16 @@ function openWindow() {
   const id = `${Date.now()}-${randomUUID()}`;
   const filename = path.join(directory, `${id}.json`);
   const staging = `${filename}.tmp`;
+  let snapshot;
   return {
     id,
-    update(tabs) {
+    update(tabs, active) {
+      const data = JSON.stringify({ pid: process.pid, tabs, active });
+      if (data === snapshot) return;
       try {
-        fs.writeFileSync(staging, JSON.stringify({ pid: process.pid, tabs }), { mode: 0o600, flag: 'wx' });
+        fs.writeFileSync(staging, data, { mode: 0o600, flag: 'wx' });
         fs.renameSync(staging, filename);
+        snapshot = data;
       } finally { fs.rmSync(staging, { force: true }); }
     },
     close() { fs.rmSync(filename, { force: true }); },
@@ -44,6 +48,8 @@ function liveProcess(pid) {
   catch (error) { return error.code === 'EPERM'; }
 }
 
+const absolute = value => typeof value === 'string' && path.isAbsolute(value);
+
 async function windows() {
   const directory = registry();
   if (!directory) return [];
@@ -53,9 +59,9 @@ async function windows() {
     try {
       const record = JSON.parse(await files.readFile(path.join(directory, name), 'utf8'));
       if (!liveProcess(record.pid) || !Array.isArray(record.tabs)) return;
-      const tabs = record.tabs.filter(tab => tab && typeof tab.id === 'string' && path.isAbsolute(tab.cwd || '') &&
-        path.isAbsolute(tab.anchor || '') && path.basename(tab.anchor) === '@');
-      return { id: name.slice(0, -5), tabs };
+      const tabs = record.tabs.filter(tab => tab && typeof tab.id === 'string' && absolute(tab.cwd) &&
+        absolute(tab.anchor) && path.basename(tab.anchor) === '@' && (!tab.root || absolute(tab.root)));
+      if (tabs.length) return { id: name.slice(0, -5), tabs, active: record.active };
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }

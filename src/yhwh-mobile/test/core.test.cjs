@@ -29,6 +29,24 @@ async function fixture(storage = memoryStorage(), platform = 'android') {
   await bridge.call('bootstrap'); await bridge.call('focus:new', 'one', '/');
   return { bridge, storage, call: bridge.call };
 }
+test('mobile saves key directives in workspace .bshrc and rejects stale edits', async () => {
+  const { call, storage } = await fixture();
+  const source = '# My keyboard shortcuts\r\n';
+  await call('file:save', '/.bshrc', source);
+  await call('keys:save', 'one', 'f8', 'bind', 'focus-files', null, 'editor');
+  assert.equal((await call('file:read', '/.bshrc')).content, source + '# yhwh-key f8 focus-files editor\r\n');
+  const { call: resumed } = await fixture(storage);
+  const [binding] = (await resumed('list', 'one')).config.keys.bindings;
+  assert.equal(binding.command, 'focus-files');
+  assert.equal(binding.when, 'editor');
+  await assert.rejects(resumed('keys:save', 'one', 'f8', 'disable', '', null, ''), /changed on disk/);
+  await resumed('keys:save', 'one', 'f8', 'disable', '', binding, '');
+  const [disabled] = (await resumed('list', 'one')).config.keys.bindings;
+  assert.equal(disabled.kind, 'disabled');
+  await resumed('keys:save', 'one', 'f8', 'reset', '', disabled, '');
+  assert.equal((await resumed('file:read', '/.bshrc')).content, source);
+});
+
 test('logical paths stay inside the workspace', async () => {
   const { normalize } = await modulePromise;
   assert.equal(normalize('notes/../a.md'), '/a.md');

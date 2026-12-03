@@ -7,6 +7,7 @@ import select
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import termios
@@ -154,7 +155,7 @@ class WorkspaceTests(unittest.TestCase):
         tty.send(b"\x1b2\x1b[24~")
         tty.shows("Press a keyboard combination")
         tty.send(b"\x1b[19~")  # F8
-        tty.shows("f8 · Choose an action")
+        tty.shows("f8 · Larger Linux console font")
         tty.send(b"Bind focus-files\r")
         tty.shows("Saved f8 in ~/.bshrc.")
         self.assertEqual(bshrc.read_text(), "# My settings\n# yhwh-key f8 focus-files\n")
@@ -163,6 +164,23 @@ class WorkspaceTests(unittest.TestCase):
         tty.send(b"\x1b[19~Disable combination\r")
         tty.shows("Saved f8 in ~/.bshrc.")
         self.assertEqual(bshrc.read_text(), "# My settings\n# yhwh-key f8 off\n")
+
+    def test_alt_left_steps_back_through_mail_catalog(self):
+        _, tty = self.start()
+        tty.send(b"\x1bpToggle developer mode\r\x1bm")
+        tty.shows("All emails")
+        tty.send(b"All emails\r")
+        tty.shows("All emails · YHWH-ness")
+        tty.send(b"Genesis\r")
+        tty.shows("All emails · Genesis")
+        key = b"\x1b[1;3D"
+        tty.send(key)
+        tty.shows("All emails · YHWH-ness")
+        tty.send(key)
+        tty.wait_for(lambda lines: any(line.startswith("Inbox") and line.endswith("›") for line in lines))
+        tty.send(key)
+        tty.shows("Ln 1, Col 1")
+        tty.quit()
 
     def test_window_session_reports_tabs_and_applies_external_anchor_changes(self):
         runtime = TemporaryDirectory()
@@ -177,14 +195,33 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(first["cwd"], str(root))
         tty.send(b"\x10New app tab\r")
         tty.wait_for(lambda lines: len(json.loads(record.read_bytes())["tabs"]) == 2)
-        anchor = Path(first["anchor"])
-        pending = anchor.with_name("replacement")
-        pending.write_bytes(os.fsencode(root / "Notes"))
-        pending.replace(anchor)
-        tty.send(b"\x1b[5;5~\x1b1@")  # Ctrl+Page Up, Alt+1, @
+        second_root, second_tty = self.start(env={"XDG_RUNTIME_DIR": runtime.name})
+        second_tty.wait_for(lambda lines: len(list(registry.glob("*.json"))) == 2)
+
+        def yhwh(*args):
+            return subprocess.check_output([REPO / "bin/yhwh", *args], cwd=root, text=True,
+                                           env={**os.environ, "XDG_RUNTIME_DIR": runtime.name, "YHWH_TAB_ANCHOR": ""})
+
+        self.assertEqual(yhwh("ps").splitlines(), [
+            "window\ttab\t@\tcwd",
+            f"1\t1\t{root}\t{root}",
+            f"1\t2\t{root}\t{root}",
+            f"2\t1\t{second_root}\t{second_root}",
+        ])
+        self.assertEqual(yhwh("get", "at").strip(), str(second_root))
+        yhwh("set", "at", "1", "1", "Notes")
+        self.assertEqual(yhwh("get", "at", "1", "1").strip(), str(root / "Notes"))
+        self.assertEqual(yhwh("get", "at", "1", "2").strip(), str(root))
+        tty.send(b"\x1b[5;5~\x1b1")  # Ctrl+Page Up, Alt+1
+        tty.shows("Notes")
+        tty.send(b"@")
         tty.shows("alpha.md")
+        yhwh("set", "at", "--all")
+        self.assertTrue(all(row.split("\t")[2] == str(root) for row in yhwh("ps").splitlines()[1:]))
         tty.quit()
         self.assertFalse(record.exists())
+        second_tty.quit()
+        self.assertEqual(yhwh("ps").strip(), "window\ttab\t@\tcwd")
 
     def test_focus_keys_keep_editor_and_shell_input_and_restore_maximized_shell(self):
         _, tty = self.start("linux", size=(24, 80))

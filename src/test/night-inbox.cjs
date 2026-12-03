@@ -20,7 +20,9 @@ module.exports = async function checkNightInbox(page, screenshot) {
     await page.locator(`[data-mail="${letter.id}"]`).click();
     assert.equal(await page.locator('.mail-body .character-copy').innerText(), copy[letter.textKey]);
     assert.equal(await page.locator('.mail-body a').getAttribute('href'), 'https://en.wiktionary.org/wiki/%E6%9B%B0');
-    assert.equal(await page.locator('.mail-message [data-citation]').count(), 0);
+    const receipt = (await received())[index];
+    const citations = await page.locator('.mail-message [data-citation]').evaluateAll(nodes => nodes.map(node => node.dataset.citation));
+    assert.deepEqual(citations, receipt.verse ? [receipt.verse] : []);
     if (index === nightLetters.length - 1) await page.screenshot({ path: screenshot });
     await page.locator('[data-mail-back]').click();
     await page.keyboard.press('Shift');

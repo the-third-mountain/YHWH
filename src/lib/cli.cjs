@@ -8,6 +8,9 @@ const prompts = require('./prompt-cli.cjs');
 const workflows = ['begin','review','run','add','commit'];
 const files = ['create','read','append','prepend','list','search','move','rename','config'];
 const interfaces = ['default','three','obsidian','sinammon','tty'];
+const builtins = ['open', 'inbox', 'keys', 'un', 'nu', 'cd', 'go', 'cvnt', 'rc', 'get', 'set', 'ps', 'internals',
+  'commands', 'completion', ...workflows, ...prompts.commands, ...files];
+const commandNames = () => [...new Set([...builtins, ...commands().keys()])].sort();
 function commands(additional=[]) {
   const found = new Map();
   const searchPath = process.env.PATH?.split(path.delimiter) || [];
@@ -62,7 +65,7 @@ async function main(args=process.argv.slice(2)) {
     return 0;
   }
   if(command==='--version'){console.log(require('../package.json').version);return 0;}
-  if(command==='commands'){console.log([...new Set(['open','inbox','keys','un','nu','cd','go','cvnt','rc',...anchor.commands,...workflows,...prompts.commands,...files,...commands().keys()])].sort().join('\n'));return 0;}
+  if (command === 'commands') { console.log(commandNames().join('\n')); return 0; }
   if (command === 'rc') {
     const { initPrefix, installPath, userPrefix } = require('./user-prefix.cjs');
     const { bshrcStatus, installBshrc } = require('./bshrc.cjs');
@@ -83,7 +86,25 @@ async function main(args=process.argv.slice(2)) {
     return result.errors.length ? 1 : 0;
   }
   if (command === 'cvnt') return require('./cvnt.cjs').main(rest, execute);
-  if (anchor.commands.includes(command)) { await anchor.cli(command, rest); return 0; }
+  if (command === 'get' || command === 'set') {
+    if (rest[0] === 'at') { await anchor.cli(command, rest.slice(1)); return 0; }
+    const usage = `Usage: yhwh ${command} at`;
+    if (rest.length === 1 && ['-h', '--help'].includes(rest[0])) { console.log(usage); return 0; }
+    throw new Error(usage);
+  }
+  if (command === 'ps') { await anchor.list(rest); return 0; }
+  if (command === 'internals') {
+    const usage = 'Usage: yhwh internals getat | setat [DIRECTORY]';
+    if (!rest.length || (rest.length === 1 && ['-h', '--help'].includes(rest[0]))) { console.log(usage); return 0; }
+    const action = anchor.internals.get(rest[0]);
+    if (!action) throw new Error(usage);
+    await anchor.cli(action, rest.slice(1), true);
+    return 0;
+  }
+  if (command === '@-get' || command === '@-set') {
+    await anchor.cli(anchor.internals.get(command), rest, true);
+    return 0;
+  }
   if (command === 'un') {
     const [subcommand, ...values] = rest;
     if (subcommand === 'new') return universe('nu', values);
@@ -123,6 +144,20 @@ async function main(args=process.argv.slice(2)) {
   if(command==='completion') {
     const shell=rest[0]||'bash';if(!['bash','zsh'].includes(shell))throw new Error('Use completion bash|zsh.');
     process.stdout.write(fs.readFileSync(paths.completion(shell),'utf8'));return 0;
+  }
+  if (command === '_complete' && rest[0] === '--shell') {
+    const suggestions = await require('./completion.cjs').suggestion(rest.slice(1), {
+      interfaces, prompts: prompts.commands,
+      commands: commandNames(),
+      tabs: async () => {
+        const windows = await require('./tab-sessions.cjs').windows();
+        return windows.flatMap((window, i) => window.tabs.map((_tab, j) => ({ window: i + 1, tab: j + 1 })));
+      },
+    });
+    for (const [kind, value] of suggestions) {
+      if (!/[\r\n\t]/.test(value)) console.log(`${kind}\t${value}`);
+    }
+    return 0;
   }
   if(command==='_complete'){console.log((await require('./workflow.cjs').complete(rest[0])).join('\n'));return 0;}
   if(command==='open') {

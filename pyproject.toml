@@ -17,6 +17,7 @@ classifiers = [
 
 [project.optional-dependencies]
 develop = ["build", "twine"]
+node = ["nodejs-wheel>=24.15,<25"]
 
 [project.urls]
 source = "https://github.com/thedynamiclinker/YHWH"
@@ -34,14 +35,18 @@ el-shaddai = "yhwh.launch:main"
 shaddai-fonts = "yhwh.launch:main"
 sinammon = "yhwh.launch:main"
 cvnt = "yhwh.launch:main"
-"@-get" = "yhwh.launch:main"
-"@-set" = "yhwh.launch:main"
+nhs = "yhwh.launch:main"
+review = "yhwh.launch:main"
+thwh = "yhwh.launch:main"
 yhwh-runtime = "yhwh.launch:install_runtime"
 
 [tool.setuptools]
 packages = ["yhwh"]
 package-dir = {yhwh = "src/python/yhwh"}
-include-package-data = true
+include-package-data = false
+
+[tool.setuptools.package-data]
+yhwh = ["prefix/**/*", "prefix/**/.*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "yhwh._version.__version__"}

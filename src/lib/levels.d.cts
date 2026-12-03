@@ -19,11 +19,12 @@ export type Level = {
   offer?: { title: string; lines: string[] };
 };
 export type EditionState = { unlocked: number; selected?: number };
+export const levels: Level[];
 export const stripe: { title: string; status: string; steps: string[]; links: Record<string, string> };
 export const freeMaximum: number;
 export const welcomeHeading: string;
 export function themeEnergy(theme: string): number | undefined;
-export function levelAt(energy: number): Level;
+export function levelAt(energy?: number, samuelMode?: boolean): Level;
 export function unlockedLevels(energy: number): Level[];
 export function songEmbedURL(song: string): URL;
 export function editionState(value?: unknown): EditionState;

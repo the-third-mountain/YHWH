@@ -11,7 +11,7 @@ import { citedVerseDisplay } from '../../lib/verse-display.cjs';
 import letterCopy from '../../../etc/default/words.json';
 import verseCopy from '../../../etc/default/text-verses.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../lib/circus.cjs';
-import { addressCopy, createLevelAsides, freeMaximum, levelAt, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../lib/levels.cjs';
+import { addressCopy, createLevelAsides, freeMaximum, levelAt, levels, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../lib/levels.cjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
 import { NHS, NHSView } from './nhs';
@@ -36,12 +36,18 @@ export default class YHWH extends Plugin {
   private openingInPlace = new Set<TFile>();
   private saving: Promise<void> = Promise.resolve();
   private savingUpgrade = false;
+  samuelMode = false;
   private status!: HTMLElement;
   private editor?: WorkspaceLeaf;
   private closed = false;
 
   async onload() {
     this.closed = false;
+    this.samuelMode = Platform.isMobileApp;
+    if (Platform.isDesktopApp) {
+      const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs') as { isSamuelRuntime(): Promise<boolean> };
+      this.samuelMode = await isSamuelRuntime();
+    }
     this.settings = settings(await this.loadData());
     this.current = { ...this.settings };
     this.folder = this.app.vault.getAbstractFileByPath(this.settings.folder) instanceof TFolder ? this.settings.folder : '';
@@ -334,9 +340,9 @@ export default class YHWH extends Plugin {
         el.style.setProperty('--yhwh-background', `url("${this.app.vault.getResourcePath(file).replace(/["\\\n\r]/g, encodeURIComponent)}")`);
     }
   }
-  level() { return levelAt(this.settings.edition.selected ?? this.current.energy); }
+  level() { return levelAt(this.settings.edition.selected ?? this.current.energy, this.samuelMode); }
   async selectLevel(value: number) {
-    if (value > this.settings.edition.unlocked) return;
+    if (this.samuelMode || value > this.settings.edition.unlocked) return;
     this.settings.edition = { ...this.settings.edition, selected: value > freeMaximum ? value : undefined };
     if (value <= freeMaximum) this.settings.energy = value;
     await this.go(this.folder);
@@ -345,8 +351,10 @@ export default class YHWH extends Plugin {
     const level = this.level(), choices = unlockedLevels(this.settings.edition.unlocked);
     const slider = el.querySelector<HTMLInputElement>('.yhwh-energy input');
     if (slider) {
+      slider.disabled = this.samuelMode;
       slider.max = String(choices.length - 1);
-      slider.value = String(choices.findIndex(choice => choice.id === level.id));
+      const preference = levelAt(this.settings.edition.selected ?? this.current.energy);
+      slider.value = String(choices.indexOf(preference));
       slider.setAttribute('aria-valuetext', level.label);
     }
     el.querySelector('.yhwh-level-name')?.setText(level.glyph || level.label);
@@ -362,6 +370,7 @@ export default class YHWH extends Plugin {
     const target = nextUpgrade(this.settings.edition.unlocked);
     const upgrade = el.querySelector<HTMLButtonElement>('.yhwh-upgrade');
     if (upgrade) {
+      upgrade.hidden = this.samuelMode;
       const shown = target ?? choices.at(-1);
       upgrade.textContent = shown?.glyph || shown?.label || '';
       upgrade.title = target?.offer.title ?? 'Manage preview upgrades';
@@ -405,6 +414,13 @@ export default class YHWH extends Plugin {
     if (level.closingQuote) el.createEl('p', { text: level.closingQuote, cls: 'yhwh-muted' });
   }
   upgrades() {
+    if (this.samuelMode) {
+      const modal = new Modal(this.app);
+      modal.titleEl.setText('Samuel mode');
+      modal.contentEl.setText('Samuel mode is active in this sandboxed session.');
+      modal.open();
+      return;
+    }
     const unlocked = this.settings.edition.unlocked;
     const target = nextUpgrade(unlocked);
     const modal = new Modal(this.app);
@@ -562,7 +578,7 @@ export default class YHWH extends Plugin {
         el.querySelector<HTMLButtonElement>('button')?.focus();
       });
       const picker = el.createEl('label', { text: 'Preview mode ' }).createEl('select');
-      for (const mode of unlockedLevels(Infinity)) picker.add(new Option(mode.label, mode.id));
+      for (const mode of levels) picker.add(new Option(mode.label, mode.id));
       picker.value = level;
       picker.onchange = () => { level = picker.value as typeof level; catalog(true); };
       const possible = previewMail(level);
@@ -645,7 +661,9 @@ class YHWHSettings extends PluginSettingTab {
     const { containerEl: el, plugin: p } = this; el.empty();
     el.createEl('h2', { text: ui("yhwh") });
     const update = () => p.run(async () => { await p.save(); await p.go(p.folder); });
-    new Setting(el).setName('YHWH-ness').setDesc(ui("dawkins-plain-nietzsche-existential-yhwh-full-de"))
+    const mode = new Setting(el).setName('YHWH-ness');
+    if (p.samuelMode) mode.setDesc('Samuel mode is active in this sandboxed session.');
+    else mode.setDesc(ui("dawkins-plain-nietzsche-existential-yhwh-full-de"))
       .addDropdown(d => d.addOptions(Object.fromEntries(unlockedLevels(p.settings.edition.unlocked).map(level =>
         [level.energy, level.edition ? `${level.label} · ${level.edition}` : level.label])))
         .setValue(String(p.level().energy)).onChange(v => p.run(() => p.selectLevel(Number(v)))));

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { EventEmitter } = require('node:events');
 const { PassThrough, Writable } = require('node:stream');
-const { chat, characterPrompt } = require('../app/chat.cjs');
+const { chat, characterPrompt, guestChat } = require('../app/chat.cjs');
+const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 
 test('the agent takes its voice from the app, with Abraham and subdued modes', async () => {
   const prompt = await characterPrompt();
@@ -13,14 +14,23 @@ test('the agent takes its voice from the app, with Abraham and subdued modes', a
   assert.match(prompt, /operator/);
   assert.match(prompt, /Address the user as Abe/);
   assert.match(prompt, /George Carlin → Charlie or Charleen/);
-  await assert.rejects(characterPrompt(0), /available from Samuel onward/);
-  await assert.rejects(characterPrompt(50), /available from Samuel onward/);
-  assert.match(await characterPrompt(80), /Address the user as Dave/);
+  await assert.rejects(characterPrompt(0), /available in Genesis/);
+  await assert.rejects(characterPrompt(50), /available in Genesis/);
+  assert.match(await characterPrompt(140, true), /Address the user as Dave/);
   assert.match(await characterPrompt(120), /Address the user as Mo[\s\S]*LD and LM/);
   assert.match(await characterPrompt(140), /Address the user as Josh[\s\S]*XP, or IX[\s\S]*Jericho[\s\S]*Joshua son of Nun with Jesus[\s\S]*Rahab with Mary Magdalene/);
 });
 
-test('Samuel uses the read-only runner without an app-control mailbox', async () => {
+test('a sandboxed deployment forces Samuel, even when Yue is selected', async t => {
+  const previous = process.env.YHWH_SANDBOX;
+  process.env.YHWH_SANDBOX = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.YHWH_SANDBOX;
+    else process.env.YHWH_SANDBOX = previous;
+  });
+  const samuel = await isSamuelRuntime();
+  assert.equal(samuel, true);
+  let received;
   const spawn = (_command, args, options) => {
     assert.equal(args[args.indexOf('--sandbox') + 1], 'read-only');
     assert.equal(args.includes('--add-dir'), false);
@@ -30,21 +40,22 @@ test('Samuel uses the read-only runner without an app-control mailbox', async ()
     const child = new EventEmitter();
     child.kill = () => {};
     child.stdin = new Writable({
-      write(_chunk, _encoding, done) { done(); },
+      write(chunk, _encoding, done) { received = chunk.toString(); done(); },
       final(done) { fs.writeFile(output, 'Still in here, Dave.').then(() => { done(); child.emit('close', 0); }, done); },
     });
     return child;
   };
   const app = { configDirectory: '/tmp', dispatch: () => assert.fail('Samuel opened app-control') };
-  const reply = await chat({ directory: '/tmp', energy: 80, app, messages: [{ role: 'user', content: 'Are you there?' }] }, { spawn });
+  const reply = await chat({ directory: '/tmp', energy: 140, samuel, app, messages: [{ role: 'user', content: 'Are you there?' }] }, { spawn });
   assert.equal(reply, 'Still in here, Dave.');
+  assert.match(received, /Address the user as Dave/);
 });
 
-test('conversation uses stdin and a writable workspace, stages uploads and reports failures', async () => {
+test('a host conversation uses OS account permissions, stages uploads and reports failures', async () => {
   let temp, received;
   const spawn = (exe, args, options) => {
-    assert.equal(args[args.indexOf('--sandbox') + 1], 'workspace-write');
-    assert.ok(args.includes('--add-dir'));
+    assert.equal(args[args.indexOf('--sandbox') + 1], 'danger-full-access');
+    assert.equal(args.includes('--add-dir'), false);
     const image = args[args.indexOf('--image') + 1];
     assert.deepEqual(require('node:fs').readFileSync(image), Buffer.from('image'));
     assert.equal(options.env.YHWH_APP_CONTROL, require.resolve('../app/app-control.cjs'));
@@ -64,4 +75,9 @@ test('conversation uses stdin and a writable workspace, stages uploads and repor
   };
   await assert.rejects(chat({ directory:'/tmp', messages:[{ role:'user',content:'hello' }] }, { spawn: fail }), /agent runner is missing/);
   await assert.rejects(chat({ directory:'/tmp', messages:[{ role:'system',content:'bad' }] }), /Invalid conversation/);
+});
+
+test('guest help addresses Dave and uses only the guest path', () => {
+  assert.match(guestChat('/etc', [{ role: 'user', content: 'pwd' }]), /`\/etc`, Dave/);
+  assert.match(guestChat('/', [{ role: 'user', content: 'List files' }]), /`ls` in the guest terminal/);
 });

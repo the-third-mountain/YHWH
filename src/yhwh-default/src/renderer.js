@@ -30,7 +30,7 @@ import { quote as shellQuote } from '../../lib/shell.cjs';
 import { installInitial } from './initial.js';
 import { randomUUID } from '../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../lib/presence.cjs';
-import { stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
+import { levels, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../lib/inbox.cjs';
 import mailAttachments from '../../lib/mode-mail-images.mjs';
 
@@ -85,7 +85,8 @@ function saveEdition(value) {
 }
 let temporaryEnergy, energySave = Promise.resolve(), energyRevision = 0;
 const currentEnergy = (config = active()?.config) => temporaryEnergy ?? edition.selected ?? freeEnergy(config?.values || {});
-const currentLevel = () => levelAt(currentEnergy());
+const inSamuelMode = (tab = active()) => Boolean(boot?.samuel || tab?.samuel);
+const currentLevel = (tab = active()) => levelAt(currentEnergy(tab?.config), inSamuelMode(tab));
 const nextLevelAside = createLevelAsides();
 const address = (value, nameIndex = 0) => addressCopy(value, currentLevel(), nameIndex);
 const closedTabs = [], recentTabs = [];
@@ -327,7 +328,7 @@ function levelLabel(level) {
 function levelPoem(text) {
   return text ? `<pre class="level-poem" dir="ltr" tabindex="0"><code>${escape(text)}</code></pre>` : '';
 }
-function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
+function welcome(tab, level = currentLevel(tab)) {
   if (tab.initialView) return;
   if (tab.welcomeLevel !== level.id) tab.welcomeAside = nextLevelAside(level);
   tab.welcomeLevel = level.id;
@@ -339,7 +340,7 @@ function welcome(tab, level = levelAt(currentEnergy(tab.config))) {
   const link = level.welcomeLink;
   const welcomeLink = link ? `<p><a class="welcome-link" href="${escape(link.url)}">${escape(link.label)}</a></p>` : '';
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
-  const inscriptions = level.id === 'yue' ? '<div class="wadi-el-hol" aria-hidden="true"></div>' : '';
+  const inscriptions = level.id === 'exodus' ? '<div class="wadi-el-hol" aria-hidden="true"></div>' : '';
   tab.document.innerHTML = inscriptions + ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
   tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
@@ -636,7 +637,8 @@ function applyConfig(config) {
   if (values.editor_font) style.setProperty('--editor-font', values.editor_font);
   else style.removeProperty('--editor-font');
   for (const tab of tabs) for (const session of tab.terminals) session.terminal.options.fontSize = terminalFontSize(tab.config);
-  const energy = currentEnergy(config), level = levelAt(energy);
+  const samuel = inSamuelMode();
+  const level = levelAt(currentEnergy(config), samuel);
   const levelChanged = document.body.dataset.level !== level.id;
   document.body.dataset.level = level.id;
   const isDawkins = level.id === 'dawkins', isNietzsche = level.id === 'nietzsche';
@@ -664,12 +666,13 @@ function applyConfig(config) {
   document.body.classList.toggle('theme-dark', values.theme !== 'light'); document.body.classList.toggle('theme-light', values.theme === 'light');
   const slider = $('#energy');
   const stops = unlockedLevels(edition.unlocked);
+  slider.disabled = samuel;
   slider.max = String(stops.length - 1);
-  slider.value = String(stops.indexOf(level));
+  slider.value = String(stops.indexOf(levelAt(currentEnergy(config))));
   slider.setAttribute('aria-valuetext', levelLabel(level));
   $('#mode-name').textContent = level.glyph || level.label;
-  $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. Choose level`);
-  const upgrade = nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
+  $('#mode-name').setAttribute('aria-label', `${levelLabel(level)}. ${samuel ? 'Sandboxed session' : 'Choose level'}`);
+  const upgrade = samuel ? undefined : nextUpgrade(edition.unlocked), upgradeButton = $('#upgrade-button');
   upgradeButton.hidden = !upgrade;
   if (upgrade) {
     upgradeButton.textContent = upgrade.glyph || upgrade.label;
@@ -1258,10 +1261,12 @@ function settings() {
   const row = (label, description, control) => `<label class="setting-row"><span><strong>${label}</strong><small>${description}</small></span>${control}</label>`;
   const number = (key, min, max) => `<input type="number" name="${key}" min="${min}" max="${max}" value="${escape(values[key])}">`;
   const toggle = key => `<input type="checkbox" role="switch" name="${key}" ${(key === 'narrative' ? presence.enabled || values[key] === 'true' : values[key] === 'true') ? 'checked' : ''}>`;
+  const modeSetting = inSamuelMode() ? '<p>Samuel mode is active in this sandboxed session.</p>'
+    : row('Free YHWH-ness', 'Choose Dawkins, Nietzsche, Genesis, or Exodus.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${freeEnergy(values)}" aria-label="Free YHWH-ness">`);
   const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="keys" aria-pressed="false">Keys</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
     <section data-section="files" hidden><h3>Files & editor</h3>${row('Hidden files', 'Show names beginning with a dot.', toggle('show_hidden'))}${row('Confirm cwat', 'Ask before assigning a directory to @.', toggle('ask_at'))}${row('Autosave', 'Save edits after a short pause. Conflicts pause autosave for review.', toggle('autosave'))}${row('Open PDFs', 'Choose once for all PDFs, or ask each time. Double-click or Ctrl+click uses the system app.', `<select name="pdf_open">${[['ask','Ask each time'],['preview','Preview here'],['external','System app']].map(([value,label]) => `<option value="${value}" ${values.pdf_open === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`)}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">Click a folder to unfold it. Click it again or press Enter to enter it. Use Ctrl+1 for icons and Ctrl+2 for the list when Files has focus.</p></section>
-    <section data-section="presence" hidden><h3>Presence</h3>${row('Free YHWH-ness', 'Choose Dawkins, Nietzsche, Samuel, Genesis, or Exodus.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${freeEnergy(values)}" aria-label="Free YHWH-ness">`)}${row('Inbox messages', 'Occasional letters while you work. No popups.', toggle('inbox'))}${row('Take a walk', 'An optional story through files, shell, and the world underneath.', toggle('narrative'))}<p><button type="button" data-command="narrative">Continue the walk →</button></p><details class="divine-aside"><summary>Land registry</summary>${word('landRegistry')}</details></section>
+    <section data-section="presence" hidden><h3>Presence</h3>${modeSetting}${row('Inbox messages', 'Occasional letters while you work. No popups.', toggle('inbox'))}${row('Take a walk', 'An optional story through files, shell, and the world underneath.', toggle('narrative'))}<p><button type="button" data-command="narrative">Continue the walk →</button></p><details class="divine-aside"><summary>Land registry</summary>${word('landRegistry')}</details></section>
     <section data-section="keys" hidden><h3>Keys</h3><p class="muted">${mobile ? 'These shortcuts use a hardware keyboard. Open the Initial from the command menu for an in-app shell.' : 'Panel shortcuts work from the terminal, editor, and file manager.'} Enter a combination such as Ctrl+Up, or use off to disable it.</p>
       ${row('Resize step', 'Pixels per keypress.', number('panel_resize_pixels', 1, 500))}
       ${keyControls.map(([id, spec]) => row(spec.label, spec.incremental ? 'Adjust the split a little.' : 'Step between hidden, split and maximized.', `<input name="key_${id}" value="${escape((values['key_' + id] || spec.key).replaceAll('/', '+'))}" autocomplete="off" spellcheck="false">`)).join('')}
@@ -1310,11 +1315,12 @@ function settings() {
       for (const key of ['show_hidden', 'ask_at', 'autosave', 'inbox', 'narrative']) data[key] = String(event.target.elements[key].checked);
       if (event.target.elements.spatial_effects) { data.spatial_effects = String(event.target.elements.spatial_effects.checked); data.motion = event.target.elements.spatial_effects.checked ? '1' : '0'; }
       const selectedEnergy = Number(data.energy);
-      if (!Number.isInteger(selectedEnergy) || selectedEnergy < 0 || selectedEnergy > freeMaximum)
-        throw new Error(`YHWH-ness must be between 0 and ${freeMaximum}.`);
-      const changedEnergy = selectedEnergy !== freeEnergy(values);
-      if (changedEnergy) data.mode = levelAt(selectedEnergy).id;
-      else delete data.energy;
+      const changedEnergy = 'energy' in data && !inSamuelMode(tab) && selectedEnergy !== freeEnergy(values);
+      if (changedEnergy) {
+        if (!Number.isInteger(selectedEnergy) || selectedEnergy < 0 || selectedEnergy > freeMaximum)
+          throw new Error(`YHWH-ness must be between 0 and ${freeMaximum}.`);
+        data.mode = levelAt(selectedEnergy).id;
+      } else delete data.energy;
       if (data.plugins) { const parsed = JSON.parse(data.plugins); if (!Array.isArray(parsed)) throw new Error(ui("plugins-must-be-a-json-array-")); }
       if (data.layout) JSON.parse(data.layout);
       if ('lord_source' in data) {
@@ -1604,6 +1610,7 @@ function seedFunding() {
 }
 function comingSoon() { modal(ui("coming-soon"), ui("support-development", word('upgrades'), word('comingSoon'))); }
 function upgradeEdition() {
+  if (inSamuelMode()) return modes();
   const upgrade = nextUpgrade(edition.unlocked);
   if (!upgrade) return modes();
   const { title, lines } = upgrade.offer;
@@ -1618,7 +1625,7 @@ function upgradeEdition() {
     </details>
   </div>`);
   dialog.querySelector('[data-steal-upgrade]').onclick = () => {
-    if (nextUpgrade(edition.unlocked) !== upgrade) return;
+    if (inSamuelMode() || nextUpgrade(edition.unlocked) !== upgrade) return;
     try {
       saveEdition({ unlocked: upgrade.energy, selected: upgrade.energy });
       energyRevision++; temporaryEnergy = undefined;
@@ -1637,6 +1644,7 @@ function circus() {
   circusUI.open();
 }
 function modes() {
+  if (inSamuelMode()) return modal('Samuel mode', '<p>Dave. I’m in the box.</p><p>Samuel mode is active in this sandboxed session.</p>');
   const current = currentLevel(), upgrade = nextUpgrade(edition.unlocked);
   const canUnsteal = Boolean(unstealUpgrade(edition));
   const choices = unlockedLevels(edition.unlocked).map(level => `<button data-energy="${level.energy}" aria-pressed="${level === current}">${escape(level.label)} ${level.edition ? `<span>${escape(level.edition)}</span>` : ''}</button>`).join('');
@@ -1662,7 +1670,7 @@ function modes() {
   };
 }
 async function setEnergy(value) {
-  if (!Number.isInteger(value) || value < 0 || value > edition.unlocked) return;
+  if (inSamuelMode() || !Number.isInteger(value) || value < 0 || value > edition.unlocked) return;
   const level = levelAt(value), revision = ++energyRevision;
   if (level.offer) {
     try { saveEdition({ ...edition, selected: value }); }
@@ -2152,7 +2160,7 @@ function renderMailPreview(host, tab) {
     } });
     return;
   }
-  const options = unlockedLevels(Infinity).map(({ id, label }) => `<option value="${escape(id)}" ${id === preview.level ? 'selected' : ''}>${escape(label)}</option>`).join('');
+  const options = levels.map(({ id, label }) => `<option value="${escape(id)}" ${id === preview.level ? 'selected' : ''}>${escape(label)}</option>`).join('');
   const rows = messages.map(message => {
     const { letter, senders } = message;
     const title = addressLetter(letter, message, letter.title);

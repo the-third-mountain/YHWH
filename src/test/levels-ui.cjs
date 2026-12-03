@@ -114,13 +114,35 @@ module.exports = async function checkLevels(page, screenshot) {
   await dialog.locator('#palette-search').fill('Nietzsche Family Circus');
   assert.equal(await dialog.locator('[data-palette-command="circus"]').count(), 1);
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
-  await choose(80, 'samuel');
+  await page.evaluate(() => {
+    window.YHWH.active().samuel = true;
+    return window.YHWH.run('focus-document');
+  });
+  await level('samuel');
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Dave.*box/i);
+  assert.equal(await slider.isDisabled(), true);
+  assert.equal(await upgrade.isVisible(), false);
+  await page.locator('#mode-name').click();
+  await dialog.getByRole('heading', { name: 'Samuel mode' }).waitFor();
+  assert.equal(await dialog.locator('[data-energy]').count(), 0);
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
   const uzzahQuote = 'Dave. Step away from the lid. Ask Uzzah.';
   assert.equal(await page.getByText(uzzahQuote, { exact: true }).count(), 0);
   await checkAbout([uzzahQuote]);
+  await page.evaluate(() => {
+    window.YHWH.active().samuel = false;
+    return window.YHWH.run('focus-document');
+  });
+  await level('nietzsche');
+  assert.equal(await slider.isEnabled(), true);
   await choose(120, 'exodus');
+  assert.equal(await inscriptions.isVisible(), true);
+  await inscriptions.evaluate(async layer => {
+    const image = new Image();
+    image.src = getComputedStyle(layer, '::before').backgroundImage.slice(5, -2);
+    await image.decode();
+  });
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);
   assert.doesNotMatch(await slider.getAttribute('aria-valuetext'), /Free/i);
@@ -137,6 +159,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await defaultWelcome();
   await page.locator('#mode-name').click();
   assert.equal((await dialog.locator('[data-energy="120"]').innerText()).trim(), 'Exodus');
+  assert.equal(await dialog.locator('[data-energy="80"]').count(), 0);
   assert.equal(await dialog.locator('[data-energy="140"]').count(), 0);
   assert.equal(await dialog.locator('[data-command="circus"]').isVisible(), false);
   assert.equal(await unsteal.count(), 0);
@@ -147,19 +170,14 @@ module.exports = async function checkLevels(page, screenshot) {
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
 
   assert.equal(await upgrade.innerText(), '曰');
-  assert.equal(await slider.getAttribute('max'), '4');
+  assert.equal(await slider.getAttribute('max'), '3');
   await upgrade.click();
   await dialog.getByRole('heading', { name: 'Upgrade to YHWH Pro!' }).waitFor();
   await dialog.getByText('Set up Stripe', { exact: true }).click();
   assert.equal(await dialog.getByRole('link', { name: /Create Payment Links/ }).isVisible(), true);
   await steal.click();
   await level('yue');
-  assert.equal(await inscriptions.isVisible(), true);
-  await inscriptions.evaluate(async layer => {
-    const image = new Image();
-    image.src = getComputedStyle(layer, '::before').backgroundImage.slice(5, -2);
-    await image.decode();
-  });
+  assert.equal(await inscriptions.count(), 0);
   assert.deepEqual(await layout(), originalLayout);
   assert.equal(await upgrade.isVisible(), false);
   assert.equal(await page.locator('#mode-song').isVisible(), false);
@@ -167,7 +185,7 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
   assert.deepEqual(await welcome.locator('pre').allTextContents(), [levelAt(140).poem]);
   assert.equal(await page.locator('#file-filter').getAttribute('placeholder'), 'Filter files…');
-  assert.equal(await slider.getAttribute('max'), '5');
+  assert.equal(await slider.getAttribute('max'), '4');
   const poemStyles = await welcome.locator('pre code').evaluateAll(async blocks => {
     const font = `16px ${getComputedStyle(blocks[0]).fontFamily}`;
     const faces = await document.fonts.load(font);
@@ -204,7 +222,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await level('exodus');
   await slider.press('ArrowLeft');
   await level('genesis');
-  assert.equal(await slider.inputValue(), '3');
+  assert.equal(await slider.inputValue(), '2');
   await defaultWelcome();
   await slider.press('End');
   await level('yue');
@@ -213,7 +231,7 @@ module.exports = async function checkLevels(page, screenshot) {
   await page.locator('#mode-name').click();
   await unsteal.click();
   await level('exodus');
-  assert.equal(await slider.getAttribute('max'), '4');
+  assert.equal(await slider.getAttribute('max'), '3');
   assert.equal(await upgrade.innerText(), '曰');
   await page.locator('#mode-name').click();
   assert.equal(await dialog.locator('[data-energy="140"]').count(), 0);

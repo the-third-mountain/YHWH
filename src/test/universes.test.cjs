@@ -72,6 +72,7 @@ test('native Go uses system chroot and preserves the guest argument vector', { s
   }
   assert.equal(guest.native, true);
   assert.equal(guest.cwd, root);
+  assert.ok(guest.args.includes('YHWH_SANDBOX=1'));
   assert.equal(path.basename(guest.program), process.getuid() === 0 ? 'env' : 'sudo');
   assert.equal(path.basename(guest.args.at(-argv.length - 3)), 'chroot');
   assert.deepEqual(guest.args.slice(-argv.length - 2), ['--', root, ...argv]);
@@ -115,6 +116,8 @@ printf "printf unsafe > profile-ran\\n" > "$root/.yhwh/etc/profile"`);
     assert.deepEqual(guest.args.slice(-11), ['--tmpfs', '/mnt/host', '--ro-bind', path.join(base, 'bin'), '/mnt/host/bin',
       '--bind', path.join(root, 'sub'), '/mnt/host/sub', '--', '/bin/sh', '-i']);
     assert.equal(guest.cwd, root);
+    const marker = guest.args.indexOf('YHWH_SANDBOX');
+    assert.deepEqual(guest.args.slice(marker - 1, marker + 2), ['--setenv', 'YHWH_SANDBOX', '1']);
   } catch (error) {
     if (!error.message.startsWith('Install bwrap')) throw error;
     t.diagnostic('Bubblewrap unavailable for mount-plan assertion');

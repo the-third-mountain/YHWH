@@ -3,11 +3,32 @@
   zoom: var(--mobile-zoom, 1);
   --mobile-layout-width: calc(100vw / var(--mobile-zoom, 1));
   --mobile-layout-height: calc(var(--mobile-height, 100dvh) / var(--mobile-zoom, 1));
+  --mobile-nav-height: 56px;
 }
-body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); -webkit-tap-highlight-color: transparent; }
+body.is-mobile {
+  --background-primary: var(--write-paper);
+  --background-secondary: var(--write-toolbar);
+  --background-modifier-border: var(--write-line);
+  --text-normal: var(--write-ink);
+  --text-muted: var(--write-muted);
+  --text-accent: var(--write-link);
+  --interactive-accent: var(--write-match);
+  --panel: var(--write-paper);
+  --rail: var(--write-toolbar);
+  --faint: var(--write-muted);
+  --purple-bg: var(--write-match);
+  --active-line: var(--write-active);
+  --green: var(--write-green);
+  --gold: var(--write-yellow);
+  --danger: var(--write-red);
+  color-scheme: var(--editor-color-scheme);
+  height: var(--mobile-layout-height);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
+}
 .is-mobile button { min-height: 44px; touch-action: manipulation; }
 .is-mobile input, .is-mobile select, .is-mobile textarea { font-size: max(16px, 1rem); }
-.is-mobile .titlebar { padding: 0 12px; gap: 8px; }
+.is-mobile .titlebar { padding: 0 14px; gap: 8px; background: var(--sidebar); }
 .is-mobile .titlebar .window-title, .is-mobile .titlebar [data-command="help"] { display: none; }
 .is-mobile .titlebar .brand { margin-right: auto; min-width: 0; }
 .is-mobile .titlebar .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -19,7 +40,12 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 @media (max-width: 700px) {
   .is-mobile .titlebar { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: 0; }
   .is-mobile .titlebar .brand { --shan-san-width: 34px; }
-  .is-mobile .titlebar .personality { order: 1; width: 100%; justify-content: center; }
+  .is-mobile .titlebar .personality {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    border-top: 1px solid var(--write-line);
+  }
   .is-mobile .personality input { width: clamp(65px, 25vw, 152px); }
 }
 @media (max-width: 480px) {
@@ -27,22 +53,84 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 }
 .is-mobile .ribbon, .is-mobile .statusbar, .is-mobile .resize-handle, .is-mobile .terminal-panel { display: none !important; }
 .is-mobile .tab-strip { padding-left: 8px; }
-.is-mobile #mobile-nav, .is-mobile #mobile-editor-toolbar { flex-shrink: 0; display: flex; align-items: center; background: var(--sidebar); border-top: 1px solid var(--line); }
-.is-mobile #mobile-nav { justify-content: space-around; padding-bottom: env(safe-area-inset-bottom); }
-#mobile-nav button { display: flex; flex-direction: column; align-items: center; min-width: 44px; font-size: 23px; padding: 4px 5px; color: var(--purple); }
-#mobile-nav small { font-size: 11px; color: var(--muted); }
-#mobile-tab-count { border: 1px solid var(--muted); border-radius: 5px; font: 16px/23px system-ui; min-width: 25px; }
+.is-mobile #mobile-nav, .is-mobile #mobile-editor-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  background: var(--sidebar);
+  border-top: 1px solid var(--write-line);
+}
+.is-mobile #mobile-nav {
+  justify-content: space-around;
+  min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+}
+#mobile-nav button {
+  display: flex;
+  flex: 0 1 66px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+#mobile-nav button:is([aria-expanded='true'], :focus-visible) {
+  background: var(--write-match);
+  color: var(--write-link);
+}
+#mobile-nav small { font: 500 11px/1.15 system-ui, sans-serif; color: inherit; }
+.mobile-nav-icon { display: grid; place-items: center; min-width: 26px; height: 24px; }
+.mobile-nav-icon .file-control-icon { width: 21px; height: 21px; }
+.mobile-nav-icon.shell-icon { font: 600 16px/1 ui-monospace, monospace; }
+#mobile-nav [data-command='mobile-create'] .mobile-nav-icon {
+  width: 36px;
+  border-radius: 8px;
+  background: var(--write-match);
+  color: var(--write-link);
+}
+#mobile-tab-count {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding-inline: 3px;
+  font: 550 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 #mobile-editor-toolbar { justify-content: space-between; min-height: 44px; }
 #mobile-editor-toolbar button { min-width: 44px; }
+.is-mobile.keyboard-open { --mobile-nav-height: 0px; }
 .keyboard-open #mobile-nav { display: none !important; }
 .keyboard-open #mobile-editor-toolbar { padding-bottom: env(safe-area-inset-bottom); }
-#mobile-drawer-backdrop { position: fixed; inset: 0; z-index: 19; background: #0008; border-radius: 0; }
-.is-mobile #navigation-area:not([hidden]) { position: fixed; top: env(safe-area-inset-top); bottom: calc(58px + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); width: min(var(--mobile-layout-width), var(--drawer-width, min(calc(var(--mobile-layout-width) * .86), 360px))); z-index: 20; border-right: 1px solid var(--line); box-shadow: 10px 0 30px #0004; }
+#mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0 0 calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  z-index: 19;
+  background: #151a1c86;
+  border-radius: 0;
+}
+.is-mobile #navigation-area:not([hidden]) {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+  left: env(safe-area-inset-left);
+  width: min(var(--mobile-layout-width), var(--drawer-width, min(calc(var(--mobile-layout-width) * .86), 360px)));
+  z-index: 20;
+  border-right: 1px solid var(--write-line);
+  box-shadow: 8px 0 28px #151a1c4d;
+}
 .is-mobile #workspace[data-expanded='files'] #navigation-area:not([hidden]) { width: 100%; }
-.is-mobile .file-row { min-height: 44px; }
+.is-mobile .file-row { min-height: 44px; border-radius: 8px; }
 .is-mobile .file-manager [data-file-icon] { width: 44px; }
-.is-mobile .file-manager .pane-header { height: 48px; min-height: 48px; }
+.is-mobile .file-manager .pane-header {
+  height: 52px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--write-line);
+}
 .is-mobile #location { min-height: 44px; }
+.is-mobile #file-filter { background: var(--panel); }
+.is-mobile #file-list { padding-top: 5px; }
 .is-mobile dialog { max-width: min(var(--mobile-layout-width) - 16px, 780px); max-height: calc(var(--mobile-layout-height) - env(safe-area-inset-top) - 24px); overflow: auto; overscroll-behavior: contain; }
 .is-mobile dialog::backdrop { background: #0008; }
 #mobile-dialog { width: min(var(--mobile-layout-width) - 16px, 560px); padding: 16px; }
@@ -61,14 +149,16 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .is-mobile .document-title { padding: 16px 16px 8px; }
 .is-mobile #file-title { font-size: 24px; }
 .is-mobile .document { --document-toolbar-height: 44px; }
-.is-mobile .document-toolbar { padding: 0 8px; }
+.is-mobile .document-toolbar {
+  padding: 0 8px;
+  background: var(--sidebar);
+  border-bottom-color: var(--write-line);
+}
 .is-mobile .document-toolbar > div { gap: 0; }
 .is-mobile #mode-song { width: 44px; }
 .is-mobile .cm-scroller { overscroll-behavior: contain; }
 .is-mobile .reading-view { padding: 16px; }
 .is-mobile .welcome { padding: 24px 20px; overflow: auto; max-height: 100%; }
-.is-mobile .settings-layout { grid-template-columns: 1fr; }
-.is-mobile .settings-layout > nav { display: flex; flex-direction: row; overflow-x: auto; border-right: 0; }
 .is-mobile .setting-row { flex-wrap: wrap; gap: 12px; }
 .is-mobile .verse-block .verse-original, .is-mobile .verse-block .verse-english { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 799px) {
@@ -77,18 +167,45 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
   .is-mobile .verse-block .verse-columns { grid-template-columns: 1fr; }
   .is-mobile .verse-navigation { flex-wrap: wrap; }
   .is-mobile .dialog-actions { flex-wrap: wrap; }
+  .is-mobile .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .is-mobile .settings-layout > nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 0 0 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--write-line);
+  }
+  .is-mobile .settings-layout > nav > button { flex: none; white-space: nowrap; }
+  .is-mobile #mobile-dialog:not(:has(form)) {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: min(var(--mobile-layout-width), 560px);
+    max-width: 100%;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
 }
 @media (min-width: 800px) {
   .is-mobile #navigation-area:not([hidden]) { position: relative; top: auto; bottom: auto; left: auto; width: var(--sidebar-width); box-shadow: none; }
   .is-mobile #mobile-drawer-backdrop { display: none; }
   .is-mobile #mobile-nav { justify-content: center; gap: 32px; }
 }
-/* Sheets keep the established theme, with clearer groups and generous touch targets. */
-.is-mobile dialog { border-radius: 22px; border-color: var(--line); box-shadow: 0 24px 80px #0008; }
-.is-mobile dialog::backdrop { backdrop-filter: blur(4px); }
-#mobile-dialog { background: var(--sidebar); padding: 22px; }
-#mobile-dialog > header { padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-.mobile-sheet-content > button, .mobile-picker-list > button { padding: 14px; border-radius: 12px; margin-bottom: 4px; }
+.is-mobile dialog {
+  border-radius: 18px;
+  border-color: var(--write-line);
+  box-shadow: 0 18px 56px #151a1c66;
+}
+#mobile-dialog { background: var(--sidebar); padding: 16px; }
+#mobile-dialog > header { padding-bottom: 8px; border-bottom: 1px solid var(--write-line); margin-bottom: 8px; }
+.mobile-sheet-content { gap: 4px; }
+.mobile-sheet-content > button, .mobile-picker-list > button {
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: transparent;
+}
+.mobile-sheet-content > button:is(:hover, :focus-visible),
+.mobile-picker-list > button:is(:hover, :focus-visible) { background: var(--write-match); }
 .mobile-sheet-content form label { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .is-mobile #merch-shortcut button { min-width: 44px; }
 .mobile-sheet-content p { line-height: 1.65; color: var(--muted); font-size: 14px; }
@@ -100,17 +217,13 @@ body.is-mobile { height: var(--mobile-layout-height); padding-top: env(safe-area
 .mobile-connect-steps li { padding: 12px 0 18px 4px; border-bottom: 1px solid var(--line); }
 .mobile-connect-steps button { display: block; width: 100%; text-align: left; background: var(--panel); color: var(--purple); border-radius: 10px; margin: 6px 0; padding: 10px; }
 
-.mobile-connection-state { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-.mobile-connect-hero > span { display: block; color: var(--purple); font-size: 48px; }
-.mobile-connection-state { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-
 .is-mobile .file-row { touch-action: pan-y; }
 .is-mobile .file-row [data-row-menu] {
   display: grid; place-items: center; min-width: 44px; min-height: 44px;
   padding: 0; flex-shrink: 0; color: var(--muted);
 }
 .mobile-editor-tools { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.mobile-editor-tools > button { flex: 1 0 auto; min-width: 38px; padding-inline: 6px; }
+.mobile-editor-tools > button { flex: 1 0 auto; min-width: 44px; padding-inline: 6px; }
 .is-mobile[data-editing-text] #mobile-editor-toolbar { background: var(--write-toolbar); color: var(--write-ink); border-color: var(--write-line); }
 .is-mobile #language-controls { margin-inline-end: 6px; }
 .is-mobile #language-controls :is(select, button) { min-height: 44px; }

@@ -11,7 +11,8 @@ const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, 
 const keys = require('../../lib/keys.cjs');
 const { freeEnergy, levelAt } = require('../../lib/levels.cjs');
 const { mail } = require('./mail.cjs');
-const { chat } = require('./chat.cjs');
+const { chat, guestChat } = require('./chat.cjs');
+const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { publish } = require('../../lib/prompt-cli.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
 const paths = require('../../lib/paths.cjs');
@@ -30,7 +31,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   const { handle, send, shell, clipboard } = platform;
   const configOptions = three ? { variant: 'three' } : {};
   const verses = require('../../lib/verses.cjs').createVerseStore({ stateDirectory: profile });
-  let host, loaded = false, quitting = false;
+  let host, samuel = false, loaded = false, quitting = false;
   const focuses = new Map();
   const terminals = new Map();
   const pendingOpens = [];
@@ -174,7 +175,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     }
     const config = await configFor(focus.guest ? userDirectory() : directory);
     return { worldRoot: focus.worldRoot || null, worldName: focus.worldName || null,
-      guestMode: focus.guest ? (focus.guest.native ? 'native' : 'bubblewrap') : null,
+      samuel: samuel || Boolean(focus.guest), guestMode: focus.guest ? (focus.guest.native ? 'native' : 'bubblewrap') : null,
       systemRoot: focus.guest?.cwd || path.parse(directory).root, cwd: directory, entries: await worlds.list({ ...focus, cwd: directory }, config.values.show_hidden === 'true'), config };
   }
 
@@ -329,6 +330,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   }
 
   async function start(argv, cwd) {
+    samuel = await isSamuelRuntime();
     await fs.mkdir(profile, { recursive: true });
     await Promise.all(['bin', 'lib', 'etc'].map(name => fs.mkdir(path.join(userDirectory(), name), { recursive: true })));
     if (process.platform !== 'win32') await initPrefix(userPrefix()).catch(error => process.stderr.write(`yhwh: ${error.message}\n`));
@@ -365,7 +367,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('bootstrap', async () => {
       loaded = true;
-      return { root, interface: interfaceName, effectsURL: three ? pathToFileURL(require('../../lib/paths.cjs').output('three/renderer.js')).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance };
+      return { root, interface: interfaceName, samuel, effectsURL: three ? pathToFileURL(require('../../lib/paths.cjs').output('three/renderer.js')).href : null, initial, defaultDirectory: configured, pending: pendingOpens.splice(0), words: JSON.parse(await fs.readFile(require('../../lib/paths.cjs').etc('default', 'words.json'), 'utf8')), home: os.homedir(), platform: process.platform, terminalAppearance };
     });
     handle('exodus:first-root', () => firstRoot(userDirectory(), url => shell.openExternal(url)));
     handle('shell:covenant', () => require('../../lib/cvnt.cjs').open());
@@ -512,7 +514,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     handle('verse:random', () => verses.random('Genesis'));
     handle('verse:commentary', (id, text) => verses.saveCommentary(id, text));
     handle('navigate', navigate);
-    handle('list', async id => { const focus = focuses.get(id); if (!focus) throw new Error(ui("closed-tab-")); const config = await configFor(focus.guest ? userDirectory() : focus.cwd); return { cwd: focus.cwd, entries: await worlds.list(focus, config.values.show_hidden === 'true'), config }; });
+    handle('list', async id => { const focus = focuses.get(id); if (!focus) throw new Error(ui("closed-tab-")); const config = await configFor(focus.guest ? userDirectory() : focus.cwd); return { cwd: focus.cwd, samuel: samuel || Boolean(focus.guest), entries: await worlds.list(focus, config.values.show_hidden === 'true'), config }; });
     handle('directory:list', async (id, directory) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
       const cwd = worlds.directory(focus, directory);
@@ -520,8 +522,16 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       return worlds.list({ ...focus, cwd }, config.values.show_hidden === 'true');
     });
     handle('chat', async (tabId, thread, messages, attachments, selectedEnergy) => {
-      if (!focuses.has(tabId)) throw new Error('Closed tab.');
+      const tabFocus = focuses.get(tabId);
+      if (!tabFocus) throw new Error('Closed tab.');
       if (!thread || !/^[a-f\d-]{36}$/.test(thread.id) || typeof thread.directory !== 'string' || !path.isAbsolute(thread.directory)) throw new Error('Invalid conversation directory.');
+      if (tabFocus.guest) {
+        const directory = path.resolve(thread.directory);
+        if (worlds.directory(tabFocus, directory) !== directory) throw new Error('Start a conversation inside this guest.');
+        const guestDirectory = '/' + path.relative(tabFocus.guest.cwd, await worlds.physical(tabFocus, directory));
+        return { answer: guestChat(guestDirectory, messages, attachments) };
+      }
+      if (thread.guestRoot) throw new Error('Open this conversation in its guest tab.');
       if (conversations.has(thread.id)) throw new Error('Already waiting for a reply.');
       const controller = new AbortController();
       conversations.set(thread.id, controller);
@@ -536,16 +546,16 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
         const config = await configFor(focus.cwd);
         const energy = Number.isInteger(selectedEnergy) && selectedEnergy >= 0 && selectedEnergy <= levelAt(Infinity).energy
           ? selectedEnergy : freeEnergy(config.values);
-        const runtime = await shellState(focuses.get(tabId));
+        const runtime = await shellState(tabFocus);
         const commandPrefix = process.platform !== 'win32' ? await fs.realpath(userPrefix()).catch(() => undefined) : undefined;
         const environment = { ...config.environment, YHWH_TAB: tabId, YHWH_INTERFACE: interfaceName, YHWH_USER_PREFIX: commandPrefix,
           PATH: [path.join(paths.root, 'bin'), liveSearchPath(runtime, config.environment.PATH || process.env.PATH),
             commandPrefix && path.join(commandPrefix, 'bin')].filter(Boolean).join(path.delimiter) };
         const app = { configDirectory: await fs.realpath(userDirectory()), commandPrefix, environment,
           dispatch: (action, args) => agentAction(focus, tabId, directory, action, args) };
-        const answer = await chat({ directory, energy, messages, attachments, app }, { signal: controller.signal });
+        const answer = await chat({ directory, energy, samuel, messages, attachments, app }, { signal: controller.signal });
         const prompt = messages.at(-1).content;
-        if (!prompt.trim() || process.platform === 'win32') return { answer };
+        if (samuel || !prompt.trim() || process.platform === 'win32') return { answer };
         try {
           const current = await shellState(focuses.get(tabId));
           const command = await publish(prompt, { cwd: directory, names: current.slice(6),

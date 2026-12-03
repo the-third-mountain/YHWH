@@ -290,6 +290,18 @@ class YhwhTTYTests(unittest.TestCase):
         locked.wait_for(lambda lines: any("Upgrade to YHWH Pro" in line for line in lines)
                         and not any("Exodus · Free" in line for line in lines))
 
+    def test_samuel_uses_dave_and_preserves_the_host_profile(self):
+        source = REPO / "etc/default/levels.json"
+        put(self.data / "etc/default/levels.json", source.read_text())
+        profile = Path(self.env["SHADDAI_PREFIX"]) / "var/edition.json"
+        saved = '{"selected":140,"unlocked":140}\n'
+        put(profile, saved)
+        self.env["YHWH_SANDBOX"] = "1"
+        tty = self.launch()
+        self.command(tty, "YHWH-ness")
+        tty.shows("Dave. I’m in the box.")
+        self.assertEqual(profile.read_text(), saved)
+
     def test_shared_config_key_exec_world_overlay_books_email_and_fonts(self):
         put(self.user / "rc", '/\n    terminal=false\n    show_hidden=false\n')
         put(self.user / "etc/profile", "export FROM_PROFILE=shared-profile\n")

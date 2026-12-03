@@ -147,7 +147,7 @@ export class Navigator extends ItemView {
     el.empty();
     const controls = p.heading(el, ui("files"));
     const level = p.level();
-    if (level.id === 'yue' && !el.style.getPropertyValue('--yhwh-background')) {
+    if (level.id === 'exodus' && !el.style.getPropertyValue('--yhwh-background')) {
       const inscriptions = el.createDiv({ cls: 'wadi-el-hol', attr: { 'aria-hidden': 'true' } });
       inscriptions.style.setProperty('--wadi-image', `url("${mailImages['getting-root-wadi-el-hol-inscription-tracings.jpg']}")`);
     }
@@ -463,7 +463,7 @@ export class ConsoleView extends ItemView {
     } else if (command === 'mode') {
       arity(1);
       const amount = themeEnergy(args[0]);
-      if (amount === undefined) throw new Error('Choose Dawkins, Nietzsche, Samuel, Genesis, or Exodus.');
+      if (amount === undefined) throw new Error('Choose Dawkins, Nietzsche, Genesis, or Exodus.');
       await p.selectLevel(amount);
       this.write(ui("current-mode-folder-configuration-may-override-t", p.level().id));
     } else if (command === 'three') { arity(0); await p.show(ATLAS); }

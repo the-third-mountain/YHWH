@@ -94,14 +94,16 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
   toggle.onclick = () => toggleHistory(history.hidden);
 
   const conversationRoot = tab => tab.worldName === 'folder' ? null : tab.worldRoot || null;
+  const guestRoot = tab => tab.guestMode ? tab.systemRoot : null;
+  const conversationPath = thread => thread.guestRoot ? thread.directory.slice(thread.guestRoot.length) || '/' : thread.directory;
   function makeThread(tab) {
-    return { id: randomUUID(), directory: tab.cwd, worldRoot: conversationRoot(tab), messages: [], files: [], draft: '' };
+    return { id: randomUUID(), directory: tab.cwd, worldRoot: conversationRoot(tab), guestRoot: guestRoot(tab), messages: [], files: [], draft: '' };
   }
   function current() {
     const tab = active();
     if (!tab) return;
     if (!tab.chatThread) {
-      const previous = [...threads.values()].filter(thread => thread.directory === tab.cwd && thread.worldRoot === conversationRoot(tab))
+      const previous = [...threads.values()].filter(thread => thread.directory === tab.cwd && thread.worldRoot === conversationRoot(tab) && (thread.guestRoot || null) === guestRoot(tab))
         .sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
       tab.chatThread = previous || makeThread(tab);
     }
@@ -157,7 +159,7 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
   }
   query('[data-new-chat]').onclick = () => select(makeThread(active()));
   function renderHistory(thread) {
-    const rows = [...threads.values()].filter(item => item.messages.length || item.draft || item.files.length)
+    const rows = [...threads.values()].filter(item => (item.guestRoot || null) === (thread.guestRoot || null) && (item.messages.length || item.draft || item.files.length))
       .sort((a, b) => b.updated - a.updated);
     history.replaceChildren();
     if (!rows.length) {
@@ -166,7 +168,7 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
     }
     for (const row of rows) {
       const button = document.createElement('button');
-      button.type = 'button'; button.textContent = title(row); button.title = row.directory;
+      button.type = 'button'; button.textContent = title(row); button.title = conversationPath(row);
       if (row === thread) button.setAttribute('aria-current', 'true');
       button.onclick = () => select(row);
       history.append(button);
@@ -205,8 +207,13 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
     if (!thread) return;
     query('[data-chat-title]').textContent = title(thread);
     const location = query('[data-chat-directory]');
-    location.textContent = thread.directory;
-    location.title = mobile ? thread.directory : 'YHWH can edit this workspace, the app and its configuration.';
+    location.textContent = conversationPath(thread);
+    location.title = mobile ? thread.directory : thread.guestRoot ? 'Samuel offers text guidance for this guest.'
+      : level().id === 'samuel' ? 'YHWH uses a read-only sandbox.' : 'YHWH uses your account’s operating system permissions.';
+    if (attach) {
+      attach.hidden = Boolean(thread.guestRoot);
+      query('#chat-hint').textContent = thread.guestRoot ? 'Guest shell help' : 'Enter to send · Shift+Enter for a new line';
+    }
     renderHistory(thread);
     renderForm(thread);
     const wasNearEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 36;
@@ -270,7 +277,7 @@ export function mountChat(element, { active, address, level, energy, mobile, cal
     picker.onchange = async () => {
       const thread = current(), files = [...picker.files];
       picker.value = '';
-      if (!files.length || pending.has(thread.id)) return;
+      if (thread.guestRoot || !files.length || pending.has(thread.id)) return;
       const total = [...thread.files.map(file => file.blob), ...files].reduce((size, file) => size + file.size, 0);
       if (thread.files.length + files.length > limits.maxAttachments || total > limits.maxAttachmentBytes) {
         errors.set(thread.id, 'Attach up to eight files totaling 20 MiB per message.');

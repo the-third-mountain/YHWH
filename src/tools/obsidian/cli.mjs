@@ -113,7 +113,7 @@ async function exportSupport(destination) {
     await copyFile(join(system, 'share/yhwh/verses', file), join(destination, 'etc/verses', file));
   await mkdir(join(destination,'lib'),{recursive:true});
   for (const file of ['text.cjs', 'text.d.cts', 'levels.cjs', 'levels.d.cts', 'circus.cjs', 'circus.d.cts', 'universe-seeds.cjs', 'universe-seeds.d.cts',
-    'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.mjs', 'mode-mail-images.d.mts', 'cvnt.cjs', 'executable.cjs',
+    'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.mjs', 'mode-mail-images.d.mts', 'cvnt.cjs', 'executable.cjs', 'runtime-mode.cjs',
     'verse-display.cjs', 'verse-display.d.cts', 'verse-reference.cjs']) {
     const source = await readFile(join(system, 'src/lib', file), 'utf8');
     await writeFile(join(destination, 'lib', file), source.replaceAll('../../etc/', '../etc/')

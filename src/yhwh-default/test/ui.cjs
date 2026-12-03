@@ -67,7 +67,7 @@ process.stdin.on('end', () => {
   const last = JSON.parse(transcript).at(-1).content;
   if (last === 'FAIL_CHAT_TEST') { process.exitCode = 1; return; }
   const args = process.argv.slice(2);
-  if (!input.includes('You are YHWH') || !args.includes('workspace-write')) { process.exitCode = 2; return; }
+  if (!input.includes('You are YHWH') || !args.includes('danger-full-access')) { process.exitCode = 2; return; }
   let reply = 'I came down. The files are here.';
   if (last.startsWith('APP_ACTION_TEST')) {
     const [file] = JSON.parse(uploads);
@@ -823,7 +823,7 @@ process.stdin.on('end', () => {
     await launch();
     assert.equal(await page.locator('body').getAttribute('data-level'), 'exodus');
     assert.equal(await page.locator('#upgrade-button').innerText(), '曰');
-    console.log('✓ all six levels, Stripe guide, reversible preview upgrades, keyboard slider, open document and persisted preview state');
+    console.log('✓ free levels, Samuel runtime, the Exodus background, reversible upgrades, keyboard slider, open document and persistence');
     await app.evaluate(({ shell }) => { globalThis.openedLinks = []; shell.openExternal = async url => { globalThis.openedLinks.push(url); }; });
     await require('../../test/merch-ui.cjs')(page, {
       opened: () => app.evaluate(() => globalThis.openedLinks),

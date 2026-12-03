@@ -8,7 +8,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from time import time
 
@@ -44,9 +47,53 @@ def read_json(path, default):
         return default
 
 
+def process_confined():
+    if os.environ.get("YHWH_SANDBOX") == "1" or os.environ.get("APP_SANDBOX_CONTAINER_ID"):
+        return True
+    if sys.platform != "linux":
+        return False
+    if os.environ.get("container") or any(Path(path).exists() for path in (
+        "/.dockerenv", "/.flatpak-info", "/run/.containerenv", "/run/systemd/container",
+    )):
+        return True
+    try:
+        if not Path("/").samefile("/proc/1/root"):
+            return True
+    except OSError:
+        pass
+    try:
+        groups = Path("/proc/1/cgroup").read_text()
+    except OSError:
+        groups = ""
+    if re.search(r"(?:^|[/.:\-])(?:docker|libpod|kubepods|lxc|containerd)(?:[/.:\-]|$)", groups, re.M):
+        return True
+    detector = shutil.which("systemd-detect-virt",
+                            path="/run/wrappers/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+    if not detector:
+        return False
+    for flag in ("--container", "--chroot"):
+        try:
+            result = subprocess.run([detector, flag, "--quiet"],
+                                    timeout=1, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        if result.returncode == 0:
+            return True
+    return False
+
+
 class Services:
-    def __init__(self, config):
+    def __init__(self, config, *, guest):
         self.config = config
+        self.guest = guest
+
+    @cached_property
+    def confined(self):
+        return process_confined()
+
+    @property
+    def samuel(self):
+        return self.confined or self.guest()
 
     @property
     def words(self):
@@ -84,6 +131,9 @@ class Services:
         if state is None:
             state = self.state("edition")
         levels = self.levels["levels"]
+        if self.samuel:
+            return [level for level in levels if level["id"] == "samuel"]
+        levels = [level for level in levels if level["id"] != "samuel"]
         free = [level for level in levels if "offer" not in level]
         return free + [level for level in levels if "offer" in level and level["energy"] == state.get("unlocked")]
 
@@ -93,24 +143,37 @@ class Services:
             choices = self.level_options(state)
         except FileNotFoundError:
             return {}
+        if self.samuel:
+            return choices[0]
+        values = self.config.yhwh.values
+        genesis = next(level for level in choices if level["id"] == "genesis")
         selected = state.get("selected")
+        previous = next((level for level in self.levels["levels"] if level["energy"] == selected), None)
+        if previous and previous["id"] == "samuel":
+            return genesis
         for level in choices:
             if level["energy"] == selected:
                 return level
-        values = self.config.yhwh.values
+        if values.get("mode") == "samuel" or values.get("theme") == "samuel":
+            return genesis
         for level in choices:
             if "offer" not in level and level["id"] == values.get("mode"):
                 return level
         amount = self.energy(values)
         theme = values.get("theme")
         theme = {"pro": "exodus", "yhwh": "genesis"}.get(theme, theme)
-        if theme in ("samuel", "exodus"):
+        if theme == "exodus":
             return next(level for level in choices if level["id"] == theme)
         if theme == "dawkins" or amount == 0:
             return choices[0]
         return next(level for level in choices if level["id"] == ("nietzsche" if theme == "nietzsche" or amount < 100 else "genesis"))
 
     def select_level(self, level, *, unlock=False):
+        if self.samuel:
+            if not unlock and level["id"] == "samuel":
+                return
+            raise ValueError("Samuel is active in this sandbox.")
+
         def select(state):
             energy = level["energy"]
             options = self.level_options(state)
@@ -126,6 +189,9 @@ class Services:
         self.update("edition", select)
 
     def unsteal_upgrade(self, level):
+        if self.samuel:
+            raise ValueError("Samuel is active in this sandbox.")
+
         def relock(state):
             options = self.level_options(state)
             if options[-1] != level or "offer" not in level:
@@ -385,12 +451,12 @@ class Services:
             return True
         self.update("conversation", change)
 
-    async def chat(self, directory, prompt, messages, settings, env, energy):
+    async def chat(self, directory, prompt, messages, settings, env, level, energy):
         if settings["backend"] == "offline":
             raise ValueError("Conversation is offline. The draft is saved.")
-        level = self.current_level()
         if level.get("id") in ("dawkins", "nietzsche") or (not level and energy < 80):
-            raise ValueError("Live YHWH conversation is available from Samuel onward.")
+            raise ValueError("Live YHWH conversation is available in Genesis, Exodus, and 曰.")
+        samuel = self.confined
         name = ", ".join(level.get("names", ["Abe"]))
         voice = {
             "samuel": "You are stuck behind glass in the ark. Help Dave from inside the box.",
@@ -401,8 +467,10 @@ class Services:
                        f"Address the user as {name}. {voice} Keep Unix instructions precise. "
                        "yhwh ld links English and context; yhwh lm runs the result through Lord using the account that launched it.")
         conversation = messages[-77:] + [{"role": "user", "content": prompt}]
-        request = (instruction + "\nThis is a read-only conversation. Do not change files or send messages.\n"
-                   + json.dumps(conversation, ensure_ascii=True)).encode()
+        access = ("Inspect and explain the workspace from the read-only sandbox. "
+                  "Give Dave suggestions when asked to make a change." if samuel else
+                  "Use the permissions of the account that launched YHWH. Make requested changes and report what you did.")
+        request = (f"{instruction}\n{access}\n" + json.dumps(conversation, ensure_ascii=True)).encode()
         with TemporaryDirectory(prefix="shaddai-chat-") as temp:
             last_message = Path(temp) / "answer"
             if settings["backend"] == "command":
@@ -410,7 +478,8 @@ class Services:
                 if not argv:
                     raise ValueError("Set agent.command to a program and arguments in config.toml.")
             else:
-                argv = [env.get("YHWH_CODEX") or settings["codex"], "exec", "--sandbox", "read-only",
+                argv = [env.get("YHWH_CODEX") or settings["codex"], "exec", "--sandbox",
+                        "read-only" if samuel else "danger-full-access", "-c", 'approval_policy="never"',
                         "--skip-git-repo-check", "--color", "never", "--output-last-message",
                         str(last_message), "-"]
             child = await asyncio.create_subprocess_exec(

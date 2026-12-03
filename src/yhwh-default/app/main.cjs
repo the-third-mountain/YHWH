@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard } = require(
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const paths = require('../../lib/paths.cjs');
-const { freeMaximum, unlockedLevels, songEmbedURL } = require('../../lib/levels.cjs');
+const { levels, songEmbedURL } = require('../../lib/levels.cjs');
 const ui = require('../../lib/text.cjs').text(require('../../../etc/default/text-main.json'));
 const { userDirectory } = require('./config.cjs');
 const createSession = require('./session.cjs');
@@ -66,7 +66,7 @@ async function launch() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
-  const songPaths = new Set(unlockedLevels(freeMaximum).filter(level => level.song).map(level => songEmbedURL(level.song).pathname));
+  const songPaths = new Set(levels.filter(level => level.song).map(level => songEmbedURL(level.song).pathname));
   const { id: webContentsId, session: webSession } = window.webContents;
   // YouTube requires an app identity when the embedding page is a local file.
   webSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/embed/*'] }, (details, callback) => {

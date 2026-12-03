@@ -1,27 +1,33 @@
 const { levels, stripe, welcomeHeading } = require('../../etc/default/levels.json');
 const [dawkins, nietzsche, samuel, genesis, exodus, yue] = levels;
+const selectableLevels = levels.filter(level => level !== samuel);
 const freeMaximum = exodus.energy;
 
-function levelAt(energy = genesis.energy) {
+function levelAt(energy = genesis.energy, samuelMode = false) {
+  if (samuelMode) return samuel;
   if (energy <= 0) return dawkins;
   if (energy < samuel.energy) return nietzsche;
-  return levels.findLast(level => energy >= level.energy) || genesis;
+  if (energy < genesis.energy) return genesis;
+  return selectableLevels.findLast(level => energy >= level.energy) || genesis;
 }
 
 function themeEnergy(theme) {
   if (theme === 'yhwh') return genesis.energy;
   if (theme === 'pro') return exodus.energy;
-  return levels.find(level => level.id === theme && !level.offer)?.energy;
+  return selectableLevels.find(level => level.id === theme && !level.offer)?.energy;
 }
 
 function freeEnergy({ mode, theme, energy }) {
+  // Earlier profiles could select Samuel manually. Keep conversation available in Genesis.
+  if (mode === 'samuel') return genesis.energy;
   const modeEnergy = themeEnergy(mode);
   const amount = Number(energy ?? genesis.energy);
   if (modeEnergy !== undefined) return amount >= 0 && amount <= freeMaximum && levelAt(amount).id === levelAt(modeEnergy).id ? amount : modeEnergy;
+  if (theme === 'samuel') return genesis.energy;
   if (theme === 'dawkins') return 0;
   // Older settings used Nietzsche for the entire range below 100.
   if (theme === 'nietzsche') return amount > 0 && amount < samuel.energy ? amount : nietzsche.energy;
-  if (['samuel', 'genesis', 'exodus', 'pro'].includes(theme)) {
+  if (['genesis', 'exodus', 'pro'].includes(theme)) {
     return amount <= freeMaximum && levelAt(amount).id === theme ? amount : themeEnergy(theme);
   }
   if (theme === 'yhwh' && amount >= samuel.energy && amount < genesis.energy) return nietzsche.energy;
@@ -29,7 +35,7 @@ function freeEnergy({ mode, theme, energy }) {
 }
 
 function unlockedLevels(energy) {
-  return levels.filter(level => level.energy <= energy);
+  return selectableLevels.filter(level => level.energy <= energy);
 }
 
 function songEmbedURL(song) {
@@ -76,4 +82,4 @@ function addressCopy(text, level, nameIndex = 0) {
   return names ? text?.replace(/\bAbe\b/gi, () => names[nameIndex % names.length]) : text;
 }
 
-module.exports = { stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };
+module.exports = { levels, stripe, welcomeHeading, levelAt, themeEnergy, freeEnergy, freeMaximum, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy };

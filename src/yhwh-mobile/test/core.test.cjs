@@ -37,7 +37,7 @@ test('logical paths stay inside the workspace', async () => {
   for (const value of ['a\0b', 'a\\b']) assert.throws(() => normalize(value));
 });
 test('Yue remembers both Joshes offline and still answers workspace questions', async () => {
-  const { call } = await fixture(), messages = [];
+  const { call } = await fixture(memoryStorage(), 'web'), messages = [];
   const ask = async content => {
     messages.push({ role: 'user', content });
     const reply = await call('chat', 'one', { directory: '/' }, messages, [], 140);
@@ -48,6 +48,21 @@ test('Yue remembers both Joshes offline and still answers workspace questions', 
   assert.match(await ask('And Rahab?'), /Rahab.*Josh.*Mary Magdalene/);
   assert.match(await ask('Tell me about the tomb'), /Jericho.*tomb.*remember when we did both/);
   assert.match(await ask('Where am I?'), /You’re in \/, Josh/);
+});
+test('Android and iOS use Samuel even when chat receives a different edition', async () => {
+  for (const platform of ['android', 'ios']) {
+    const { call } = await fixture(memoryStorage(), platform);
+    assert.equal((await call('bootstrap')).samuel, true);
+    const ask = content => call('chat', 'one', { directory: '/' }, [{ role: 'user', content }], [], 140);
+    assert.match(await ask('Where am I?'), /You’re in \/, Dave/);
+    assert.match(await ask('Can you change a file?'), /behind the glass, Dave/);
+  }
+  const { call, storage } = await fixture(memoryStorage(), 'web');
+  assert.equal((await call('bootstrap')).samuel, false);
+  await storage.mkdir('/example');
+  const folder = await call('universe:go', 'folder', 'one', '/example', { mode: 'folder' });
+  assert.equal(folder.worldRoot, '/example');
+  assert.equal(Boolean(folder.samuel), false);
 });
 test('native app schemes without randomUUID still get valid unique IDs', async t => {
   const { randomUUID } = await import('../../lib/random-uuid.mjs');

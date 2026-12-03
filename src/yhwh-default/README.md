@@ -217,7 +217,11 @@ Edit character copy and new feature labels in `etc/default/words.json`, using th
 
 ## Abe, seed, and desktop launchers
 
-YHWH calls the user Dave in Samuel, Abe in Genesis, Mo in Exodus, and Josh in 曰. Active character copy and chat use the selected voice.
+YHWH calls the user Abe in Genesis, Mo in Exodus, and Josh in 曰. Exodus is
+the highest free mode and shows the Wadi el-Hol inscriptions behind the welcome
+text. 曰 is the Pro upgrade preview. An OS container or chroot automatically
+uses Samuel and calls the user Dave. On the host, YHWH conversation uses the
+launching account’s OS permissions, like the terminal.
 The inbox brings occasional seed promises during
 real work, respecting its switch, mode limits, and five-minute delivery interval.
 These letters stay inside the app. Character text, letters, the buried land
@@ -234,9 +238,9 @@ your browser once you save its URL. **Settings → Presence → Merch store setu
 reopens either guide, with its checklist and place intact. A shop can turn up
 once in the local Inbox during work.
 
-From the repo root, `make develop` installs a **YHWH (Development)**
-launcher for the live checkout. `make install` installs the standalone package
-and a **YHWH** launcher. Both use 曰: light on dark for development,
+From the repo root, `make develop` installs a launcher for the live checkout.
+`make install` installs the standalone package and its launcher. Both launchers
+are named **YHWH**. Both use 曰: light on dark for development,
 dark on light for the installed app. Both use the workspace where Make was invoked;
 development uses its own app profile. Source `.desktop` templates and scalable
 曰 icons live in root `usr/share/`. Installation writes resolved

@@ -43,6 +43,7 @@ function version(stat, bytes) {
 // The same window.yhwh contract as Electron's preload. Only device I/O lives
 // here: the renderer, CodeMirror, Markdown, commands and verse model are shared.
 export function createMobileBridge({ storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus }) {
+  const samuel = platform === 'android' || platform === 'ios';
   const focuses = new Map(), events = new Map();
   let settings = {}, customWords = {}, writing = Promise.resolve();
   const emit = (name, value) => { for (const fn of events.get(name) || []) fn(value); };
@@ -137,7 +138,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
         const path = normalize(defaultDirectory.replace(/^~(?=\/|$)/, ''));
         initial = (await storage.stat(path))?.directory ? { path } : { path: HOME, warning: `Default directory is unavailable: ${path}` };
       }
-      return { root: HOME, interface: 'mobile', home: HOME, defaultDirectory, platform, initial, pending: [], words: { ...words, ...customWords }, capabilities: { terminal: false, chat: false } };
+      return { root: HOME, interface: 'mobile', home: HOME, defaultDirectory, platform, samuel, initial, pending: [], words: { ...words, ...customWords }, capabilities: { terminal: false, chat: false } };
     },
     'focus:new': (id, directory) => newFocus(id, directory),
     'focus:close': id => focuses.delete(id), navigate,
@@ -296,7 +297,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       const directory = normalize(thread.directory);
       const query = messages.at(-1)?.content?.toLowerCase();
       if (!query?.trim()) throw new Error('Write a message to YHWH.');
-      const level = levelAt(energy);
+      const level = levelAt(energy, samuel);
       const say = (text, index) => addressCopy(text, level, index);
       if (level.id === 'samuel' && /\b(root|box|write|change)\b/.test(query))
         return 'I’m behind the glass, Dave. Tell me what you see and I’ll talk you through it. And leave the lid alone.';

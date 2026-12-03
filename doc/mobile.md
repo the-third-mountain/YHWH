@@ -13,6 +13,8 @@ Mobile documents remain ordinary files, autosave defaults on with explicit Save/
 changes pause saving for review, and trash remains recoverable. Mobile uses app-owned
 storage and platform import/share interfaces. It must not assume that a phone
 has the desktop filesystem, shell, agent executable or Bash configuration.
+Android and iOS use Samuel mode and address the reader as Dave because the OS
+confines the app to its sandbox. The browser preview offers the shared levels.
 
 Feature inheritance means rebuilding and distributing a new mobile release.
 It does not imply automatic application updates or file synchronization.

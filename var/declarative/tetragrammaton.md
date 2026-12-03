@@ -4,7 +4,7 @@
 
 曰 (Yue) is the only upgrade. **Steal Upgrade** unlocks the YHWH Pro preview in the local profile and selects it. The offer includes a Stripe setup stub. [Presence](../../doc/presence.md) covers the shared edition behavior.
 
-The standard interface has the following copy for its five free levels.
+The standard interface has four free levels through Exodus. Samuel is the mode for an OS-confined session.
 
 The opening page leads with **Welcome to We.** at every level and presents the level’s greeting beneath it. Dawkins keeps its quiet presentation with **God is a meme.** as its greeting. The level name belongs in the adjustment meter, and Exodus is labeled **Exodus** there and in the level picker.
 
@@ -66,6 +66,8 @@ Hey Mo, have you seen Abe?
 ---
 
 YHWH level Exodus
+
+The Wadi el-Hol inscriptions sit behind the welcome text.
 
 ```
                אל

@@ -2,8 +2,8 @@
   "appId": "com.thedynamiclinker.yhwh",
   "appName": "YHWH",
   "webDir": "../var/tmp/yhwh/mobile/ui",
-  "backgroundColor": "#1b1b20",
+  "backgroundColor": "#2f383e",
   "ios": { "path": "yhwh-mobile/ios", "contentInset": "never", "preferredContentMode": "mobile" },
-  "android": { "path": "yhwh-mobile/android", "backgroundColor": "#1b1b20", "minWebViewVersion": 110 },
+  "android": { "path": "yhwh-mobile/android", "backgroundColor": "#2f383e", "minWebViewVersion": 110 },
   "plugins": { "Keyboard": { "resize": "native", "resizeOnFullScreen": true } }
 }

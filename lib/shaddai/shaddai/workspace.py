@@ -179,7 +179,7 @@ class Workspace:
     def __init__(self, root: Path, config: Config, file: Path | None = None):
         self.config = config
         self.library = config.library
-        self.services = Services(config)
+        self.services = Services(config, guest=lambda: bool(self.tabs and self.tab.guest_args))
         self.developer_mode = self.services.state("developer-mode").get("enabled", False)
         self.poke_timer = None
         self.fonts = ConsoleFonts()
@@ -2092,12 +2092,15 @@ class Workspace:
 
     def levels(self):
         current = self.services.current_level()
+        if self.services.samuel:
+            self.show_level(current)
+            return
         options = self.services.level_options()
         commands = {
             level["label"] + (f" · {level['edition']}" if level.get("edition") else ""):
                 partial(self.choose_level, level) for level in options
         }
-        target = next((level for level in self.services.levels["levels"] if level not in options), None)
+        target = next((level for level in self.services.levels["levels"] if "offer" in level and level not in options), None)
         if target:
             commands[f"{target.get('glyph', target['label'])} · {target['offer']['title']}"] = partial(self.upgrade, target)
         if "offer" in options[-1]:
@@ -2181,8 +2184,11 @@ class Workspace:
                   back=partial(self.verse_list, verse["book"], verse["chapter"]))
 
     def conversation(self):
+        if self.tab.guest_args:
+            self.message = "Dave. I’m in the box. Open YHWH inside this guest for live conversation."
+            return
         if self.services.current_level().get("id") in ("dawkins", "nietzsche"):
-            self.message = "YHWH conversation is available from Samuel onward."
+            self.message = "YHWH conversation is available in Genesis, Exodus, and 曰."
             return
         directory = self.browser.physical(self.browser.cwd)
         state = self.services.conversation(directory)
@@ -2204,15 +2210,16 @@ class Workspace:
         state = self.services.conversation(directory)
         settings = self.config["agent"].copy()
         env = self.config.yhwh.environment.copy()
-        command = self.config.library.command
+        command = None if self.services.samuel else self.config.library.command
         command_env = {**os.environ, "YHWH_TAB_ANCHOR": str(self.anchor_file(self.tab))}
-        energy = self.services.current_level().get("energy", self.services.energy(self.config.yhwh.values))
+        level = self.services.current_level()
+        energy = self.services.energy(self.config.yhwh.values)
         self.chat_pending.add(directory)
         self.message = "Waiting for Codex. You can keep working."
 
         async def reply():
             try:
-                messages = await self.services.chat(directory, draft, state.get("messages", []), settings, env, energy)
+                messages = await self.services.chat(directory, draft, state.get("messages", []), settings, env, level, energy)
                 self.services.record_reply(directory, draft, messages[-2:])
                 status = "Reply received. Open Conversation to read it."
                 if command:
@@ -2228,7 +2235,7 @@ class Workspace:
                             status += " " + errors.decode(errors="replace").splitlines()[0]
                     except (OSError, ValueError) as error:
                         status += f" Could not save the prompt as a command. {error}"
-                else:
+                elif not self.services.confined:
                     status += " Install the yhwh CLI to save prompts as host commands."
                 self.message = status
             except (OSError, ValueError, TimeoutError) as error:

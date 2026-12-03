@@ -209,13 +209,24 @@ const { spawnSync } = require('node:child_process');
     await evaluate(() => app.plugins.plugins.yhwh.offerings());
     assert.match(await page.locator('.modal-content').innerText(), /Nothing is uploaded/);
     await page.keyboard.press('Escape');
-    await evaluate(async () => app.plugins.plugins.yhwh.selectLevel(80));
+    await evaluate(() => {
+      const p = app.plugins.plugins.yhwh;
+      p.samuelMode = true;
+      p.changed();
+    });
     await explorer.getByText('Dave. I’m in the box.', { exact: true }).waitFor();
-    await evaluate(async () => app.plugins.plugins.yhwh.selectLevel(120));
+    assert.equal(await explorer.getByRole('slider', { name: 'YHWH-ness' }).isDisabled(), true);
+    await evaluate(() => {
+      const p = app.plugins.plugins.yhwh;
+      p.samuelMode = false;
+      return p.selectLevel(120);
+    });
     await explorer.getByText('Mo. The b*sh is burning.', { exact: true }).waitFor();
+    await explorer.locator('.wadi-el-hol').waitFor();
     await explorer.getByRole('button', { name: 'Upgrade to YHWH Pro!' }).click();
     await page.getByRole('button', { name: 'Steal Upgrade', exact: true }).click();
     await explorer.getByText('Welcome to 山三', { exact: true }).waitFor();
+    assert.equal(await explorer.locator('.wadi-el-hol').count(), 0);
     assert.equal(await explorer.getByRole('heading', { name: 'Welcome to We.' }).count(), 1);
     assert.doesNotMatch(await explorer.locator('.yhwh-level-copy').innerText(), /YHWH level/);
     await evaluate(async () => {

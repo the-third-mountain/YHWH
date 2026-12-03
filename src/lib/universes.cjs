@@ -163,7 +163,7 @@ async function go(directory, { mounts = [], writableMounts = [], mountBase = pro
     if (mounts.length || writableMounts.length || network)
       throw new Error('Mount and network options apply only to the Bubblewrap guest.');
     const [env, chroot] = await Promise.all([executable('env', systemDirs), executable('chroot', systemDirs)]);
-    const args = ['-i', 'HOME=/root', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+    const args = ['-i', 'HOME=/root', 'YHWH_SANDBOX=1', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
       `TERM=${term}`, chroot, '--', root, ...command];
     if (process.getuid() === 0) return { program: env, args, cwd: root, native };
     const sudo = await executable('sudo', systemDirs);
@@ -176,7 +176,7 @@ async function go(directory, { mounts = [], writableMounts = [], mountBase = pro
   if (!network) namespaces.push('--unshare-net');
   let isolation = ['--unshare-user', '--uid', '0', '--gid', '0', ...namespaces];
   const args = ['--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv', '--setenv', 'PATH', '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/nix/var/nix/profiles/default/bin',
-    '--setenv', 'HOME', '/root', '--setenv', 'TERM', term,
+    '--setenv', 'HOME', '/root', '--setenv', 'TERM', term, '--setenv', 'YHWH_SANDBOX', '1',
     '--bind', root, '/', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '--chdir', '/'];
   if (startup) args.push('--ro-bind', startup, '/tmp/.yhwh-shrc',
     '--ro-bind', path.join(path.dirname(startup), 'session'), '/tmp/.yhwh-session',

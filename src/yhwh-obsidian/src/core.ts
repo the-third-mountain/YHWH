@@ -21,7 +21,7 @@ export function settings(data: Partial<Settings> | null): Settings {
     copy: Object.fromEntries(Object.entries(COPY).map(([k, v]) =>
       [k, typeof data?.copy?.[k as CopyKey] === 'string' ? data.copy[k as CopyKey] : v])) as Settings['copy'] };
 }
-export function energy(value: number): number { return value === 80 || value === 120 ? value : value < 25 ? 0 : value < 75 ? 50 : 100; }
+export function energy(value: number): number { return value === 120 ? value : value < 25 ? 0 : value < 75 ? 50 : 100; }
 export function parent(path: string): string { return path.split('/').slice(0, -1).join('/'); }
 
 /** Paths are vault-relative; attempting to leave the vault is an error. */
@@ -88,9 +88,9 @@ export function config(text: string, directory: string, current: string): { valu
       const put = (k: keyof Overrides, v: string | number | boolean) => { if (applies) Object.assign(values, { [k]: v }); };
       if (key === 'energy') {
         if (!['0', '50', '80', '100', '120'].includes(value)) throw new Error('energy must be 0, 50, 80, 100 or 120.');
-        put('energy', Number(value));
+        put('energy', energy(Number(value)));
       } else if (key === 'mode') {
-        const amount = themeEnergy(value);
+        const amount = value === 'samuel' ? DEFAULTS.energy : themeEnergy(value);
         if (amount === undefined) throw new Error('Unknown mode.');
         put('energy', amount);
       } else if (key === 'accent') {

@@ -164,10 +164,15 @@ module.exports = async function checkStartupInbox(page, screenshots) {
     assert.match(await verse.innerText(), book);
     await page.locator('[data-mail-back]').click();
   }
-  await chooseLevel('samuel', 80);
+  await page.evaluate(() => { window.YHWH.active().samuel = true; });
+  await run('focus-document');
+  await page.waitForFunction(() => document.body.dataset.level === 'samuel');
   await page.clock.setFixedTime(new Date(blockedAt + arrivals.length * letterInterval));
   await page.keyboard.press('Shift');
   await checkLetter('samuel-first-knock', 'Dave', /^[12] Samuel /);
+  await page.evaluate(() => { window.YHWH.active().samuel = false; });
+  await run('focus-document');
+  await page.waitForFunction(() => document.body.dataset.level === 'genesis');
   await chooseLevel('exodus', 120);
   await page.reload(); await page.waitForFunction(() => window.YHWH?.active());
   await page.clock.setFixedTime(new Date(blockedAt + (arrivals.length + 1) * letterInterval));

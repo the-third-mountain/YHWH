@@ -9,7 +9,7 @@ const anchor = require('../../lib/tab-anchor.cjs');
 const builtin = ['open', 'create', 'read', 'append', 'prepend', 'list', 'search', 'move', 'rename', 'config', ...anchor.commands, 'commands', 'completion', 'help'];
 const help = `YHWH — Toward a pro-human AI apocalypse.
 
-Usage: yhwh-default [path] [--theme genesis|exodus|samuel|nietzsche|dawkins]
+Usage: yhwh-default [path] [--theme genesis|exodus|nietzsche|dawkins]
        yhwh-default <command> [arguments]
 
   open [path]                    Open a file or directory in the desktop app
@@ -31,6 +31,7 @@ Usage: yhwh-default [path] [--theme genesis|exodus|samuel|nietzsche|dawkins]
 Obsidian-style path=..., file=..., content=... arguments are accepted.
 No vault is required. Paths are relative to the caller's current directory.
 From an app terminal, 'yhwh open file' opens in that terminal's app tab.
+Container and chroot sessions use Samuel mode automatically.
 The yhwh multiplexer discovers interface and external subcommands on PATH.
 The built-in command set is intentionally smaller than Obsidian's CLI.
 `;

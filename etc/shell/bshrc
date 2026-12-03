@@ -1,8 +1,17 @@
-# it says im bsh, is that sh or bash?
-# delete the b or add an a
-# to enable other shells uncomment imgay below
-# look im yhwh my name is jealous its ok
-# theres a book about this
-# youre gonna have to deal with it ok so
-# amen or w/e
-# source ~/.bashrc
+# YHWH's burning bash.
+# Burning it in (ב) fire (אש).
+# But the bush (הסנה, HSNH) was not consumed.
+# cf. באש
+# https://biblehub.com/hebrew/887.htm
+# https://biblehub.com/hebrew/baesh_784.htm
+
+# Bind a key with a line like:
+#
+# yhwh-key ctrl/alt/k hotkeys
+#
+# Use off in place of the command to drop a binding.
+
+# Source this file from ~/.bashrc or ~/.zshrc with:
+# source ~/.bshrc
+
+

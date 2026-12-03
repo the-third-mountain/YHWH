@@ -15,6 +15,9 @@ async function readBshrc(filename = bshrcFile()) {
   });
   if (!info) return null;
   if (!info.isFile() || info.size > 1024 * 1024) throw new Error(`${filename} must be a regular text file under 1 MiB.`);
+  if (process.getuid && ((info.uid !== process.getuid() && info.uid !== 0) || info.mode & 0o022)) {
+    throw new Error(`${filename} must be owned by you or root and writable only by its owner.`);
+  }
   return fs.readFile(filename, 'utf8');
 }
 
@@ -63,8 +66,9 @@ function shellSetup(prefix, env) {
   const bashCompletion = quote(path.join(paths.root, 'lib/bash/completions/yhwh.bash'));
   const zshCompletion = quote(path.join(paths.root, 'lib/zsh/completions/yhwh.zsh'));
   return [begin,
-    `export YHWH_USER_PREFIX="\${YHWH_USER_PREFIX:-${prefix.replace(/["\\`$]/g, '\\$&')}}"`,
-    ...directories.map(dir => `case ":\${PATH-}:" in *:${quote(dir)}:*) ;; *) export PATH="\${PATH:+$PATH:}"${quote(dir)} ;; esac`),
+    `if [ -z "\${YHWH_USER_PREFIX-}" ]; then export YHWH_USER_PREFIX=${quote(prefix)}; fi`,
+    'case ":${PATH-}:" in *":$YHWH_USER_PREFIX/bin:"*) ;; *) export PATH="${PATH:+$PATH:}$YHWH_USER_PREFIX/bin" ;; esac',
+    ...directories.slice(1).map(dir => `case ":\${PATH-}:" in *:${quote(dir)}:*) ;; *) export PATH="\${PATH:+$PATH:}"${quote(dir)} ;; esac`),
     'if ! command -v getat >/dev/null 2>&1; then getat() { command yhwh get at "$@"; }; fi',
     'if ! command -v setat >/dev/null 2>&1; then setat() { command yhwh set at "$@"; }; fi',
     `if [ -n "\${BASH_VERSION-}" ] && command -v complete >/dev/null 2>&1 && [ -r ${bashCompletion} ]; then . ${bashCompletion}; fi`,

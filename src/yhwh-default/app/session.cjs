@@ -15,6 +15,7 @@ const { chat, guestChat } = require('./chat.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { publish } = require('../../lib/prompt-cli.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
+const { bshrcStatus, installBshrc } = require('../../lib/bshrc.cjs');
 const paths = require('../../lib/paths.cjs');
 const tabAnchor = require('../../lib/tab-anchor.cjs');
 const folderMenu = require('./folder-menu.cjs');
@@ -256,6 +257,14 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     const pathValue = live ? runtime[2] : guestRoot ? guestLayout?.[0] ?? '/usr/local/bin:/usr/bin:/bin'
       : [config.environment.PATH, path.join(user, 'bin')].filter(Boolean).join(path.delimiter);
     if (action === 'layout') return { anchor, user, dirs, profile: profileFile, path: pathValue, guest: Boolean(guestRoot) };
+    if (action === 'bshrc-status' || action === 'bshrc-install') {
+      if (guestRoot) throw new Error('Manage ~/.bshrc from a host tab.');
+      if (action === 'bshrc-install') {
+        await initPrefix(user);
+        await installBshrc({ prefix: user });
+      }
+      return bshrcStatus();
+    }
     if (action === 'install-path') {
       if (guestRoot) throw new Error('Run yhwh rc from a host shell.');
       return installPath();
@@ -599,7 +608,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
     });
     handle('keys:save', async (id, value, action, command, expected, when) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');
-      await keys.save(await configFor(focus.cwd), value, action, command, expected, when);
+      if (focus.guest) throw new Error('Edit the host keyboard bindings from a host tab.');
+      await keys.saveHome(await configFor(focus.cwd), value, action, command, expected, when);
+      configCache.clear();
     });
     handle('keys:run', async (id, combo, context = '', help = false) => {
       const focus = focuses.get(id); if (!focus) throw new Error('Closed tab.');

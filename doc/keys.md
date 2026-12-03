@@ -15,6 +15,7 @@ The layers, from least to most specific, are:
 4. `~/.yhwh/etc/keys` or the prefix selected by `YHWH_USER_PREFIX`.
 5. Each existing ancestor `.yhwh/etc/keys`, starting at `/` and ending at the
    current directory. A deeper directory overrides its ancestors.
+6. Key directives in `~/.bshrc`. A later line for the same chord wins.
 
 No directory is created in a browsed project. A `.yhwh` prefix is optional.
 Tab changes and directory navigation select the corresponding configuration.
@@ -92,10 +93,23 @@ the editing route for those files.
 
 ## Inspect, search, edit
 
-**Ctrl+Alt+Shift+K** opens Keyboard bindings. Normal mode records the actual
+**Ctrl+Alt+Shift+K** opens Keyboard bindings. Shaddai also opens it with F12 or
+Alt+?, and with `?` while Files has focus. Normal mode records the actual
 combination and shows its current action and source. Escape stops recording;
 a second Escape can close the dialog. The binding editor can choose an app
-command, disable the combination, or reveal its inherited definition.
+command, disable the combination, or reveal its inherited definition. It
+writes the same directives you can enter with any text editor:
+
+```sh
+# yhwh-key ctrl/alt/k hotkeys
+# yhwh-key alt/d location files
+# yhwh-key ctrl/shift/b off
+```
+
+The optional last word limits a shortcut to `files`, `editor`, or `terminal`.
+`off` removes the app binding for the chord. Delete the directive or choose
+**Use inherited binding** to reveal the lower layers. Each interface can run
+the commands it provides. On native phones, the file lives inside app storage.
 
 Advanced mode searches text, wildcards, or regular expressions. `ctrl`,
 `ctrl/*/k`, and `/ctrl.*shift/` are examples. Invalid expressions produce a
@@ -125,8 +139,7 @@ find ~/.config/yhwh/etc/keys -type f
 
 The list has one tab-separated line per effective combination, including
 disabled entries: combination, kind, command, focus, source filename. The
-files and this reusable conversion are the configuration; no JSON manifest
-or database sits between the user and the binding.
+files and this reusable conversion are the configuration.
 
 ## Prefix shell configuration
 
@@ -154,6 +167,19 @@ the host rc while keeping `.bshrc`. `YHWH_SHELL` selects a different shell.
 Windows defaults to PowerShell. The Initial lists active aliases, shell functions,
 builtins and executable programs on PATH.
 Bash-specific prefix completions are loaded only in Bash.
+
+**Manage ~/.bshrc** in the command palette and the Initial’s **--prefix** menu
+installs and refreshes the managed shell setup. It adds the launcher and user
+prefix to PATH, registers Bash or Zsh completion, and offers `getat` and
+`setat`. **Connect shell startup** adds a guarded source line. To connect it
+by hand, put this line anywhere in `~/.bashrc` or `~/.zshrc`:
+
+```sh
+. "$HOME/.bshrc"
+```
+
+`yhwh rc --bshrc-only` installs the block from the command line. User commands
+and keyboard directives outside the block are preserved.
 
 The desktop Settings editor and Shaddai’s shared settings write ordinary shell
 assignments under the app configuration directory in `etc/settings.d`. The global
@@ -196,14 +222,17 @@ or PDF puts that viewer first. Closing a pane restores focus from the PATH.
 Closing the active tab returns to the most recently used open tab. Text fields,
 the terminal, and modal dialogs retain their normal input behavior.
 
-Android and iOS share the new key capture, search, bundled defaults and tab
-behavior when their hardware keyboard delivers the combination. The mobile
-adapter explicitly reports that custom executables, arbitrary imported JS,
-shell pipelines, and editable desktop prefixes require desktop APIs. Closing
-the last mobile tab leaves a usable blank tab. Installed apps need a rebuild.
-The TTY reads the same prefix overrides, executes programs and imports JS
-against its smaller command API; its palette lists the effective bindings.
+Android and iOS share key capture, search, bundled defaults and tab behavior
+when their hardware keyboard delivers the combination. Shell pipelines and
+arbitrary executable bindings require desktop process APIs. Closing the last
+mobile tab leaves a usable blank tab. Shaddai reads the same prefix overrides,
+executes programs, and resolves simple command references against its action
+list. Alt+1/2/3 focus Files, Editor, or Terminal even from the editor or shell.
+Ctrl+F6 and Ctrl+Shift+F6 cycle forward and backward when the terminal reports
+those chords. F6 and Alt+Enter maximize or restore the focused pane. In Files,
+Alt+Left and Alt+Right move through history, Alt+Up goes to the parent, and
+Ctrl+L opens the location field. Alt+Left also returns from a letter to Inbox.
 Some outer terminals cannot distinguish Ctrl+Shift or Ctrl+Tab sequences,
-and browser DOM modules require the desktop. Obsidian continues to manage
-its host shortcuts through its own hotkey system. The common `yhwh keys`
-command makes the prefix list available to terminal tooling.
+and browser DOM modules require the desktop. Obsidian controls its own host
+shortcuts alongside the YHWH Navigator shortcuts. The common `yhwh keys`
+command makes the desktop binding list available to terminal tooling.

@@ -1,5 +1,8 @@
 ZDOTDIR=${YHWH_ZDOTDIR:-$HOME}
-if [[ ${YHWH_NO_SHELL_RC:-} != 1 && ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
+if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
+    if [[ ${yhwh_home_rc:-yes} != no && -f "$ZDOTDIR/.zshrc" && -r "$ZDOTDIR/.zshrc" ]]; then . "$ZDOTDIR/.zshrc"; fi
+    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+fi
 if [[ -f "$YHWH_PREFIX_SHELL" ]]; then
     eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" --zsh)"
 fi

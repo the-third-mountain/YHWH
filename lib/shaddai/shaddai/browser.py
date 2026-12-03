@@ -275,7 +275,6 @@ class Browser:
             ("p", "Paste into current folder", self.paste),
             ("D", "Move selected file to Trash", self.trash),
             ("@", "Go to this tab's @ directory", lambda: self.navigate(self.workspace.tab.anchor)),
-            ("?", "Open Help & keys", self.workspace.show_help),
             ("q", "Quit Shaddai", self.workspace.quit),
         )
 

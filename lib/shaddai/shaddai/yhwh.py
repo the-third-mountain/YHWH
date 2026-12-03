@@ -22,6 +22,70 @@ def user_prefix():
                 Path.home() / ".yhwh").expanduser().absolute()
 
 
+KEY_DIRECTIVE = re.compile(r"\s*#\s*yhwh-key\s+(\S+)\s+([a-z0-9][a-z0-9-]*)(?:\s+(files|editor|terminal))?\s*")
+
+
+def key_directive(line):
+    match = KEY_DIRECTIVE.fullmatch(line)
+    if not match:
+        return None
+    stroke, command, pane = match.groups()
+    *modifiers, key = stroke.lower().replace("+", "/").split("/")
+    order = ("ctrl", "alt", "shift", "meta")
+    aliases = {"control": "ctrl", "option": "alt", "command": "meta", "cmd": "meta", "esc": "escape"}
+    modifiers = [aliases.get(part, part) for part in modifiers]
+    key = aliases.get(key, key)
+    if len(set(modifiers)) != len(modifiers) or set(modifiers) - set(order) or key in order or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key):
+        return None
+    return "/".join([*(part for part in order if part in modifiers), key]), command, pane or ""
+
+
+def home_key_bindings(source, path):
+    return {name: KeyFile(name, path, path.parent, 0, "disabled" if command == "off" else "command",
+                          "" if command == "off" else command, when)
+            for line in source.splitlines() if (fields := key_directive(line))
+            for name, command, when in (fields,)}
+
+
+def save_home_key(path, combo, action, expected, starter):
+    from .config import atomic_write
+
+    target = path.resolve()
+    lock = target.with_name(f"{target.name}.yhwh-lock")
+    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        exists = target.exists()
+        if exists:
+            info = target.lstat()
+            if not trusted_file(target) or info.st_uid != os.getuid() or not S_ISREG(info.st_mode):
+                raise OSError(f"{path} is managed or shared. Open it in the editor to make changes.")
+            if info.st_size > 1024 * 1024:
+                raise OSError(f"{path} exceeds 1 MiB.")
+            data = target.read_bytes()
+        else:
+            data = starter.read_bytes()
+        source = data.decode()
+        if home_key_bindings(source, path).get(combo) != expected:
+            raise ValueError("This binding changed on disk. Reload keys before editing.")
+        if action is None and not expected:
+            return
+        updated = "".join(line for line in source.splitlines(keepends=True)
+                          if not (fields := key_directive(line)) or fields[0] != combo)
+        if action is not None:
+            newline = "\r\n" if "\r\n" in source else "\n"
+            if updated and not updated.endswith("\n"):
+                updated += newline
+            updated += f"# yhwh-key {combo} {action}{newline}"
+        if exists:
+            after = target.lstat()
+            if (after.st_dev, after.st_ino, after.st_mtime_ns) != (info.st_dev, info.st_ino, info.st_mtime_ns) or target.read_bytes() != data:
+                raise ValueError(f"{path} changed on disk. Reload it and try again.")
+        atomic_write(target, updated.encode(), info.st_mode & 0o777 if exists else 0o600, replace=exists)
+    finally:
+        os.close(fd)
+        lock.unlink()
+
+
 def settings_file(prefix, scope):
     return prefix.joinpath("etc/settings.d", *("@" + part for part in Path(scope).absolute().parts[1:]), "rc")
 
@@ -141,6 +205,12 @@ class Prefixes:
                 if previous is None or binding.priority > previous.priority:
                     layer[binding.name] = binding
             effective.update(layer)
+        home = Path.home() / ".bshrc"
+        try:
+            if trusted_file(home) and home.stat().st_size <= 1024 * 1024:
+                effective.update(home_key_bindings(home.read_text(), home))
+        except (OSError, ValueError) as error:
+            self.warnings.append(f"{home}: {error}")
         return effective
 
     def read(self, filename, base, profile=False):

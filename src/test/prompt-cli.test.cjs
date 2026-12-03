@@ -104,6 +104,24 @@ test('prompt preparation is text-only and input sources retain their order', asy
   assert.match((await cli(['unfamiliar', 'question'])).stdout, /^-n\n[\s\S]*"command":"unfamiliar"/);
 });
 
+test('rc setup preserves authored code and key directives and sources Bash only once', async t => {
+  const { cli, directory, run, write } = await fixture(t);
+  const authored = 'runs=$(( ${runs:-0} + 1 ))\n# yhwh-key ctrl/alt/k hotkeys\n';
+  await write('.bshrc', authored);
+  await write('.bashrc', '. "$HOME/.bshrc"\n');
+  for (const flags of [['--bshrc-only'], [], []]) {
+    const result = await cli(['rc', ...flags]);
+    assert.equal(result.code, 0, result.stderr);
+  }
+  const bshrc = await fs.readFile(path.join(directory, '.bshrc'), 'utf8');
+  assert.ok(bshrc.startsWith(authored));
+  assert.equal(bshrc.match(/>>> YHWH shell setup >>>/g).length, 1);
+  assert.equal(JSON.parse((await cli(['rc', '--status'])).stdout).installed, true);
+  const result = await run('bash', ['--noprofile', '-ic', 'printf "%s:" "$runs"; type -t yhwh; type -t getat; type -t setat; complete -p yhwh']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /^1:file\nfunction\nfunction\ncomplete.*yhwh/m);
+});
+
 test('Covenant is discoverable and requires an interactive Unix terminal', async t => {
   const { cli, run } = await fixture(t);
   const help = await cli(['cvnt', '--help']);

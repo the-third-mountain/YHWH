@@ -197,11 +197,32 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
     modal('--prefix', `<dl><dt>@</dt><dd>${pathLabel(anchor)}</dd>
       <dt>bin</dt><dd>${pathLabel(dirs.bin)}</dd><dt>lib</dt><dd>${pathLabel(dirs.lib)}</dd><dt>etc</dt><dd>${pathLabel(dirs.etc)}</dd>
       <dt>User prefix</dt><dd>${pathLabel(user)}</dd><dt>etc/profile</dt><dd>${pathLabel(profile)}</dd></dl>
-      <div class="initial-tools">${buttons([['cwat', 'choose-at'], ['bin', 'user-bin'], ['lib', 'user-lib'], ['etc', 'user-etc'], [guest ? '/etc/yhwh/profile' : 'etc/profile', 'profile'], ...(!mobile ? [[guest ? '~/.shrc' : '~/.bshrc', 'home-rc'], ['@ rc', 'at-rc']] : [])])}</div>
+      <div class="initial-tools">${buttons([['cwat', 'choose-at'], ['bin', 'user-bin'], ['lib', 'user-lib'], ['etc', 'user-etc'], [guest ? '/etc/yhwh/profile' : 'etc/profile', 'profile'], ...(!mobile ? [[guest ? '~/.shrc' : 'Manage ~/.bshrc', guest ? 'home-rc' : 'bshrc'], ['@ rc', 'at-rc']] : [])])}</div>
       ${mobile ? '<p>Shell files can be edited here. Running them requires a Unix host.</p>' : '<p>Source scripts with <code>.</code>. Put executables on <code>PATH</code>. Set <code>yhwh_bin</code>, <code>yhwh_lib</code>, or <code>yhwh_etc</code> in <code>etc/profile</code> to change their locations.</p>'}`, { back: shelf });
     bind({ 'choose-at': () => launchFull(() => app.run('@-set')), profile: () => openPrefix('profile', false),
       'user-bin': () => openPrefix('user-bin'), 'user-lib': () => openPrefix('user-lib'), 'user-etc': () => openPrefix('user-etc'),
-      'home-rc': () => openPrefix('home-rc', false), 'at-rc': () => openPrefix('at-rc', false) });
+      bshrc: showBshrc, 'home-rc': () => openPrefix('home-rc', false), 'at-rc': () => openPrefix('at-rc', false) });
+  }
+  async function showBshrc() {
+    const { guest } = await prefix('layout');
+    if (guest) throw new Error('Manage ~/.bshrc from a host tab.');
+    const { installed, exists } = await prefix('bshrc-status');
+    modal('Manage ~/.bshrc', `<p>${installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat in ~/.bshrc.'}</p>
+      <div class="initial-tools">${button(installed ? 'Refresh shell setup' : 'Install shell setup', 'setup', true)}${buttons([
+        [exists ? 'Edit ~/.bshrc' : 'Create and edit ~/.bshrc', 'edit'],
+        ['Connect shell startup', 'connect'], ['Keyboard bindings', 'keys'],
+        ...(installed ? [['Load in this shell', 'load']] : []),
+      ])}</div><p>Source <code>. "$HOME/.bshrc"</code> in Bash or Zsh to load your setup. Connect shell startup adds this line for you.</p>`, { back: showPrefix });
+    bind({ setup: async () => { await prefix('bshrc-install'); await showBshrc(); },
+      edit: () => openPrefix('home-rc', false), keys: () => launchFull(() => app.run('hotkeys')),
+      load: () => runShell('. "$HOME/.bshrc"'),
+      connect: async () => {
+        const { errors, files } = await prefix('install-path');
+        if (errors.length) throw new Error(errors.join('\n'));
+        await showBshrc();
+        app.notice(`Connected ${files.map(displayPath).join(', ')}.`);
+      },
+    });
   }
   async function showPath() {
     const { path, guest } = await prefix('layout');
@@ -877,6 +898,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
 
   app.addCommand({ id: 'initial', name: 'Initial · tiles and scripts', run: shelf });
   if (!mobile) app.addCommand({ id: 'terminal-interface', name: 'Choose Terminal or Initial', run: switchInterface });
+  if (!mobile && platform !== 'win32') app.addCommand({ id: 'manage-bshrc', name: 'Manage ~/.bshrc', run: showBshrc });
   app.addCommand({ id: 'initial-draw', name: 'Draw a Letter', run: () => draw() });
   app.addCommand({ id: 'initial-new', name: 'New Letter', run: async () => { await library.reload(); aliasEditor(); } });
   app.addCommand({ id: 'initial-rc', name: 'Initial · edit aliases file', run: openRC });

@@ -3,6 +3,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { canonical, listing, modifiers } = require('./key-names.cjs');
 const { root } = require('./paths.cjs');
+const { bshrcFile, readBshrc, changeBshrc } = require('./bshrc.cjs');
+const { commandSource, parseBindings, updateBinding } = require('./bshrc-format.cjs');
 const defaults = path.join(root, 'etc/keys');
 // Upgrade only byte-for-byte copies of retired defaults.
 // Custom modules, masks, executable programs and symlinks remain user-owned.
@@ -82,6 +84,11 @@ async function load(config) {
       seen.add(binding.combo); effective.set(binding.combo, { ...binding, prefix });
     }
   }
+  const home = bshrcFile();
+  try {
+    const source = await readBshrc(home);
+    if (source !== null) for (const binding of parseBindings(source, home)) effective.set(binding.combo, binding);
+  } catch (error) { warnings.push(`${home}: ${error.message}`); }
   return { bindings: [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo)), directories, warnings };
 }
 function program(executable, args, { cwd, env, input = '', timeout = 30000 }) {
@@ -111,7 +118,17 @@ function namespace(bindings, input, current = '') {
   if (required.some(part => !modifiers.includes(part))) throw new Error('A namespace contains modifiers such as ctrl/alt.');
   return { directory, bindings: bindings.filter(binding => required.every(part => binding.combo.split('/').includes(part))) };
 }
-const commandSource = (command, when = '') => `// command: ${command}\n${when ? `// when: ${when}\n` : ''}export default api => api.run('${command}');\n`;
+async function saveHome(config, value, action, command, expected, when = '') {
+  const combo = canonical(value), home = bshrcFile();
+  const current = (await load(config)).bindings.find(binding => binding.combo === combo) || null;
+  if (JSON.stringify(current) !== JSON.stringify(expected)) throw new Error('This binding changed on disk. Reload keys before editing.');
+  if (action === 'reset' && !current?.bshrc) return;
+  await changeBshrc(home, source => {
+    const homeBinding = parseBindings(source, home).find(binding => binding.combo === combo) || null;
+    if (JSON.stringify(homeBinding) !== JSON.stringify(current?.bshrc ? current : null)) throw new Error('This binding changed on disk. Reload keys before editing.');
+    return updateBinding(source, combo, action, command, when);
+  });
+}
 async function save(config, value, action, command, expected, when = '') {
   const combo = canonical(value), loaded = await load(config);
   const current = loaded.bindings.find(binding => binding.combo === combo) || null;
@@ -130,4 +147,4 @@ async function save(config, value, action, command, expected, when = '') {
     await fs.writeFile(filename, action === 'disable' ? '' : commandSource(command, when), { flag: 'wx', mode: 0o644 });
   }
 }
-module.exports = { defaults, scan, seed, load, program, namespace, listing, save, commandSource };
+module.exports = { defaults, scan, seed, load, program, namespace, listing, save, saveHome, commandSource };

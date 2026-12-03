@@ -64,12 +64,20 @@ async function main(args=process.argv.slice(2)) {
   if(command==='--version'){console.log(require('../package.json').version);return 0;}
   if(command==='commands'){console.log([...new Set(['open','inbox','keys','un','nu','cd','go','cvnt','rc',...anchor.commands,...workflows,...prompts.commands,...files,...commands().keys()])].sort().join('\n'));return 0;}
   if (command === 'rc') {
-    if (rest.length) {
-      if (rest.length !== 1 || !['-h', '--help'].includes(rest[0])) throw new Error('Usage: yhwh rc');
-      console.log('Usage: yhwh rc\nAdd the user prefix’s bin directory to the host shell’s startup files.');
+    const { initPrefix, installPath, userPrefix } = require('./user-prefix.cjs');
+    const { bshrcStatus, installBshrc } = require('./bshrc.cjs');
+    const usage = 'Usage: yhwh rc [--bshrc-only | --status]\nInstall ~/.bshrc shell setup and source it from the host shell startup files.';
+    if (rest.length > 1) throw new Error(usage);
+    if (rest[0] === '--status') { console.log(JSON.stringify(await bshrcStatus())); return 0; }
+    if (rest[0] === '--bshrc-only') {
+      const prefix = userPrefix();
+      await initPrefix(prefix);
+      console.log(await installBshrc({ prefix }));
       return 0;
     }
-    const result = await require('./user-prefix.cjs').installPath();
+    if (['-h', '--help'].includes(rest[0])) { console.log(usage); return 0; }
+    if (rest.length) throw new Error(usage);
+    const result = await installPath();
     for (const file of result.files) console.log(file);
     for (const message of result.errors) console.error(`yhwh rc: ${message}`);
     return result.errors.length ? 1 : 0;

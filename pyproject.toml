@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yhwh"
+dynamic = ["version"]
+description = "A Unix workspace with desktop, terminal, and command-line interfaces"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Jason Wilkes"}]
+dependencies = ["prompt_toolkit", "pyte", "Pygments"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: POSIX",
+]
+
+[project.optional-dependencies]
+develop = ["build", "twine"]
+
+[project.urls]
+source = "https://github.com/thedynamiclinker/YHWH"
+download = "https://pypi.org/project/yhwh/#files"
+
+[project.scripts]
+yhwh = "yhwh.launch:main"
+yhwh-default = "yhwh.launch:main"
+yhwh-obsidian = "yhwh.launch:main"
+yhwh-sinammon = "yhwh.launch:main"
+yhwh-three = "yhwh.launch:main"
+yhwh-tty = "yhwh.launch:main"
+shaddai = "yhwh.launch:main"
+el-shaddai = "yhwh.launch:main"
+shaddai-fonts = "yhwh.launch:main"
+sinammon = "yhwh.launch:main"
+cvnt = "yhwh.launch:main"
+"@-get" = "yhwh.launch:main"
+"@-set" = "yhwh.launch:main"
+yhwh-runtime = "yhwh.launch:install_runtime"
+
+[tool.setuptools]
+packages = ["yhwh"]
+package-dir = {yhwh = "src/python/yhwh"}
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = {attr = "yhwh._version.__version__"}

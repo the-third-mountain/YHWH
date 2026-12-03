@@ -50,7 +50,8 @@ from .media import Playback, media_kind, media_list
 from .navigation import serve_paths
 from .terminal import Shell, TerminalControl
 from .services import SENDER, WALK, Services, address_letter, web_links
-from .yhwh import FolderRoot, Guest, Prefixes, World, save_setting
+from .tab_sessions import WindowSession
+from .yhwh import FolderRoot, Guest, Prefixes, World, home_key_bindings, save_home_key, save_setting
 
 
 PANES = ("files", "editor", "terminal")
@@ -109,6 +110,10 @@ STYLES = {name: Style.from_dict(rules) for name, rules in THEMES.items()}
 
 
 def key_label(stroke):
+    extended = {value[0]: name for name, value in MODIFIED_KEYS.items()}
+    extended.update({"f23": "ctrl/f6", "f24": "ctrl/shift/f6"})
+    if stroke in extended:
+        return "+".join(part.upper() if re.fullmatch(r"f\d+", part) else part.capitalize() for part in extended[stroke].split("/"))
     names = {"enter": "Enter", "space": "Space", "tab": "Tab", "pageup": "Page Up", "pagedown": "Page Down",
              "backspace": "Backspace", "escape": "Esc", "home": "Home", "end": "End"}
     parts = stroke.split()
@@ -186,6 +191,7 @@ class Workspace:
         self.console_mouse = None
         self.chat_pending = set()
         self.open_socket = ""
+        self.window_session = None
         self.startup_media = None
         self.playback = None
         document = Document()
@@ -213,6 +219,7 @@ class Workspace:
         self.question = ""
         self.answer_action = None
         self.answer_change = None
+        self.capturing_key = False
         self.return_focus = None
         self.quoted = False
         self.tabs, self.tab_index = [], 0
@@ -385,6 +392,8 @@ class Workspace:
             ANSI_SEQUENCES[f"\x1b[{code}u"] = Keys(key)
             ANSI_SEQUENCES[f"\x1b[27;{modifiers};{symbol}~"] = Keys(key)
         ANSI_SEQUENCES["\x1b[69;6u"] = Keys.F16
+        ANSI_SEQUENCES["\x1b[17;5~"] = Keys.F23
+        ANSI_SEQUENCES["\x1b[17;6~"] = Keys.F24
         mouse = Condition(lambda: self.config["ui"]["mouse"] and self.answer_action is None)
         app = Application(layout=self.layout, key_bindings=DynamicKeyBindings(lambda: self.keys), full_screen=True,
                           mouse_support=mouse & ~Condition(lambda: self.fonts.console), min_redraw_interval=1 / 60,
@@ -396,10 +405,13 @@ class Workspace:
 
         async def interface(address):
             self.open_socket = address
+            self.window_session = self.attempt(WindowSession)
             self.attempt(self.poke_mail)
             if self.fonts.console:
                 self.console_mouse = ConsoleMouse(app, self.fonts.device, mouse)
             try:
+                if self.window_session:
+                    app.create_background_task(self.watch_registered_tabs(app))
                 await app.run_async(pre_run=partial(self.open_media, *self.startup_media) if self.startup_media else None)
             finally:
                 if self.console_mouse:
@@ -410,6 +422,8 @@ class Workspace:
                 asyncio.run(serve_paths(interface, self.open_request, self.play_request))
         finally:
             self.flush_edits()
+            if self.window_session:
+                self.window_session.close()
             for tab in self.tabs:
                 for shell in (*tab.shells, *tab.programs.values()):
                     shell.close()
@@ -440,6 +454,8 @@ class Workspace:
             self.quoted = False
 
     def after_render(self, app):
+        if self.window_session:
+            self.attempt(self.publish_tab_session)
         if self.terminal.size:
             if self.shell is None:
                 self.add_shell(self.browser.cwd)
@@ -447,6 +463,25 @@ class Workspace:
         for pane, control in self.program_controls.items():
             if control.size:
                 self.tab.programs[pane].fit(*control.size, app.invalidate)
+
+    def publish_tab_session(self):
+        rows = []
+        for tab in self.tabs:
+            tree = self.browser.tree if tab is self.tab else tab.view[0]
+            row = {"id": tab.identifier, "cwd": str(tree.root), "anchor": str(self.anchor_file(tab))}
+            if isinstance(tree.world, Guest):
+                row["root"] = str(tree.world.root)
+            rows.append(row)
+        self.window_session.update(rows, self.tab.identifier)
+
+    async def watch_registered_tabs(self, app):
+        while self.window_session:
+            changed = False
+            for tab in self.tabs:
+                changed = self.sync_anchor(tab) or changed
+            if changed:
+                app.invalidate()
+            await asyncio.sleep(0.2)
 
     def hint(self, action):
         keys = self.config["keys"].get(action, [])
@@ -921,6 +956,7 @@ class Workspace:
         self.reading = False
         self.tab_index = index
         self.browser.restore(self.tab.view)
+        self.sync_anchor(self.tab)
         self.browser.refresh()
         self.attempt(self.refresh_config, self.browser.cwd)
         self.tree_visible, self.terminal_visible = self.tab.tree_visible, self.tab.terminal_visible
@@ -1045,6 +1081,8 @@ class Workspace:
                "YHWH_TAB": self.tab.identifier, "YHWH_INTERFACE": "tty", "YHWH_TTY_SOCKET": self.open_socket,
                "YHWH_TAB_ANCHOR": str(anchor), "YHWH_CWAT": str(self.tab.anchor), "YHWH_ROOT": "/",
                "YHWH_USER_PREFIX": str(self.config.yhwh.user)}
+        if self.window_session:
+            env["YHWH_WINDOW"] = self.window_session.id
         if (yhwh := library.command) and Path(yhwh).name == "yhwh" and Path(yhwh).is_absolute():
             env["PATH"] = os.pathsep.join((str(Path(yhwh).parent), env.get("PATH", os.defpath)))
         startup = library.etc / "shell" if library.etc else None
@@ -1123,13 +1161,18 @@ class Workspace:
         if tab.shell_state:
             try:
                 anchor = Path(os.fsdecode(self.anchor_file(tab).read_bytes()))
-                guest = tab.guest_args and self.tab is tab
-                if anchor.is_absolute() and anchor != tab.anchor and (self.browser.physical(anchor) if guest else anchor).is_dir():
+                world = self.browser.tree.world if self.tab is tab else tab.view[0].world
+                guest = isinstance(world, Guest)
+                if guest and not anchor.is_relative_to(world.root):
+                    return False
+                if anchor.is_absolute() and anchor != tab.anchor and (world.physical(anchor) if guest else anchor).is_dir():
                     tab.anchor = anchor
                     for shell in tab.shells:
-                        shell.refresh_anchor(str(Path("/") / anchor.relative_to(self.shell_root)) if guest else None)
+                        shell.refresh_anchor(str(Path("/") / anchor.relative_to(world.root)) if guest else None)
+                    return True
             except (OSError, ValueError):
                 pass
+        return False
 
     def sync_shell_directory(self):
         if self.tabs and self.shell and not self.shell.exited:
@@ -1261,6 +1304,7 @@ class Workspace:
 
     def finish_answer(self):
         self.answer_action = self.answer_change = None
+        self.capturing_key = False
         self.layout.focus(self.return_focus)
         self.sync_editor_keys(get_app())
 
@@ -1337,6 +1381,7 @@ class Workspace:
         shortcut("focus_next", "Next pane (Tab from Files)")
         shortcut("focus_previous", "Previous pane")
         shortcut("shell_palette", "Search workspace commands from any pane")
+        shortcut("hotkeys", "Listen for a key combination")
         shortcut("run_program", "Run a program in the focused pane")
         shortcut("close_shell", "Close the program or shell tab")
         shortcut("settings", "Open Settings")
@@ -1671,24 +1716,37 @@ class Workspace:
                 pass
             self.open(path)
 
-        def home_rc():
-            path = Path.home() / ".bshrc"
-            physical = self.browser.physical(path)
-            if not os.path.lexists(physical):
-                source = (DEFAULTS / "bshrc").read_bytes()
-                try:
-                    atomic_write(physical, source, replace=False)
-                except FileExistsError:
-                    pass
-            self.open(path)
-
         self.pick(f"--prefix {label(prefix)}", {
             **{name: partial(folder, name, prefix, True) for name in ("bin", "lib", "etc")},
             **{f"{self.path_label(self.config.yhwh.user)}/{name}": partial(folder, name, self.config.yhwh.user) for name in ("bin", "lib", "etc")},
             "etc/profile": profile,
-            "~/.bshrc": home_rc,
+            "Manage ~/.bshrc": self.manage_bshrc,
             "PATH": lambda: self.run_shell('printf "%s\\n" "$PATH"'),
         })
+
+    def manage_bshrc(self):
+        if self.tab.guest_args:
+            raise ValueError("Manage ~/.bshrc from a host tab.")
+        path = Path.home() / ".bshrc"
+        command = self.config.library.command or self.library.command
+
+        def edit():
+            try:
+                atomic_write(path, (DEFAULTS / "bshrc").read_bytes(), replace=False)
+            except FileExistsError:
+                pass
+            self.open(path)
+
+        def setup(*options):
+            result = subprocess.run([command, "rc", *options], capture_output=True, text=True, check=False)
+            if result.returncode:
+                raise ValueError(result.stderr.strip() or "YHWH shell setup failed.")
+            self.show("YHWH shell setup", result.stdout + '\nSource . "$HOME/.bshrc" in Bash or Zsh.')
+
+        choices = {"Edit ~/.bshrc": edit, "Keyboard bindings": self.capture_binding}
+        if command:
+            choices.update({"Install or refresh shell setup": partial(setup, "--bshrc-only"), "Connect shell startup": setup})
+        self.pick("Manage ~/.bshrc", choices)
 
     def external(self, target, *, graphical=False):
         if isinstance(target, Path):
@@ -2336,7 +2394,7 @@ class Workspace:
 
         self.ask("Command (help for keys)", run)
 
-    def prefix_command(self, binding):
+    def key_actions(self):
         aliases = {
             "help": self.show_help,
             "palette": self.palette, "settings": self.settings, "refresh": self.refresh,
@@ -2349,14 +2407,78 @@ class Workspace:
             "expand-files": partial(self.maximize, "files"), "expand-terminal": partial(self.maximize, "terminal"),
             "toggle-files": self.toggle_files, "toggle-hidden": self.browser.toggle_hidden,
             "location": self.clear_terminal, "parent": lambda: self.browser.navigate(self.browser.cwd.parent),
-            "back": partial(self.browser.step_history, -1), "forward": partial(self.browser.step_history, 1),
+            "back": self.back, "forward": partial(self.browser.step_history, 1),
             "previous-tab": lambda: self.switch_tab(self.tab_index - 1),
             "next-tab": lambda: self.switch_tab(self.tab_index + 1),
             "files-rename": self.browser.rename, "files-trash": self.browser.trash,
             "files-copy": partial(self.browser.copy, cut=False), "files-cut": partial(self.browser.copy, cut=True),
-            "files-paste": self.browser.paste, "hotkeys": self.list_key_files,
+            "files-paste": self.browser.paste, "hotkeys": self.capture_binding,
         }
-        return aliases.get(binding.command)
+        for direction in ("left", "down", "up", "right"):
+            aliases[f"focus-{direction}"] = partial(self.direction, direction)
+            aliases[f"resize-{direction}"] = partial(self.resize, direction)
+        for name, (_, _, direction, incremental) in PANEL_KEYS.items():
+            aliases[name.replace("_", "-")] = partial(self.move_split, direction, incremental)
+        return {**{name.replace("_", "-"): run for name, _, run, _ in self.commands if name}, **aliases}
+
+    def prefix_command(self, binding):
+        return self.key_actions().get(binding.command)
+
+    def back(self):
+        if self.reading and self.layout.current_control is self.reader.control:
+            self.close_reader()
+        else:
+            self.browser.step_history(-1)
+
+    @staticmethod
+    def captured_combo(stroke):
+        special = {value[0]: name for name, value in MODIFIED_KEYS.items()}
+        special.update({"f23": "ctrl/f6", "f24": "ctrl/shift/f6"})
+        if len(stroke) == 1 and stroke[0] in special:
+            return special[stroke[0]]
+        alt = len(stroke) == 2 and stroke[0] == "escape"
+        key = {"c-h": "backspace", "c-i": "tab", "c-m": "enter", "c-@": "c-space"}.get(stroke[-1], stroke[-1])
+        if alt and key == "c-space":
+            return "ctrl/backtick"
+        modifiers = {"alt"} if alt else set()
+        while key.startswith(("c-", "s-")):
+            modifiers.add("ctrl" if key[0] == "c" else "shift")
+            key = key[2:]
+        if len(key) == 1 and key.isupper():
+            modifiers.add("shift")
+            key = key.lower()
+        if key == "?":
+            modifiers.add("shift")
+            key = "/"
+        key = {" ": "space", "`": "backtick", ",": "comma", "/": "slash", ".": "period",
+               "\\": "backslash", "+": "plus", "?": "question", "-": "minus"}.get(key, key)
+        if re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key):
+            return "/".join([*(name for name in ("ctrl", "alt", "shift") if name in modifiers), key])
+        return None
+
+    def capture_binding(self):
+        if self.tab.guest_args:
+            raise ValueError("Edit the host keyboard bindings from a host tab.")
+        self.ask("Press a keyboard combination (Esc cancels)", lambda _: None)
+        self.capturing_key = True
+
+    def edit_captured_binding(self, combo):
+        filename = Path.home() / ".bshrc"
+        source = filename.read_text() if filename.is_file() else ""
+        expected = home_key_bindings(source, filename).get(combo)
+        prior = self.config.yhwh.keys().get(combo)
+        description = prior.command if prior and prior.command else prior.kind if prior else "Choose an action"
+
+        def save(action):
+            save_home_key(filename, combo, action, expected, DEFAULTS / "bshrc")
+            self.refresh()
+            self.message = f"Saved {combo.replace('/', '+')} in ~/.bshrc."
+
+        actions = {"Disable combination": partial(save, "off"),
+                   "Use inherited binding": partial(save, None),
+                   "Capture another combination": self.capture_binding}
+        actions.update({f"Bind {action}": partial(save, action) for action in sorted(self.key_actions())})
+        self.pick(f"{combo.replace('/', '+')} · {description}", actions)
 
     def list_key_files(self):
         keys = self.config.yhwh.keys()
@@ -2402,13 +2524,17 @@ class Workspace:
             return (MODIFIED_KEYS[name][0],)
         if name in ("ctrl/backtick", "ctrl/shift/backtick"):
             return ("escape", "c-@")
+        if name in ("ctrl/f6", "ctrl/shift/f6"):
+            return ("f23" if name == "ctrl/f6" else "f24",)
         *modifiers, key = name.split("/")
         if name == "off" or "meta" in modifiers:
             return ()
+        if key == "slash" and "shift" in modifiers and "ctrl" not in modifiers:
+            return ("escape", "?") if "alt" in modifiers else ("?",)
         if "ctrl" in modifiers and "shift" in modifiers and key in ("left", "right", "up", "down", "pageup", "pagedown"):
             return ("escape", "c-s-" + key) if "alt" in modifiers else ("c-s-" + key,)
         key = {"backtick": "`", "comma": ",", "slash": "/", "plus": "+", "period": ".",
-               "backslash": "\\", "space": " "}.get(key, key)
+               "backslash": "\\", "space": " ", "question": "?", "minus": "-"}.get(key, key)
         if "ctrl" in modifiers:
             key = "c-" + key
         if "shift" in modifiers:
@@ -2462,6 +2588,7 @@ class Workspace:
             (None, "un cd · Enter universe", self.enter_universe, False),
             (None, "un go · Open as /", self.chroot_universe, False),
             (None, "--prefix · bin lib etc", self.prefix_menu, True),
+            (None, "Manage ~/.bshrc", self.manage_bshrc, True),
             ("rename", "Rename selected file", self.browser.rename, False),
             ("trash", "Move selected file to Trash", self.browser.trash, False),
             ("toggle_hidden", "Toggle hidden files", self.browser.toggle_hidden, False),
@@ -2491,6 +2618,7 @@ class Workspace:
             (None, "Open current file externally", lambda: self.external(self.tab.document.path or
                      self.browser.physical(self.browser.selected or self.browser.cwd)), True),
             (None, "Edit YHWH rc", self.edit_rc, True),
+            ("hotkeys", "Keyboard bindings", self.capture_binding, True),
             (None, "YHWH keyboard files", self.list_key_files, True),
             (None, "Reload document from disk", self.reload_document, False),
             ("quit", "Quit Shaddai", self.quit, True),
@@ -2509,6 +2637,8 @@ class Workspace:
         program = Condition(lambda: self.layout.current_control is self.program_controls[self.pane])
         in_pty = terminal | program
         helping = Condition(lambda: self.help_return is not None)
+        capturing = Condition(lambda: self.capturing_key)
+        inbox_prompt = answering & Condition(lambda: self.question.startswith("Inbox"))
         browsing = Condition(lambda: self.layout.current_control is self.browser.control)
         reading = Condition(lambda: self.reading and self.layout.current_control is self.reader.control)
         editing = Condition(lambda: self.layout.current_control is self.tab.editor.control)
@@ -2516,9 +2646,12 @@ class Workspace:
         nano = editing & Condition(lambda: self.config.preferred_editor == "nano")
         vim = editing & Condition(lambda: self.config.preferred_editor == "vim")
 
-        @keys.add("escape", filter=answering, eager=True)
+        @keys.add("escape", filter=answering & ~capturing, eager=~inbox_prompt)
         def cancel(event):
             self.finish_answer()
+
+        # In the Inbox picker, Alt+Left is the same as returning from the list.
+        keys.add("escape", "left", filter=inbox_prompt & ~capturing)(cancel)
 
         @keys.add("escape", filter=helping)
         @keys.add("q", filter=helping)
@@ -2576,6 +2709,19 @@ class Workspace:
         skip = {Keys.Any, Keys.Vt100MouseEvent, Keys.WindowsMouseEvent, Keys.CPRResponse,
                 Keys.Ignore, Keys.ScrollUp, Keys.ScrollDown}
         single_keys = [Keys.Any, *(key for key in Keys if key not in skip)]
+        def capture(event):
+            stroke = tuple(getattr(press.key, "value", press.key) for press in event.key_sequence)
+            self.finish_answer()
+            if stroke == ("escape",):
+                return
+            if combo := self.captured_combo(stroke):
+                self.attempt(self.edit_captured_binding, combo)
+            else:
+                self.message = "This terminal did not deliver a bindable combination."
+
+        for key in single_keys:
+            keys.add(key, filter=capturing)(capture)
+            keys.add("escape", key, filter=capturing)(capture)
         for key in single_keys:
             keys.add(key, filter=in_pty)(send)
         keys.add("escape", Keys.Any, filter=in_pty)(send)
@@ -2584,6 +2730,18 @@ class Workspace:
         keys.add(Keys.Any, filter=in_pty & Condition(lambda: self.quoted), eager=True)(send)
         for key in single_keys[1:]:
             keys.add(key, filter=in_pty & Condition(lambda: self.quoted), eager=True)(send)
+
+        prefix_keys = self.config.yhwh.keys()
+        by_stroke = {stroke: binding for name, binding in prefix_keys.items()
+                     if binding.path.name == ".bshrc" and (stroke := self.prefix_key(name))
+                     and (binding.kind == "disabled" or self.prefix_command(binding))}
+
+        def default_key(stroke, active, handler):
+            if binding := by_stroke.get(tuple(stroke)):
+                if not binding.when:
+                    return
+                active &= ~Condition(lambda: self.pane == binding.when)
+            keys.add(*stroke, filter=active)(handler)
 
         def bind(action, handler, available_in_shell=False):
             active = ~Condition(lambda: self.quoted)
@@ -2594,7 +2752,7 @@ class Workspace:
             if not available_in_shell:
                 active &= ~terminal
             if not action.startswith("focus_") and action not in {
-                "help", "quit", "shell_palette", "run_program", "close_shell", "maximize", "terminal_quote",
+                "help", "hotkeys", "quit", "shell_palette", "run_program", "close_shell", "maximize", "terminal_quote",
             }:
                 active &= ~program
             for key in self.config["keys"][action]:
@@ -2606,8 +2764,11 @@ class Workspace:
                     key_active &= ~vim
                 if action in {"focus_next", "focus_previous"} and key in {"tab", "c-i"}:
                     key_active &= browsing
-                keys.add(*({"c-tab": "f20", "s-c-tab": "f21"}.get(part, part) for part in key.split()),
-                         filter=key_active)(handler)
+                if action in {"rename", "trash", "toggle_hidden"}:
+                    key_active &= browsing
+                if action == "settings" and key == "f2":
+                    key_active &= ~browsing
+                default_key([{"c-tab": "f20", "s-c-tab": "f21"}.get(part, part) for part in key.split()], key_active, handler)
 
         for action, _, run, in_shell in self.commands:
             if action:
@@ -2618,25 +2779,31 @@ class Workspace:
         bind("palette", lambda event: self.palette(), False)
         bind("shell_palette", lambda event: self.palette(), True)
         bind("terminal_quote", lambda event: setattr(self, "quoted", in_pty()), True)
+        file_focus = browsing & ~answering & ~helping
+        default_key(("?",), file_focus, lambda event: self.attempt(self.capture_binding))
+        default_key(("escape", "left"), file_focus | (reading & ~answering & ~helping), lambda event: self.back())
+        default_key(("escape", "right"), file_focus, lambda event: self.browser.step_history(1))
+        default_key(("escape", "up"), file_focus, lambda event: self.browser.navigate(self.browser.cwd.parent))
+        default_key(("c-l",), file_focus, lambda event: self.browser.location())
+        for key, action in (("c-c", partial(self.browser.copy, cut=False)), ("c-x", partial(self.browser.copy, cut=True)),
+                            ("c-v", self.browser.paste)):
+            default_key((key,), file_focus, lambda event, action=action: self.attempt(action))
         for key, step in (("font_smaller", -1), ("font_larger", 1)):
             bind(key, lambda event, step=step: self.attempt(self.fonts.step, step, self.config["fonts"]), True)
-        prefix_keys = self.config.yhwh.keys()
         for name, binding in prefix_keys.items():
             if binding.kind == "module":
                 continue
             handler = self.prefix_command(binding) if binding.kind == "command" else None
             if binding.kind == "exec":
                 handler = partial(self.run_key_file, binding)
-            elif binding.kind == "disabled":
-                handler = lambda: None
             if handler and (stroke := self.prefix_key(name)):
                 active = ~answering & ~helping & ~program & ~Condition(lambda: self.quoted)
                 if binding.when:
                     active &= Condition(lambda pane=binding.when: self.pane == pane)
                 try:
-                    if stroke in {("c-b",), ("c-d",), ("c-f",), ("c-n",), ("c-p",), ("c-w",), ("c-y",), ("c-o",), ("c-r",)}:
+                    if binding.path.name != ".bshrc" and stroke in {("c-b",), ("c-d",), ("c-f",), ("c-n",), ("c-p",), ("c-w",), ("c-y",), ("c-o",), ("c-r",)}:
                         active &= ~emacs
-                    if stroke == ("c-r",):
+                    if binding.path.name != ".bshrc" and stroke == ("c-r",):
                         active &= ~vim
                     keys.add(*stroke, filter=active)(lambda event, handler=handler: self.attempt(handler))
                 except ValueError:

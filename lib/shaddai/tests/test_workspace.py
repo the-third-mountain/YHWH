@@ -127,8 +127,8 @@ class WorkspaceTests(unittest.TestCase):
         tty.shows("Alt+L Focus right")
         tty.send(b"j" + F1_LINUX)
         tty.shows("Help & keys")
-        tty.shows("Alt+1, Alt+F  Focus Files")
-        tty.shows("Alt+3, Alt+T  Focus Terminal")
+        tty.shows("Alt+1, Alt+F, Ctrl+Alt+1  Focus Files")
+        tty.shows("Alt+3, Alt+T, Ctrl+Alt+3  Focus Terminal")
         tty.send(b"\x1b[4~")
         tty.shows("Settings → Keys adjusts panel keys and resize steps.")
         tty.send(b"q")
@@ -144,6 +144,47 @@ class WorkspaceTests(unittest.TestCase):
         tty.send(b"\r")
         tty.shows("Plain text document")
         tty.quit()
+
+    def test_keyboard_capture_from_the_editor_saves_and_disables_a_binding(self):
+        home = TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        bshrc = Path(home.name) / ".bshrc"
+        bshrc.write_text("# My settings\n")
+        _, tty = self.start(env={"HOME": home.name})
+        tty.send(b"\x1b2\x1b[24~")
+        tty.shows("Press a keyboard combination")
+        tty.send(b"\x1b[19~")  # F8
+        tty.shows("f8 · Choose an action")
+        tty.send(b"Bind focus-files\r")
+        tty.shows("Saved f8 in ~/.bshrc.")
+        self.assertEqual(bshrc.read_text(), "# My settings\n# yhwh-key f8 focus-files\n")
+        tty.send(b"\x1b[19~?")
+        tty.shows("Press a keyboard combination")
+        tty.send(b"\x1b[19~Disable combination\r")
+        tty.shows("Saved f8 in ~/.bshrc.")
+        self.assertEqual(bshrc.read_text(), "# My settings\n# yhwh-key f8 off\n")
+
+    def test_window_session_reports_tabs_and_applies_external_anchor_changes(self):
+        runtime = TemporaryDirectory()
+        self.addCleanup(runtime.cleanup)
+        root, tty = self.start(env={"XDG_RUNTIME_DIR": runtime.name})
+        registry = Path(runtime.name) / f"yhwh-sessions-{os.getuid()}"
+        tty.wait_for(lambda lines: registry.exists() and bool(list(registry.glob("*.json"))))
+        record = next(registry.glob("*.json"))
+        state = json.loads(record.read_bytes())
+        first = state["tabs"][0]
+        self.assertEqual(state["active"], first["id"])
+        self.assertEqual(first["cwd"], str(root))
+        tty.send(b"\x10New app tab\r")
+        tty.wait_for(lambda lines: len(json.loads(record.read_bytes())["tabs"]) == 2)
+        anchor = Path(first["anchor"])
+        pending = anchor.with_name("replacement")
+        pending.write_bytes(os.fsencode(root / "Notes"))
+        pending.replace(anchor)
+        tty.send(b"\x1b[5;5~\x1b1@")  # Ctrl+Page Up, Alt+1, @
+        tty.shows("alpha.md")
+        tty.quit()
+        self.assertFalse(record.exists())
 
     def test_focus_keys_keep_editor_and_shell_input_and_restore_maximized_shell(self):
         _, tty = self.start("linux", size=(24, 80))

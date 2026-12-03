@@ -1,7 +1,7 @@
 # Bash's --rcfile replaces its normal interactive startup file.
 if [[ ${YHWH_NO_SHELL_RC:-} != 1 ]]; then
     if [[ ${yhwh_home_rc:-yes} != no && -f ~/.bashrc && -r ~/.bashrc ]]; then . ~/.bashrc; fi
-    if [[ -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
+    if [[ ${__yhwh_bshrc_loaded:-} != 1 && -f ~/.bshrc && -r ~/.bshrc ]]; then . ~/.bshrc; fi
 fi
 [[ -f "${YHWH_BUNDLED_COMPLETION:-}" ]] && . "$YHWH_BUNDLED_COMPLETION"
 if [[ -f "${YHWH_PREFIX_SHELL:-}" ]]; then

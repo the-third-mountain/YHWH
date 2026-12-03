@@ -111,7 +111,7 @@ async function pack() {
   }
 }
 
-async function install(mode, prefix) {
+async function install(mode, prefix, launchers = []) {
   const nested = prefix === world;
   const actual = await tree(prefix, nested);
   const saved = await record(prefix);
@@ -136,7 +136,7 @@ async function install(mode, prefix) {
     await fs.mkdir(metadata, { recursive: true });
     await fs.writeFile(path.join(metadata, 'world'), [name, version, mode].join('\t') + '\n');
     const entries = await tree(incoming, nested);
-    await fs.writeFile(path.join(incoming, ownership), JSON.stringify({ owner: name, version, mode, entries }, null, 2) + '\n');
+    await fs.writeFile(path.join(incoming, ownership), JSON.stringify({ owner: name, version, mode, entries, launchers }, null, 2) + '\n');
 
     // Recheck the existing prefix after preparing the replacement.
     const current = await tree(prefix, nested);
@@ -178,32 +178,89 @@ async function uninstall() {
   console.log('Removed ' + world);
 }
 
-async function main([command, destination]) {
-  if (command === 'package') { console.log(await pack()); return; }
-  if (!['develop', 'install', 'uninstall'].includes(command)) throw new Error('Use make develop, install, uninstall or package.');
-  if (command === 'uninstall' && destination) throw new Error('Uninstall always targets exactly ~/world; PREFIX overrides are refused.');
-  const prefix = path.resolve(destination || (command === 'install' ? path.join(world, sinai) : world));
-  if (prefix === path.parse(prefix).root || prefix === root || prefix.startsWith(root + path.sep) || root.startsWith(prefix + path.sep))
-    throw new Error('Installation prefix must be outside the checkout.');
-
-  const scope = prefix.startsWith(world + path.sep) ? world : prefix;
-  await checkAncestors(prefix);
+async function withLock(scope, action) {
+  await checkAncestors(scope);
   await fs.mkdir(path.dirname(scope), { recursive: true });
   const lock = path.join(path.dirname(scope), '.' + path.basename(scope) + '.yhwh-lock');
   await fs.mkdir(lock).catch(error => {
     if (error.code === 'EEXIST') throw new Error('Installation already in progress: ' + scope);
     throw error;
   });
-  try {
+  try { await action(); }
+  finally { await fs.rmdir(lock); }
+}
+
+async function sharedPrefix(command, destination) {
+  const prefix = path.resolve(destination || path.join(os.homedir(), '.global'));
+  const packageRoot = path.join(prefix, 'lib/yhwh');
+  const bin = path.join(prefix, 'bin');
+  checkDestination(packageRoot);
+  await withLock(prefix, async () => {
+    await checkAncestors(packageRoot);
+    await checkAncestors(bin);
+    const existing = await stat(packageRoot);
+    const saved = existing && await record(packageRoot);
+    if (existing && !saved) throw new Error('Unowned YHWH package path: ' + packageRoot);
+
+    const previous = (saved?.launchers || []).filter(filename =>
+      typeof filename === 'string' && filename !== '.' && filename !== '..' && path.basename(filename) === filename);
+    const target = filename => path.relative(bin, path.join(packageRoot, 'bin', filename));
+    const exists = filename => stat(path.join(bin, filename));
+    const owned = async filename => (await exists(filename))?.isSymbolicLink() &&
+      await fs.readlink(path.join(bin, filename)) === target(filename);
+    const remove = async filename => {
+      if (await owned(filename)) await fs.unlink(path.join(bin, filename));
+    };
+
+    if (command === 'uninstall') {
+      if (!saved) return;
+      verify(await tree(packageRoot), saved);
+      for (const filename of previous) await remove(filename);
+      await fs.rm(packageRoot, { recursive: true });
+      console.log('Removed ' + packageRoot);
+      return;
+    }
+
+    const commands = (await fs.readdir(path.join(root, 'bin'), { withFileTypes: true }))
+      .filter(entry => entry.isFile() || entry.isSymbolicLink()).map(entry => entry.name).sort();
+    for (const filename of commands) {
+      if (await exists(filename) && !await owned(filename))
+        throw new Error('Unrelated executable was preserved: ' + path.join(bin, filename));
+    }
+
+    await fs.mkdir(path.dirname(packageRoot), { recursive: true });
+    await fs.mkdir(bin, { recursive: true });
+    await install(command, packageRoot, commands);
+    for (const filename of commands) {
+      if (!await owned(filename)) await fs.symlink(target(filename), path.join(bin, filename));
+    }
+    for (const filename of previous) if (!commands.includes(filename)) await remove(filename);
+    console.log('Shared PATH: ' + bin);
+  });
+}
+
+function checkDestination(prefix) {
+  if (prefix === path.parse(prefix).root || prefix === root || prefix.startsWith(root + path.sep) || root.startsWith(prefix + path.sep))
+    throw new Error('Installation prefix must be outside the checkout.');
+}
+
+async function main([command, destination, layout]) {
+  if (command === 'package') { console.log(await pack()); return; }
+  if (!['develop', 'install', 'uninstall'].includes(command)) throw new Error('Use make develop, install, uninstall or package.');
+  if (layout === 'shared') return sharedPrefix(command, destination);
+  if (command === 'uninstall' && destination) throw new Error('Legacy uninstall targets exactly ~/world.');
+  const prefix = path.resolve(destination || (command === 'install' ? path.join(world, sinai) : world));
+  checkDestination(prefix);
+  const scope = prefix.startsWith(world + path.sep) ? world : prefix;
+  await checkAncestors(prefix);
+  await withLock(scope, async () => {
     await checkAncestors(prefix);
     if (command === 'uninstall') await uninstall();
     else {
       await fs.mkdir(path.dirname(prefix), { recursive: true });
       await install(command, prefix);
     }
-  } finally {
-    await fs.rmdir(lock);
-  }
+  });
 }
 
 main(process.argv.slice(2)).catch(error => { console.error('yhwh install: ' + error.message); process.exitCode = 1; });

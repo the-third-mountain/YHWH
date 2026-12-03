@@ -9,9 +9,15 @@ yhwh --help
 make help
 ```
 
-`make` opens YHWH. `make tty` opens Shaddai. `make develop` links the checkout into
-`~/world`. `make install` copies a standalone prefix into `~/world/mnt/sinai`.
-`make package` archives that layout in `var/tmp/yhwh/packages/`.
+`make` opens YHWH and `make tty` opens Shaddai. `make install` copies YHWH
+under `$PREFIX/lib/yhwh` and exposes its launchers in `$PREFIX/bin`.
+`make develop` uses links to the checkout. `PREFIX` defaults to `~/.global`.
+`make uninstall` removes the package and its launcher links from that prefix.
+
+`make world-develop` and `make world-install` install the dedicated `~/world`
+and `~/world/mnt/sinai` layouts, respectively, and register their desktop
+launchers. Remove them with `make world-uninstall`. `make package` writes
+the standalone archive under `var/tmp/yhwh/packages/`.
 
 ## Install with pip
 

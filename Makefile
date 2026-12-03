@@ -3,6 +3,7 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
 NODE ?= node
 PYTHON ?= python3
+PREFIX ?= $(HOME)/.global
 ADB ?= adb
 export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
 export YHWH_NODE := $(shell command -v $(NODE))
@@ -22,10 +23,16 @@ yhwh: deps
 run:
 	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open default
 develop install: build
-	$(NODE) src/tools/prefix.cjs $@ $(if $(PREFIX),"$(PREFIX)",)
-	$(NODE) src/tools/desktop.cjs $@ "$(if $(PREFIX),$(PREFIX),$(HOME)/world$(if $(filter install,$@),/mnt/sinai,))"
+	$(NODE) src/tools/prefix.cjs $@ "$(DESTDIR)$(PREFIX)" shared
 uninstall:
-	$(NODE) src/tools/prefix.cjs uninstall $(if $(PREFIX),"$(PREFIX)",)
+	$(NODE) src/tools/prefix.cjs uninstall "$(DESTDIR)$(PREFIX)" shared
+
+.PHONY: world-develop world-install world-uninstall
+world-develop world-install: build
+	$(NODE) src/tools/prefix.cjs $(patsubst world-%,%,$@)
+	$(NODE) src/tools/desktop.cjs $(patsubst world-%,%,$@)
+world-uninstall:
+	$(NODE) src/tools/prefix.cjs uninstall
 	$(NODE) src/tools/desktop.cjs uninstall
 check: verify-deps
 	$(NODE) src/tools/build.cjs

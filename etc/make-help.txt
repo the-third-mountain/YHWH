@@ -21,9 +21,12 @@ make obsidian-install VAULT=PATH   Install plugin assets into an existing vault
 make check           Core, workflow and headless UI tests
 make test            Core tests (no desktop, installation or uninstallation)
 make test-ui         Electron UI tests on the current display
-make develop         Link the checkout into ~/world + violet Development desktop app
-make install         Copy the prefix into ~/world/mnt/sinai + gold YHWH desktop app
-make uninstall       Remove verified, project-owned ~/world; refuse conflicts
+make develop         Link the checkout into PREFIX/lib/yhwh and expose PREFIX/bin launchers
+make install         Install YHWH at PREFIX/lib/yhwh (PREFIX defaults to ~/.global)
+make uninstall       Remove YHWH from the selected prefix
+make world-develop   Link the checkout into ~/world and register its desktop app
+make world-install   Install at ~/world/mnt/sinai and register its desktop app
+make world-uninstall Remove the verified ~/world installation
 make package         Archive the built prefix in var/tmp/yhwh/packages
 make pypi            Build and check the Python wheel and source archive in dist/
 make push-test       Build and upload the Python packages to TestPyPI with Twine
@@ -37,7 +40,7 @@ make world           Build the Sinai root at /mnt/sinai
 make chroot          Enter Sinai
 make clean           Remove temporary build outputs
 
-Installation alone supports PREFIX=/disposable/prefix for testing.
+Override PREFIX to use a different shared installation directory.
 
 make nsh             Build and assemble the standalone sh/bash place in zan
 make universe        Build and assemble flat-file prefix tools in zan
@@ -50,7 +53,7 @@ make bootstrap-chroot-lord Send a live request from the disposable Linux root
 make bootstrap-generate Rebuild after changing gen in a disposable place
 make bootstrap-independent Check login and live lord on the current system
 Desktop entries/icons install to $XDG_DATA_HOME (default ~/.local/share).
-Uninstall always verifies exactly $HOME/world. It never follows symlink targets.
+Uninstall verifies the YHWH-owned paths in the selected prefix.
 Node >=22.12, npm, Make, Bash, Git, tar, fold, Python 3 and file are required.
 Native node-pty compilation may need a C++ toolchain. UI checks need Xvfb.
 On NixOS use YHWH_ELECTRON=/native/electron or make nix-shell.

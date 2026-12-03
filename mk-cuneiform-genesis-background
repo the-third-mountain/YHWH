@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+lordylordydaddysforty -f --verbose << "EOF"
+PREVIOUS PROMPT: If Abraham or someone the character was based on really (roughly) existed in that time and place in Ur of the Chaldees, what writing system would he most likely have been using? Cuneiform?
+
+CURRENT PROMPT: Great\! I want something like the Wadi El Hol inscription we currently have for Exodus mode, but I want some plausible Ur of the Chaldees cuneiform from the Abraham era. It should be a real inscription and be something funny and relevant, like the Akkadian / Babylonian cuneiform from the Gilgamesh epic talking about the flood.
+
+Let's use the cuneiform from Gilgamesh that says this, but let's make the changes I made to it below.
+
+
+And the big dark terror said to him:
+Abraham, Abraham, get up and wander.
+The seed I am promising you surely will find.
+When the gods, I mean me, when I created mankind,
+They, I mean me, established death for mankind,
+And withheld eternal life for themselves. That's me.
+As for you, Abraham, don't let your stomach be full,
+Always be wandering, night and day.
+Don't make every day a delight,
+Night and day do not play or dance.
+Your clothes should be sackcloth,
+And ashes upon your head,
+You should bathe infrequently.
+Send away the little one holding your hand,
+Send your other wife away too.
+They gone now? Great. Ok Abe, listen up.
+I've got an idea for your son.
+You only son. The one you love. Isaac.
+Abe it doesn't matter what El thinks.
+Hear me out Abe. Abe look at me.
+Love Always. Scratch that. Love One Way.
+Yahweh. Get it? No? God dammit Abe...
+Sincerely, YHWH.
+P.S. I exist.
+
+You can scatter it around the background of the Genesis version
+in the same sort of way Wadi El Hol is on the Exodus version,
+but make the cuneiform smaller so it's not too distracting.
+Basically just make it look gorgeous. It can be a bit of an
+imperfect translation. I just want it to be a sort of easter
+egg that curious folks can stumble upon. There should be
+somewhere deep in the interface's settings or something
+that provides a translation. Use my translation up above
+verbatim, but just approximate it as well as you can in
+Ur of the Chaldees Abe era Cuneiform. Don't worry if it's
+a bit hard to do exactly. Anyways, do that now.
+EOF

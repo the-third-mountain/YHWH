@@ -8,7 +8,8 @@ await mkdir(out, { recursive: true });
 await build({ absWorkingDir: root, entryPoints: ['src/main.ts'], outfile: join(out, 'main.js'), bundle: true, format: 'cjs', target: 'es2020', external: ['obsidian', 'node:*'], loader: { '.md': 'text', '.jpg': 'dataurl', '.png': 'dataurl' } });
 const font = await readFile(paths.share('assets/Phoenician.ttf'));
 const css = await readFile(paths.etc('obsidian/styles.css'), 'utf8');
-const inscriptionsCSS = await readFile(paths.share('assets/wadi-el-hol.css'), 'utf8');
+const inscriptionsCSS = (await Promise.all(['wadi-el-hol.css', 'genesis-cuneiform.css'].map(file =>
+  readFile(paths.share('assets', file), 'utf8')))).join('\n');
 const schoolCSS = await readFile(join(paths.root, 'src/lib/nhs/view.css'), 'utf8');
 const license = await readFile(paths.share('assets/OFL.txt'), 'utf8');
 const han = await readFile(paths.share('fonts/yhwh-han.woff2'));

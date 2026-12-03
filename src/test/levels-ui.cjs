@@ -5,6 +5,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const run = command => page.evaluate(command => window.YHWH.run(command), command);
   const level = id => page.waitForFunction(id => document.body.dataset.level === id, id);
   const welcome = page.locator('.document-content:visible .welcome');
+  const genesisInscription = page.locator('.document-content:visible > .genesis-cuneiform');
   const inscriptions = page.locator('.document-content:visible > .wadi-el-hol');
   const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
@@ -44,6 +45,7 @@ module.exports = async function checkLevels(page, screenshot) {
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
     assert.equal(await heading.innerText(), 'Welcome to We.');
+    assert.equal(await genesisInscription.count(), id === 'genesis' ? 1 : 0);
     assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
     assert.equal(await page.getByRole('button', { name: `Play ${levelAt(energy).label} YHWH song` }).isVisible(), true);
   };
@@ -66,6 +68,15 @@ module.exports = async function checkLevels(page, screenshot) {
   await choose(100, 'genesis');
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('body').evaluate(body => body.classList.contains('theme-light')), true);
+  assert.equal(await genesisInscription.getAttribute('aria-hidden'), 'true');
+  await run('settings');
+  await dialog.getByRole('button', { name: 'Presence', exact: true }).click();
+  const translation = dialog.locator('.genesis-inscription > p');
+  assert.equal(await translation.isVisible(), false);
+  await dialog.getByText('Genesis inscription', { exact: true }).click();
+  assert.equal(await translation.isVisible(), true);
+  assert.match(await translation.textContent(), /^And the big dark terror said to him:\n[\s\S]*\nSincerely, YHWH\.\nP\.S\. I exist\.$/);
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
   const originalLayout = await layout();
   const logo = welcome.locator('.logo-signature');
   const originalLogo = await logo.boundingBox();
@@ -145,6 +156,8 @@ module.exports = async function checkLevels(page, screenshot) {
   });
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /Mo.*b\*sh is burning/i);
+  assert.equal(await welcome.locator('pre').count(), 0);
+  await checkAbout(['God is a four letter word.']);
   assert.doesNotMatch(await slider.getAttribute('aria-valuetext'), /Free/i);
   assert.equal(await logo.locator('.edition-mark .ld-mark').isVisible(), true);
   assert.equal(await logo.locator('.separate-mark').isVisible(), true);

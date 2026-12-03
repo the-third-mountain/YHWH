@@ -32,6 +32,7 @@ import { installInitial } from './initial.js';
 import { randomUUID } from '../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../lib/presence.cjs';
 import { levels, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
+import { addGenesisBackdrop, addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../lib/inbox.cjs';
 import mailAttachments from '../../lib/mode-mail-images.mjs';
 
@@ -349,6 +350,7 @@ function welcome(tab, level = currentLevel(tab)) {
   const inscriptions = level.id === 'exodus' ? '<div class="wadi-el-hol" aria-hidden="true"></div>' : '';
   tab.document.innerHTML = inscriptions + ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
+  if (level.id === 'genesis') addGenesisBackdrop(tab.document);
   tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
 }
 function activate(id) {
@@ -1339,7 +1341,9 @@ function settings() {
       row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userDirectory)}/rc</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
     <footer><label>Apply to <select name="_scope"><option value="/">Everywhere</option><option value="${escape(tab.cwd)}">This directory and children</option></select></label><button class="primary" type="submit">Save settings</button></footer></div></form>`);
   dialog.querySelector('[data-section="files"] h3').insertAdjacentHTML('afterend', row('Default directory', mobile ? 'Opens from the app icon. Leave blank to open the app’s storage root (/).' : 'Opens from the app launcher. Leave blank to open your home directory.', `<input name="default_directory" value="${escape(boot.defaultDirectory)}" autocomplete="off" spellcheck="false">`));
-  dialog.querySelector('[data-section="presence"]').insertAdjacentHTML('beforeend', '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
+  const presenceSettings = dialog.querySelector('[data-section="presence"]');
+  presenceSettings.insertAdjacentHTML('beforeend', '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
+  addGenesisTranslation(presenceSettings);
   if (boot.interface === 'mobile') {
     dialog.querySelector('[name="terminal_font_size"]').closest('label').hidden = true;
     dialog.querySelector('[name="pdf_open"]').closest('label').querySelector('small').textContent = 'Preview here, or export/share through your device. Choose once for all PDFs or ask each time.';

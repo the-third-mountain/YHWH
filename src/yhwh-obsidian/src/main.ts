@@ -12,6 +12,7 @@ import letterCopy from '../../../etc/default/words.json';
 import verseCopy from '../../../etc/default/text-verses.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../lib/circus.cjs';
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, levels, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../lib/levels.cjs';
+import { addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
 import { installHotkeys } from './hotkeys';
@@ -744,5 +745,6 @@ class YHWHSettings extends PluginSettingTab {
     el.createEl('p', { text: ui("settings-above-are-defaults-optional-yhwh-rc-and") });
     el.createEl('pre', { text: '/\n    mode=yhwh\n    accent="#b7a1ef"\n\n"/Writing a book"\n    title="Let there be words"\n    follow_active=false' });
     if (p.configErrors.length) el.createEl('pre', { text: p.configErrors.join('\n'), cls: 'yhwh-errors' });
+    addGenesisTranslation(el);
   }
 }

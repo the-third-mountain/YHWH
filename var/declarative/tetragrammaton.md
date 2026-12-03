@@ -69,15 +69,9 @@ YHWH level Exodus
 
 The Wadi el-Hol inscriptions sit behind the welcome text.
 
-```
-               אל
-L||⅂ is a four letter 山||Δ
-            ..   && 二
-```
-
 Mo. The b*sh is burning.
 
-YHWH calls you Mo. The poem is carried forward from the former 曰 edition.
+YHWH calls you Mo. About YHWH includes “God is a four letter word.” in Genesis and Exodus.
 
 ---
 

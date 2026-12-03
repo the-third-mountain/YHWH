@@ -5,6 +5,7 @@ const ui = interfaceText(interfaceCopy);
 import { App, FileSystemAdapter, ItemView, MarkdownRenderer, Menu, Modal, Scope, setIcon, TextFileView, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { ORIGIN as circusOrigin } from '../../lib/circus.cjs';
 import mailImages from '../../lib/mode-mail-images.mjs';
+import { addGenesisBackdrop } from '../../lib/genesis-inscription.mjs';
 import type YHWH from './main';
 import { parent, resolvePath, words } from './core';
 import { ATLAS } from './atlas';
@@ -150,9 +151,12 @@ export class Navigator extends ItemView {
     el.empty();
     const controls = p.heading(el, ui("files"));
     const level = p.level();
-    if (level.id === 'exodus' && !el.style.getPropertyValue('--yhwh-background')) {
-      const inscriptions = el.createDiv({ cls: 'wadi-el-hol', attr: { 'aria-hidden': 'true' } });
-      inscriptions.style.setProperty('--wadi-image', `url("${mailImages['getting-root-wadi-el-hol-inscription-tracings.jpg']}")`);
+    if (!el.style.getPropertyValue('--yhwh-background')) {
+      if (level.id === 'genesis') addGenesisBackdrop(el);
+      if (level.id === 'exodus') {
+        const inscriptions = el.createDiv({ cls: 'wadi-el-hol', attr: { 'aria-hidden': 'true' } });
+        inscriptions.style.setProperty('--wadi-image', `url("${mailImages['getting-root-wadi-el-hol-inscription-tracings.jpg']}")`);
+      }
     }
     const isNietzsche = level.id === 'nietzsche';
     const circusToggle = button(controls, 'Circus', 'Nietzsche Family Circus', () => {

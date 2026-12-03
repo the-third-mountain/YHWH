@@ -114,7 +114,8 @@ async function exportSupport(destination) {
   await mkdir(join(destination,'lib'),{recursive:true});
   for (const file of ['text.cjs', 'text.d.cts', 'levels.cjs', 'levels.d.cts', 'circus.cjs', 'circus.d.cts', 'universe-seeds.cjs', 'universe-seeds.d.cts',
     'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.mjs', 'mode-mail-images.d.mts', 'cvnt.cjs', 'executable.cjs', 'runtime-mode.cjs',
-    'verse-display.cjs', 'verse-display.d.cts', 'verse-reference.cjs', 'key-names.cjs', 'bshrc-format.cjs']) {
+    'verse-display.cjs', 'verse-display.d.cts', 'verse-reference.cjs', 'key-names.cjs', 'bshrc-format.cjs',
+    'genesis-inscription.mjs', 'genesis-inscription.d.mts']) {
     const source = await readFile(join(system, 'src/lib', file), 'utf8');
     await writeFile(join(destination, 'lib', file), source.replaceAll('../../etc/', '../etc/')
       .replaceAll('../../share/yhwh/verses/', '../etc/verses/').replaceAll('../../share/yhwh/assets/', '../assets/'));
@@ -143,7 +144,8 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 await build({absWorkingDir:root,entryPoints:['src/main.ts'],outfile:'main.js',bundle:true,format:'cjs',target:'es2020',external:['obsidian','node:*'],loader:{'.md':'text','.jpg':'dataurl','.png':'dataurl'}});
 const font=await readFile(new URL('../assets/Phoenician.ttf',import.meta.url));
 const css=await readFile(new URL('../etc/styles.css',import.meta.url),'utf8');
-const inscriptionsCSS=await readFile(new URL('../assets/wadi-el-hol.css',import.meta.url),'utf8');
+const inscriptionsCSS=(await Promise.all(['wadi-el-hol.css','genesis-cuneiform.css'].map(file=>
+  readFile(new URL('../assets/'+file,import.meta.url),'utf8')))).join('\\n');
 const schoolCSS=await readFile(new URL('../lib/nhs/view.css',import.meta.url),'utf8');
 const sourceCSS=await verseCSS(fileURLToPath(new URL('../etc/default/verse-source.css',import.meta.url)));
 await writeFile(new URL('../styles.css',import.meta.url),'@font-face{font-family:YHWH-Phoenician;src:url(data:font/ttf;base64,'+font.toString('base64')+')}\\n'+css+'\\n'+inscriptionsCSS+'\\n'+schoolCSS+'\\n'+sourceCSS);

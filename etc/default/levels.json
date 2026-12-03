@@ -63,7 +63,9 @@
       "energy": 120,
       "song": "https://www.youtube.com/watch?v=NieC8KA0EvI&t=140s",
       "welcome": "Mo. The b*sh is burning.",
-      "poem": "               אל\nL||⅂ is a four letter 山||Δ\n            ..   && 二",
+      "about": [
+        "God is a four letter word."
+      ],
       "names": [
         "Mo"
       ],

@@ -172,7 +172,7 @@ ios: mobile-build
 	cd src && ./node_modules/.bin/cap sync ios
 	cd src && ./node_modules/.bin/cap open ios
 
-.PHONY: health-apk health-check
+.PHONY: health-apk health-install health-check
 health-apk: health-task := assembleDebug
 health-check: health-task := testDebugUnitTest
 health-apk health-check:
@@ -185,6 +185,8 @@ health-apk health-check:
 		mkdir -p var/tmp/yhwh/health && \
 		cp src/yhwh-health/build/outputs/apk/debug/yhwh-health-debug.apk var/tmp/yhwh/health/; \
 	fi
+health-install:
+	"$(ADB)" install -r var/tmp/yhwh/health/yhwh-health-debug.apk
 
 .PHONY: tty tty-deps tty-build tty-check world chroot
 tty-deps:

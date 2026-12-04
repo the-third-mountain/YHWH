@@ -20,10 +20,10 @@ with the land promise. The app determines night by the phone’s clock.
 
 From the YHWH root, run `make health-apk` for
 `var/tmp/yhwh/health/yhwh-health-debug.apk`. Install it on an Android 8.0+ phone
-with `adb install -r var/tmp/yhwh/health/yhwh-health-debug.apk` or open the APK on
-the phone. `make health-check` runs the cadence tests. The build uses the shared
-Android Gradle wrapper and SDK 36. The YHWH Nix shell supplies the toolchain on
-NixOS when an SDK path is unset.
+with `make health-install` or open the APK on the phone. `make health-check`
+runs the cadence tests. The build uses the shared Android Gradle wrapper and
+SDK 36. The YHWH Nix shell supplies the toolchain on NixOS when an SDK path is
+unset.
 
 ## Backdrop
 

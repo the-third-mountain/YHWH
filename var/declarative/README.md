@@ -10,6 +10,8 @@ The checkout and installed system use the same prefix layout.
 Commands live in `bin/`, editable defaults in `etc/`, shell and terminal
 support in `lib/`, shared assets in `share/`, and app implementation in `src/`.
 The root Makefile owns build, launch, and test targets.
+`make health-install` installs the existing YHWH Health debug APK on a connected
+Android device using `adb install -r`.
 
 On Unix, `make install` copies commands to `$PREFIX/bin`, libraries to
 `$PREFIX/lib`, configuration to `$PREFIX/etc`, and man pages to

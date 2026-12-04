@@ -1,6 +1,7 @@
 {
   "theme": "yhwh",
   "energy": "100",
+  "genesis_background": "wadi-el-hol",
   "font_size": "18",
   "show_hidden": "false",
   "ask_at": "false",

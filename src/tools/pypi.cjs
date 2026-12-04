@@ -7,7 +7,7 @@ const { version } = require('../package.json');
 const lockfile = require('../package-lock.json');
 
 const releaseFiles = [
-  'bin', 'etc', 'lib', 'share', 'src/lib', 'src/tools', 'src/package.json',
+  'bin', 'etc', 'lib', 'share', 'usr/share/man', 'src/lib', 'src/tools', 'src/package.json',
   'src/yhwh-default', 'src/yhwh-three', 'src/yhwh-sinammon', 'src/yhwh-mobile',
   'src/yhwh-obsidian', 'src/company', 'var/declarative', 'mnt/we',
   'mnt/roots/mnt/horeb', 'mnt/sinai/mnt/sinai',
@@ -47,7 +47,8 @@ async function stagePrefix(directory, prefix, build) {
   const tracked = run('git', ['ls-files', '-z', '--', ...releaseFiles], root, capture);
   // Local builds can include new app source before it is staged in Git.
   const newSource = run('git', ['ls-files', '-z', '--others', '--exclude-standard', '--',
-    ':(glob)etc/keys/**/*.js', ':(glob)src/lib/**/*.cjs', ':(glob)src/yhwh-obsidian/src/**/*.ts'], root, capture);
+    ':(glob)etc/keys/**/*.js', ':(glob)src/lib/**/*.cjs', ':(glob)src/yhwh-obsidian/src/**/*.ts',
+    'src/lib/welcome-background.mjs', 'src/lib/welcome-background.d.mts', 'usr/share/man'], root, capture);
   const files = new Set([...tracked.split('\0').filter(Boolean), ...newSource.split('\0').filter(Boolean), ...shellCompletions]);
   for (const filename of files) await copyFile(prefix, filename);
   for (const asset of ['default/ui', 'three/renderer.js', 'obsidian/main.js', 'obsidian/styles.css', 'mobile/ui']) {

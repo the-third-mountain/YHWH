@@ -15,6 +15,8 @@ async function fixture(t) {
   delete env.YHWH_USER_PREFIX;
   delete env.YHWH_CONFIG_HOME;
   delete env.YHWH_LAUNCHER_DIR;
+  delete env.PREFIX;
+  delete env.YHWH_NO_SHELL_RC;
   const run = async (program, args, input = '', cwd = directory) => {
     const streams = await fs.mkdtemp(path.join(directory, 'stdio-'));
     const inputPath = path.join(streams, 'stdin'), stdoutPath = path.join(streams, 'stdout'), stderrPath = path.join(streams, 'stderr');
@@ -130,7 +132,7 @@ test('rc setup preserves authored code and key directives and sources Bash only 
     . "$HOME/.bshrc"
     first=$PATH
     . "$HOME/.bshrc"
-    [[ $PATH == "$first" && $PATH == "$launcher:$user_bin:$HOME/old bin::"* ]] || exit 1
+    [[ $PREFIX == "$HOME/.global" && $PATH == "$first" && $PATH == "$launcher:$user_bin:$PREFIX/bin:$HOME/old bin::"* ]] || exit 1
     command -v yhwh
   `, 'bash', path.dirname(yhwh)]);
   assert.equal(precedence.code, 0, precedence.stderr);
@@ -155,6 +157,20 @@ test('rc setup preserves authored code and key directives and sources Bash only 
   assert.equal(completion.code, 0, completion.stderr);
   assert.equal(completion.stdout, '<trial>\n<at>\n<--bshrc-only>\n<alpine>\n<trial directory>\n');
 
+});
+
+test('installation prefix uses the shell rc, environment, and home default', async t => {
+  const { cli, directory, run, write } = await fixture(t);
+  const fallback = await cli(['prefix']);
+  assert.equal(fallback.stdout.trim(), path.join(directory, '.global'));
+  await write('.bshrc', 'echo startup output\nPREFIX="$HOME/custom prefix"\n', { mode: 0o600 });
+  const configured = await cli(['prefix', '--json']);
+  const layout = JSON.parse(configured.stdout);
+  assert.equal(layout.source, '~/.bshrc');
+  assert.equal(layout.dirs.man, path.join(directory, 'custom prefix/usr/share/man'));
+  assert.equal(layout.log, path.join(directory, 'custom prefix/var/log/yhwh'));
+  const override = await run('env', ['PREFIX=~/explicit prefix', yhwh, 'prefix']);
+  assert.equal(override.stdout.trim(), path.join(directory, 'explicit prefix'));
 });
 
 test('home key edits retain other .bshrc lines and reject stale edits', async t => {

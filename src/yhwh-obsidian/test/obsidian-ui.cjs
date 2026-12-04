@@ -49,6 +49,39 @@ const { spawnSync } = require('node:child_process');
     await page.locator('[data-type="yhwh-navigator"] .yhwh-heading').waitFor();
     console.log('✓ Plugin loads in real Obsidian with a separate profile and vault');
     const evaluate = fn => page.evaluate(fn);
+    const background = page.locator('[data-type="yhwh-navigator"] .yhwh');
+    await background.locator('.wadi-el-hol').waitFor();
+    assert.equal(await background.locator('.genesis-cuneiform').count(), 0);
+    await evaluate(() => {
+      app.setting.open();
+      app.setting.openTabById('yhwh');
+    });
+    const backgroundSelector = 'select[aria-label="Genesis background"]';
+    // Obsidian can place Settings in a separate window.
+    await page.waitForFunction(selector => app.setting.activeTab?.containerEl.querySelector(selector), backgroundSelector);
+    assert.equal(await page.evaluate(selector => app.setting.activeTab.containerEl.querySelector(selector).value, backgroundSelector), 'wadi-el-hol');
+    async function setGenesisBackground(value) {
+      await page.evaluate(({ selector, value }) => {
+        const select = app.setting.activeTab.containerEl.querySelector(selector);
+        select.value = value;
+        select.dispatchEvent(new select.ownerDocument.defaultView.Event('change', { bubbles: true }));
+      }, { selector: backgroundSelector, value });
+    }
+    await setGenesisBackground('cuneiform');
+    await background.locator('.genesis-cuneiform').waitFor();
+    assert.equal(await background.locator('.wadi-el-hol').count(), 0);
+    await setGenesisBackground('wadi-el-hol');
+    await background.locator('.wadi-el-hol').waitFor();
+    await evaluate(() => app.setting.close());
+    await evaluate(() => app.plugins.plugins.yhwh.selectLevel(50));
+    const zarathustra = background.locator('.zarathustra-background blockquote');
+    assert.equal(await zarathustra.innerText(), 'When Zarathustra was thirty years old, he left his home and the lake of his home, and went into the mountains. 山');
+    assert.equal(await zarathustra.locator('.zarathustra-mountain').innerText(), '山');
+    await evaluate(() => app.plugins.plugins.yhwh.selectLevel(120));
+    await background.locator('.wadi-el-hol').waitFor();
+    assert.equal(await background.locator('.zarathustra-background').count(), 0);
+    await evaluate(() => app.plugins.plugins.yhwh.selectLevel(100));
+    console.log('✓ Wadi el-Hol defaults, opt-in cuneiform and the Zarathustra quotation');
     const capture = page.getByRole('textbox', { name: 'Press a keyboard combination' });
     await page.keyboard.press('F12');
     await capture.waitFor();

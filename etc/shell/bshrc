@@ -1,25 +1,41 @@
-#!/b*n/b*sh
+#!/bin/sh
 #
 # YHWH's burning bash.
 #
-# Burning it in (ב) fire (אש).
-# But the bush (הסנה, HSNH) was not consumed.
-# cf. באש
+# In fire (באש, bash).
+# But the b*sh (הסנה, hsnh) was not consumed.
 # https://biblehub.com/hebrew/887.htm
 # https://biblehub.com/hebrew/baesh_784.htm
+# Best fucking joke ever.
+
+# Source this file from ~/.{ba,z,}shrc with:
+# source ~/.bshrc
 
 # "Hot" keys
-#
+# ==========
 # Bind a key with a line like:
 #
 # yhwh-key ctrl/alt/k hotkeys
 #
 # Use 'off' in place of the command to drop a binding.
 
-# Source this file from ~/.bashrc or ~/.zshrc with:
-# source ~/.bshrc
+# IT'S YHWH. THE PATH IS NOT FUCKING UNSET, AND IF IT IS, I'LL SET IT.
+# Just do export x="blah:$x" for the relevant paths.
+#
+# PREFIX is a directory with a bin, a lib, and so on. You can point the
+# various PATHs into it. We might eventually need a search order for
+# prefixes. For now let's get the simplest version working and make the
+# app really good at managing it. That way you naturally understand the
+# wonderfully simple "shell and rc file and personal ~/bin" workflow,
+# and what it means to 'install' something and so on. Most devs have no
+# fucking clue what the physical environment is. Work-devs and sub-retard
+# PMs have spent the past several decades moving everything into
+# language-specific venvs, so I'm going to take over the *physical*
+# environment while everyone else is scared and hiding in virtual
+# environments.
+# YOLO this shit.
 
 export PREFIX="$HOME/.global"
-export PATH="$PREFIX/bin:$PATH"
-export MANPATH="$PREFIX/usr/share/man:$MANPATH"
-export LD_LIBRARY_PATH="$PREFIX/lib:$LD_LIBRARY_PATH"
+export PATH="$PREFIX/bin${PATH:+:$PATH}"
+export MANPATH="$PREFIX/usr/share/man:${MANPATH-}"
+export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

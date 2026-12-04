@@ -66,11 +66,12 @@ async function main() {
       });
       await page.getByRole('button', { name: 'Play Genesis YHWH song' }).tap();
       assert.equal(await page.evaluate(() => window.openedSong), 'https://www.youtube.com/watch?v=PVjiKRfKpPI');
-      await page.getByRole('button', { name: 'Open shell', exact: true }).tap();
+      await page.locator('#mobile-nav').getByRole('button', { name: 'logos', exact: true }).tap();
+      await page.locator('#dialog').getByRole('button', { name: 'Open Initial' }).tap();
       await page.locator('.initial-shell-dialog[open]').getByRole('button', { name: 'Close Initial' }).tap();
       await page.getByRole('button', { name: 'Open menu' }).tap();
       await page.getByRole('button', { name: 'Shell directories (~ . @ /)', exact: true }).tap();
-      assert.match(await page.locator('#dialog').innerText(), /Prefix for this tab[\s\S]*Root of this view/);
+      assert.match(await page.locator('#dialog').innerText(), /Working bookmark for this tab[\s\S]*Root of this view/);
       await page.getByRole('button', { name: 'Close dialog' }).tap();
       await page.screenshot({ path: path.join(artifacts, `${device.name}-welcome.png`) });
       const dot = page.locator('#initial-dot'), dotBox = await dot.boundingBox();
@@ -127,7 +128,7 @@ async function main() {
       assert.equal((await page.locator('#dialog[open] pre').textContent()).trim(), 'Hello world!');
       await page.keyboard.press('Escape');
       const shortcuts = page.getByRole('group', { name: 'Shell directories', exact: true });
-      const anchorButton = shortcuts.getByRole('button', { name: 'Go to tab prefix', exact: true });
+      const anchorButton = shortcuts.getByRole('button', { name: 'Go to working bookmark', exact: true });
       const homeButton = shortcuts.getByRole('button', { name: 'Go to home directory', exact: true });
       const rootButton = shortcuts.getByRole('button', { name: 'Go to root directory', exact: true });
       assert.deepEqual(await shortcuts.locator('button > span').allTextContents(), ['~', '@', '/']);
@@ -137,7 +138,7 @@ async function main() {
       await page.waitForFunction(() => window.YHWH.active().cwd === '/Empty folder');
       await shortcuts.getByRole('button', { name: 'Shell directory actions' }).tap();
       const directoryMenu = page.locator('#dialog[open]');
-      assert.equal(await directoryMenu.getByRole('button', { name: 'cwat · Set @ to selected directory' }).isVisible(), true);
+      assert.equal(await directoryMenu.getByRole('button', { name: 'Set @ to selected directory' }).isVisible(), true);
       assert.equal(await directoryMenu.getByRole('button', { name: 'Set / · Open as root' }).isVisible(), true);
       await page.keyboard.press('Escape');
       await homeButton.tap();
@@ -147,9 +148,7 @@ async function main() {
       await rootButton.tap();
       await page.waitForFunction(() => window.YHWH.active().cwd === '/' && window.YHWH.active().anchor === '/Empty folder');
       await page.locator('#file-list').press('@');
-      await page.waitForFunction(() => window.YHWH.active().cwd === '/Empty folder');
-      await rootButton.tap();
-      await page.waitForFunction(() => window.YHWH.active().cwd === '/');
+      assert.equal(await page.evaluate(() => window.YHWH.active().cwd), '/');
       await page.locator('#file-list [data-path="/notes.md"]').tap();
       await page.waitForFunction(() => window.YHWH.active()?.file?.name === 'notes.md');
       assert.equal(await page.locator('#navigation-area').isVisible(), false);

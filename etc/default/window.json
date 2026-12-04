@@ -3,6 +3,7 @@
   "height": 900,
   "minWidth": 760,
   "minHeight": 500,
+  "maximized": true,
   "fullscreen": false,
   "backgroundColor": "#1b1b20"
 }

@@ -1,0 +1,52 @@
+.statusbar #logos-button {
+  align-self: stretch;
+  border-radius: 0;
+  border-inline-start: 1px solid var(--line);
+  padding-inline: .75rem 0;
+  color: var(--green);
+  font-family: ui-monospace, monospace;
+}
+
+.logos {
+  display: grid;
+  gap: .85rem;
+  font-family: ui-monospace, monospace;
+}
+.logos input { min-width: 0; font: inherit; }
+.logos-prompt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  padding: .5rem;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.logos-prompt label { padding-inline-start: .35rem; color: var(--green); white-space: nowrap; }
+.logos-prompt input { background: transparent; border-color: transparent; }
+.logos-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.logos-sections button { min-height: 3rem; border: 1px solid var(--line); padding: .4rem; font: inherit; }
+.logos-sections button[aria-pressed="true"] { color: var(--green); background: var(--sidebar); border-color: var(--green); }
+.logos-sections small { display: block; color: var(--muted); font-size: .72em; }
+.logos-directory, .logos footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.logos-directory code { min-width: 0; overflow-wrap: anywhere; }
+.logos-directory button { flex: none; }
+.logos-commands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  align-content: start;
+  gap: .4rem;
+  min-height: 7rem;
+  max-height: 36vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--sidebar);
+  padding: .6rem;
+}
+.logos-commands button { text-align: start; overflow-wrap: anywhere; font: inherit; }
+.logos-commands p { grid-column: 1 / -1; margin: .2rem; }
+.logos footer { color: var(--muted); font-size: .82em; }
+.logos-output { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24vh; overflow: auto; }
+.logos [role="alert"] { margin: 0; color: var(--danger); }

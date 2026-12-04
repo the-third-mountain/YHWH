@@ -3,7 +3,7 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
 NODE ?= node
 PYTHON ?= python3
-PREFIX ?= $(HOME)/.global
+export PREFIX DESTDIR
 ADB ?= adb
 export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
 export YHWH_NODE := $(shell command -v $(NODE))
@@ -22,10 +22,13 @@ yhwh: deps
 	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open default $(if $(THEME),--theme "$(THEME)",)
 run:
 	cd "$(WORKSPACE)" && "$(ROOT)/bin/yhwh" open default
+ifeq ($(shell uname -s),Linux)
+develop install: tty-build
+endif
 develop install: build
-	$(NODE) src/tools/prefix.cjs $@ "$(DESTDIR)$(PREFIX)" shared
+	$(NODE) src/tools/prefix.cjs $@ '' shared
 uninstall:
-	$(NODE) src/tools/prefix.cjs uninstall "$(DESTDIR)$(PREFIX)" shared
+	$(NODE) src/tools/prefix.cjs uninstall '' shared
 
 .PHONY: world-develop world-install world-uninstall
 world-develop world-install: build

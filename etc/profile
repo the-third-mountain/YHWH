@@ -4,12 +4,10 @@
 # export yhwh_bashrc_file=etc/bashrc
 # export yhwh_completions_directory=lib/bash/completions
 
-# @ is a tab's shell prefix. Relative paths follow @. Absolute paths are fixed.
-# yhwh_bin=bin
-# yhwh_lib=lib
-# yhwh_etc=etc
-# yhwh_at_path=yes
-# yhwh_at_rc=.yhwh/etc/at
+# PREFIX is the installation directory (default: ~/.global).
+# export PREFIX="$HOME/.global"
+#
+# @ is the Files bookmark.
 # yhwh_cd_rc=.yhwh/etc/cd
 #
 # Bash tabs source ~/.bashrc, then ~/.bshrc for tab-specific settings.
@@ -17,10 +15,8 @@
 # export YHWH_LORD_IS=https://github.com/thedynamiclinker/lord
 #
 # Commands and functions here run in the real shell.
-# yhwh_enter() { printf '@ %s\n' "$1"; }
-# yhwh_leave() { :; }  # $1 old @, $2 new @
 # yhwh_cd() { printf '. %s\n' "$1"; }  # $1 new PWD, $2 previous PWD
 # yhwh_cd_rc is sourced on cd, with those same arguments. Enable it for directories you trust.
 #
-# Source this profile again and refresh @ with: cwat --reload
+# Source this profile again with: cwat --reload
 # Shell-first Shaddai startup: yhwh_shell_first=true

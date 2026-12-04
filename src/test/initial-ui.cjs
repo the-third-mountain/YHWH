@@ -3,7 +3,8 @@ const path=require('node:path');
 module.exports=async function initialUI(page,artifacts) {
   const dialog=page.locator('#initial-dialog');
   const press=async action=>{await dialog.locator(`[data-initial="${action}"]`).click();};
-  await page.locator('#initial-commands').click();
+  await page.locator('#mobile-nav [data-command=logos]').click();
+  await page.locator('#dialog').getByRole('button', { name: 'Open Initial', exact: true }).click();
   await page.waitForSelector('#initial-dialog[open] .initial-shelf');
   assert.deepEqual(await dialog.locator('[data-kind]').allTextContents(), ['Atomics/bin', 'Builtins/usr/bin', 'Letters~/.bshrc', 'Logos~/bin']);
   await dialog.locator('.initial-tile').filter({ has: page.locator('b', { hasText: /^ls$/ }) }).tap();
@@ -158,7 +159,8 @@ module.exports=async function initialUI(page,artifacts) {
   await page.locator('#mobile-dialog header button').click();
   // Recreate bridge and WebView: aliases, gestures and ordinary ~/bin files survive.
   await page.reload();await page.waitForFunction(()=>window.YHWH?.commands.has('mobile-tabs'));
-  await page.locator('#initial-commands').click();await page.waitForSelector('#initial-dialog[open] .initial-shelf');
+  await page.locator('#mobile-nav [data-command=logos]').click();
+  await page.locator('#dialog').getByRole('button', { name: 'Open Initial', exact: true }).click();await page.waitForSelector('#initial-dialog[open] .initial-shelf');
   await dialog.locator('[data-search]').fill('beta');assert.equal(await dialog.locator('.initial-tile b').textContent(),'Β');
   assert.equal(await page.evaluate(async name=>(await window.YHWH.initial.readWord(name)).content,filename),"'ls' | 'view'\n# My file list");
   await dialog.locator('[data-close]').click();

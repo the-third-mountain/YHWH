@@ -79,8 +79,8 @@ export function installMobile(app, storage) {
     <button data-command="mobile-create" aria-label="Create or find note">
       <span class="mobile-nav-icon" aria-hidden="true">${fileIcons.newFile}</span><small>Note</small>
     </button>
-    <button data-command="initial" aria-label="Open shell">
-      <span class="mobile-nav-icon shell-icon" aria-hidden="true">›_</span><small>Shell</small>
+    <button data-command="logos">
+      <span class="mobile-nav-icon shell-icon" aria-hidden="true">~ $</span><small>logos</small>
     </button>
     <button data-command="mobile-tabs" aria-label="Manage tabs">
       <span class="mobile-nav-icon" id="mobile-tab-count" aria-hidden="true">1</span><small>Tabs</small>

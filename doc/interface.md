@@ -20,11 +20,9 @@
 ## Directory shortcuts and folder actions
 
 The location field shows `.` (the working directory). Below it, `~` visits
-home, `@` visits the tab’s current prefix, and `/` visits the root. Their
-directory names appear in muted text beneath the symbols. Press `@` while
-browsing to return to the active tab’s current prefix. It remains a printable
-character in editors, text fields, and terminals. Path labels and
-tooltips use `~` and `@` wherever they apply. A guest’s `~` uses `/root` inside the guest. The God view uses
+home, `@` visits the tab’s working bookmark, and `/` visits the root. Their
+directory names appear beneath the symbols. Path labels and tooltips use `~`
+for home. A guest’s `~` uses `/root` inside the guest. The God view uses
 YHWH’s `/home/yhwh`. A folder view whose home is outside its root uses the
 view’s root as home. The Obsidian navigator uses the vault root as home.
 
@@ -34,9 +32,8 @@ tab starts with `@` set to its opening directory. The `/` setter opens the
 universe mode picker for the selected directory.
 
 `cwat` prints `@`; `cwat DIRECTORY` sets it. `cd @` and `cd @/subdir`
-work in the tab shell and the Initial. The location field uses the same
-syntax. `@-get` and `@-set [DIRECTORY]` remain available. The **Confirm
-cwat** setting applies to interactive navigation and assignments.
+work in the tab shell and the Initial. **Confirm bookmark changes** asks for
+confirmation when assigning the bookmark from Files.
 
 Add menu items under `${YHWH_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yhwh}/etc/folder-menu`.
 A UTF-8 `.txt` file adds an item named after the file and displays its contents.
@@ -56,7 +53,7 @@ Reopen the menu to pick up changes. Android and iOS read `.txt` actions from
 
 Use **un** in Files to create or enter a universe, open it as `/`, see
 templates, or open a provider. **new** defaults to an ordinary empty directory.
-**cd** enters any directory and sets `@`. **go** opens a separate tab rooted
+**cd** enters any directory. **go** opens a separate tab rooted
 there. With no folder selected, use the current directory. The bundled
 **Empty** and **Lord workshop** templates still create their historical
 `.@` files and work offline.

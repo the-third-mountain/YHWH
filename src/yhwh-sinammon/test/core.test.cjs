@@ -25,7 +25,8 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'sinammon-test-'));
   const cwd = path.join(temporary, 'workspace');
   const config = path.join(temporary, 'config');
-  const env = { ...process.env, HOME: temporary, YHWH_CONFIG_HOME: config, YHWH_USER_PREFIX: config,
+  const installation = path.join(temporary, 'installation prefix');
+  const env = { ...process.env, HOME: temporary, PREFIX: installation, YHWH_CONFIG_HOME: config, YHWH_USER_PREFIX: config,
     XDG_RUNTIME_DIR: temporary, YHWH_TAB_ANCHOR: '', SINAMMON_PROFILE: path.join(temporary, 'state'), YHWH_NODE: process.execPath };
   function yhwh(...args) {
     const result = spawnSync(path.join(root, 'bin/yhwh'), args, { cwd, env, encoding: 'utf8' });
@@ -96,7 +97,7 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   assert.equal(tab.config.values.font_size, '21');
   assert.equal(tab.config.css, 'body { color: red; }\n');
   assert.equal(await call('@-get', 'tab'), cwd);
-  assert.equal((await call('shell:prefix', 'tab', 'layout')).anchor, cwd);
+  assert.equal((await call('shell:prefix', 'tab', 'layout')).prefix, installation);
   await call('focus:new', 'other', temporary);
   await call('focus:order', ['other', 'tab'], 'tab');
   assert.equal(yhwh('ps'), `window\ttab\t@\tcwd\n1\t1\t${temporary}\t${temporary}\n1\t2\t${cwd}\t${cwd}`);
@@ -104,6 +105,7 @@ test('the pipe bridge shares desktop files, prefix configuration and terminal op
   yhwh('set', 'at', '1', '2', temporary);
   assert.deepEqual((await waitFor(message => message.channel === 'anchor-changed')).value, { id: 'tab', anchor: temporary });
   assert.equal(await call('@-get', 'tab'), temporary);
+  assert.equal((await call('shell:prefix', 'tab', 'logos')).bin, path.join(installation, 'bin'));
   assert.equal(yhwh('ps').split('\n')[2], `1\t2\t${temporary}\t${cwd}`);
   await call('focus:close', 'other');
   const note = await call('file:read', filename);

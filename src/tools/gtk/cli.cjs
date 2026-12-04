@@ -1,7 +1,7 @@
 const path = require('node:path');
 const { existsSync } = require('node:fs');
 const { root, output } = require('../../lib/paths.cjs');
-const { execute } = require('../../lib/cli.cjs');
+const { launchGUI } = require('../../lib/installation.cjs');
 
 const help = `Sinammon — YHWH's GTK shell for Cinnamon
 
@@ -58,7 +58,7 @@ async function main(argv = process.argv.slice(2)) {
     SINAMMON_SONG_EXTENSION: songExtension, SINAMMON_SONG_URLS: JSON.stringify(songs),
     YHWH_NODE: process.execPath, YHWH_INTERFACE: 'sinammon' });
   delete env.ELECTRON_RUN_AS_NODE;
-  process.exitCode = await execute(cjs, ['-m', path.join(root, 'src/yhwh-sinammon/app/main.js'), ...args], { env });
+  process.exitCode = await launchGUI(cjs, ['-m', path.join(root, 'src/yhwh-sinammon/app/main.js'), ...args], { env });
 }
 
 module.exports = { main };

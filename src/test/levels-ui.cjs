@@ -7,6 +7,7 @@ module.exports = async function checkLevels(page, screenshot) {
   const welcome = page.locator('.document-content:visible .welcome');
   const genesisInscription = page.locator('.document-content:visible > .genesis-cuneiform');
   const inscriptions = page.locator('.document-content:visible > .wadi-el-hol');
+  const zarathustra = page.locator('.document-content:visible > .zarathustra-background');
   const heading = welcome.locator('h1');
   const upgrade = page.locator('#upgrade-button'), dialog = page.locator('#dialog');
   const slider = page.locator('#energy');
@@ -31,7 +32,7 @@ module.exports = async function checkLevels(page, screenshot) {
     const text = await welcome.innerText();
     assert.match(text, /Welcome to We\.[\s\S]*Where are you\?[\s\S]*Hey Abe, can I stay with you for a bit\?/);
     assert.doesNotMatch(text, /YHWH level YHWH|four letter word/i);
-    assert.equal(await inscriptions.count(), 0);
+    assert.equal(await inscriptions.count(), 1);
   };
   const checkAbout = async notes => {
     await page.locator('.titlebar [data-command="about"]').click();
@@ -45,7 +46,8 @@ module.exports = async function checkLevels(page, screenshot) {
     await dialog.locator(`[data-energy="${energy}"]`).click();
     await level(id);
     assert.equal(await heading.innerText(), 'Welcome to We.');
-    assert.equal(await genesisInscription.count(), id === 'genesis' ? 1 : 0);
+    assert.equal(await genesisInscription.count(), 0);
+    assert.equal(await inscriptions.count(), ['genesis', 'exodus'].includes(id) ? 1 : 0);
     assert.doesNotMatch(await welcome.innerText(), /YHWH level/i);
     assert.equal(await page.getByRole('button', { name: `Play ${levelAt(energy).label} YHWH song` }).isVisible(), true);
   };
@@ -68,7 +70,18 @@ module.exports = async function checkLevels(page, screenshot) {
   await choose(100, 'genesis');
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('body').evaluate(body => body.classList.contains('theme-light')), true);
+  await run('settings');
+  const background = dialog.getByLabel('Genesis background', { exact: false });
+  assert.equal(await background.inputValue(), 'wadi-el-hol');
+  await background.selectOption('cuneiform');
+  await dialog.getByRole('button', { name: 'Save settings' }).click();
+  await genesisInscription.waitFor();
   assert.equal(await genesisInscription.getAttribute('aria-hidden'), 'true');
+  assert.equal(await inscriptions.count(), 0);
+  await run('settings');
+  await background.selectOption('wadi-el-hol');
+  await dialog.getByRole('button', { name: 'Save settings' }).click();
+  await inscriptions.waitFor();
   await run('settings');
   await dialog.getByRole('button', { name: 'Presence', exact: true }).click();
   const translation = dialog.locator('.genesis-inscription > p');
@@ -97,6 +110,8 @@ module.exports = async function checkLevels(page, screenshot) {
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('circus')), false);
   assert.equal(await page.evaluate(() => window.YHWH.commands.has('chat')), false);
   await choose(50, 'nietzsche');
+  assert.equal(await zarathustra.locator('blockquote').innerText(), 'When Zarathustra was thirty years old, he left his home and the lake of his home, and went into the mountains. 山');
+  assert.equal(await zarathustra.locator('.zarathustra-mountain').innerText(), '山');
   assert.deepEqual(await layout(), originalLayout);
   assert.match(await welcome.innerText(), /God is dead\.[\s\S]*It's Over Man\.™/);
   assert.doesNotMatch(await welcome.innerText(), /four letter word/);

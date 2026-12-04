@@ -24,6 +24,7 @@ Usage: yhwh <command> [arguments]
   lm SOURCE ...    Run English, Sudocode, or a linked script through Lord
   mk NAME SOURCE   Save a prompt as a command. Use --auto for a short name.
   rc               Add the user prefix’s bin directory to the host shell’s PATH.
+  prefix [--json]  Show the installation prefix, or all its paths as JSON.
 
   begin [TODO]     Generate a draft and implementation questions in tmp/
   review [DRAFT]   Answer questions and create an approved script in run/

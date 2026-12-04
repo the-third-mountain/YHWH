@@ -13,12 +13,12 @@ sheet, tab counter and switcher, ribbon actions in a menu, and an editing
 toolbar above the keyboard. Tablets retain a wider layout and visible tab strip.
 Safe areas, portrait/landscape layouts and keyboard viewport changes are handled.
 
-Tap **Shell** to open the [Initial](../../doc/initial.md). The programmable shell supports typed commands, on-screen gestures, Unicode Letters, reusable Logos, a draggable 5×5 script grid,
+Tap **logos** for app-workspace aliases and scripts. Choose **Open Initial** to open the [Initial](../../doc/initial.md). The programmable shell supports typed commands, on-screen gestures, Unicode Letters, reusable Logos, a draggable 5×5 script grid,
 versioned rc/script files and live or fixed graphical file tabs. Desktop and
 Three share the shell and can switch to it from the terminal header.
 Files also shares the desktop keyboard behavior, including Left to fold an
 open directory. Ghostty appearance and host shell synchronization apply to
-desktop PTYs. On mobile the Shell button opens the Initial.
+desktop PTYs. Mobile logos reads its commands from the app workspace.
 The Initial offers `getat` and `setat` for the current tab in app storage.
 The host session registry used by `yhwh ps` is outside the mobile sandbox.
 
@@ -200,10 +200,11 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Background / resume | Refreshes directory listings on resume. unsaved buffers remain; recovery drafts survive WebView eviction where local storage is available |
 | Plugins | Shared bundled hello-world plugin; arbitrary user JS plugins need a mobile distribution/trust design |
 | Configuration | Native JSON settings with global/directory scopes, local CSS/backgrounds; Bash rc evaluation and rc editing require desktop |
+| Installation prefix and diagnostics | Settings → Advanced shows the Unix host requirement. Android and iOS install via their native packages. Host `PREFIX`, `make install`, and the graphical launcher log require a Unix host outside the mobile sandbox. |
 | External vaults and sync | App-owned workspace only; no Android SAF folder grants, iCloud vault selection, Obsidian Sync or cross-device sync yet |
-| Initial · in-app shell | Tap **Shell** to type commands or use the shared Atomics, Builtins, Letters and Logos. Drag tiles into the 5×5 script grid and use Run for file writes or app actions. **Set /** opens a folder as / in a new tab. The Initial’s `chroot` sets the current tab’s folder root. |
-| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts with directory names and an assignment menu. `~` opens app storage or the root of the current folder view. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. Managing the host’s `~/.bshrc`, sourcing startup files, executing hooks, and updating native PATH require a Unix host. The folder row menu still reads text actions from `/.yhwh/etc/folder-menu`. |
-| Universes | `un new` creates the bundled Empty and Lord workshop starters in the workspace. `un cd` enters a marked directory and sets `@`. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
+| Initial · in-app shell | Tap **logos**, then **Open Initial** to use the shared Atomics, Builtins, Letters and Logos. Drag tiles into the 5×5 script grid and use Run for file writes or app actions. **Set /** opens a folder as / in a new tab. The Initial’s `chroot` sets the current tab’s folder root. |
+| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts with directory names and an assignment menu. `@` is the tab’s working bookmark. `~` opens app storage or the root of the current folder view. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. Managing the host’s `~/.bshrc`, sourcing startup files, executing hooks, and updating native PATH require a Unix host. The folder row menu still reads text actions from `/.yhwh/etc/folder-menu`. |
+| Universes | `un new` creates the bundled Empty and Lord workshop starters in the workspace. `un cd` enters a directory. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
 | Unix processes / PTYs | Mobile shell shortcuts open the Initial. Native PATH discovery, Bash startup, and publishing chat prompts as host executables require a Unix host process. |
 | cvnt · Covenant | The command palette explains that the system root shell requires a Unix terminal with sudo. Android and iOS use the app’s workspace and the Initial interpreter. |
 | Panel keys | On hardware keyboards, Ctrl+Left/Right hides, shows or maximizes the file drawer. Add Shift to narrow or widen it by one step. Configure the combinations and pixel step in Settings → Keys. The Initial opens as a sheet on mobile. |

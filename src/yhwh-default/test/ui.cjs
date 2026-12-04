@@ -140,7 +140,11 @@ process.stdin.on('end', () => {
     assert.equal(await page.evaluate(() => window.YHWH.active().id), originalTab);
     await page.unroute(youtube);
     assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), false);
-    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMaximized()), false);
+    const windowManager = require('node:child_process').spawnSync('xprop', ['-root', '_NET_SUPPORTING_WM_CHECK'], { encoding: 'utf8' });
+    if (process.platform !== 'linux' || windowManager.stdout?.includes('window id #') || (!process.env.DISPLAY && process.env.WAYLAND_DISPLAY)) {
+      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMaximized()), true);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].unmaximize());
+    }
     await require('../../test/interface-improvements.cjs')({ app, page, run, open, directory, artifacts });
     await run('new-tab');
     await open(path.join(directory, 'editor-fixture.md'));
@@ -416,8 +420,8 @@ process.stdin.on('end', () => {
     await page.waitForTimeout(600);
     await nestedRow.locator('.file-name').click();
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, nested);
-    assert.equal(await page.locator('#location-label').innerText(), '@/nested');
-    assert.equal(await page.locator('#location').inputValue(), '@/nested');
+    assert.equal(await page.locator('#location-label').innerText(), '…/nested');
+    assert.equal(await page.locator('#location').inputValue(), '.');
     await page.waitForFunction(() => document.activeElement === document.querySelector('#file-list') && document.querySelector('#file-list .selected .file-name')?.textContent === 'child.txt');
     await run('toggle-terminal');
     await page.waitForFunction(() => document.activeElement === window.YHWH.active().terminal.textarea);
@@ -431,7 +435,7 @@ process.stdin.on('end', () => {
         background: getComputedStyle(document.querySelector('#terminals')).backgroundColor,
       };
     });
-    assert.match(terminal.output, /HOST:@\/nested\$/);
+    assert.match(terminal.output, /HOST:nested\$/);
     assert.doesNotMatch(terminal.output, /cd --/);
     assert.equal(terminal.size, 19);
     assert.match(terminal.font, /Noto Sans Mono/);
@@ -466,14 +470,14 @@ process.stdin.on('end', () => {
     assert.equal(await page.evaluate(() => window.YHWH.active().cwd), nested);
     await page.keyboard.press('Enter');
     await page.waitForFunction(directory => window.YHWH.active().cwd === directory, directory);
-    assert.equal(await nestedRow.getAttribute('title'), '@/nested');
+    assert.equal(await nestedRow.getAttribute('title'), '…/nested');
     await nestedRow.locator('[data-expand-folder]').click();
     await nestedRow.locator('.file-name').click();
     const childRow = page.locator('#file-list [data-path$="/nested/child.txt"]');
     await childRow.click();
     await page.waitForFunction(() => window.YHWH.active().file?.name === 'child.txt');
     assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
-    assert.equal(await page.locator('#document-path').getAttribute('title'), '@/nested');
+    assert.equal(await page.locator('#document-path').getAttribute('title'), '…/nested');
     const notesRow = page.locator('#file-list [data-path]').filter({ hasText: 'notes.md' });
     await run('expand-files');
     await notesRow.click();
@@ -714,7 +718,9 @@ process.stdin.on('end', () => {
     await run('inbox');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#document').isVisible(), true);
-    await run('narrative');
+    await run('settings');
+    await page.locator('[data-category=presence]').click();
+    await page.getByRole('button', { name: 'Continue the walk →' }).click();
     assert.equal(await page.locator('#dialog [data-command="open-file"]').count(), 1);
     await page.locator('#dialog [data-close]').click();
     await page.evaluate(directory => {

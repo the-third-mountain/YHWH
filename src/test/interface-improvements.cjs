@@ -172,7 +172,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   await copied('nested');
   const shortcuts = page.getByRole('group', { name: 'Shell directories', exact: true });
   const homeButton = shortcuts.getByRole('button', { name: 'Go to home directory' });
-  const anchorButton = shortcuts.getByRole('button', { name: 'Go to tab prefix' });
+  const anchorButton = shortcuts.getByRole('button', { name: 'Go to working bookmark' });
   const rootButton = shortcuts.getByRole('button', { name: 'Go to root directory' });
   const home = await app.evaluate(({ app }) => app.getPath('home'));
   assert.deepEqual(await shortcuts.locator('button > span').allTextContents(), ['~', '@', '/']);
@@ -183,7 +183,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   const directoryActions = shortcuts.getByRole('button', { name: 'Shell directory actions' });
   await directoryActions.press('Enter');
   assert.equal(await directoryActions.getAttribute('aria-expanded'), 'true');
-  await menu.getByRole('menuitem', { name: 'cwat · Set @ to selected directory' }).click();
+  await menu.getByRole('menuitem', { name: 'Set @ to selected directory' }).click();
   await page.waitForFunction(anchor => window.YHWH.active().anchor === anchor, anchor);
   assert.equal(await page.evaluate(() => window.YHWH.active().cwd), directory);
   assert.equal(await anchorButton.locator('small').textContent(), path.basename(anchor));
@@ -200,7 +200,7 @@ module.exports = async function ({ app, page, run, open, directory, artifacts })
   assert.equal(await filter.inputValue(), '@');
   assert.equal(await page.evaluate(() => window.YHWH.active().cwd), home);
   await page.locator('#file-list').press('@');
-  await page.waitForFunction(anchor => window.YHWH.active().cwd === anchor, anchor);
+  assert.equal(await page.evaluate(() => window.YHWH.active().cwd), home);
   await page.evaluate(directory => window.YHWH.navigate(directory), directory);
   await folder.click({ button: 'right' });
   await menu.getByRole('menuitem', { name: 'Hello world', exact: true }).click();

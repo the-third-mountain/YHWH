@@ -13,11 +13,12 @@ fi
 
 __yhwh_command_names() {
     local name
-    for name in "${(@k)aliases}" "${(@k)functions}" "${(@k)builtins}"; do printf '%s\0' "$name"; done
+    for name in "${(@k)aliases}"; do printf 'alias=%s\0' "$name"; done
+    for name in "${(@k)functions}"; do printf 'function=%s\0' "$name"; done
+    for name in "${(@k)builtins}"; do printf 'builtin=%s\0' "$name"; done
 }
 . "$YHWH_SHELL_LIB"
 function cd { __yhwh_cd "$@"; }
-function @-set { cwat "$@"; }
 
 zle -N __yhwh_update_anchor
 bindkey -M emacs '^[[277~' __yhwh_update_anchor

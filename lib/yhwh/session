@@ -1,11 +1,4 @@
 # Shared startup for Bash, Zsh and the guest sh. The tab @ file holds a directory.
-__yhwh_path() {
-    case $1 in
-        /*) printf '%s' "$1" ;;
-        *) printf '%s/%s' "${YHWH_CWAT%/}" "$1" ;;
-    esac
-}
-
 __yhwh_prepend() {
     [ -d "$1" ] || return 0
     case ":$PATH:" in
@@ -14,14 +7,13 @@ __yhwh_prepend() {
     esac
 }
 
-__yhwh_add_bin() {
-    case ${yhwh_at_path:-yes} in no|false|off) return ;; esac
-    [ -d "$YHWH_BIN" ] || return 0
-    case ":$PATH:" in
-        *":$YHWH_BIN:"*) ;;
-        *) __yhwh_at_bin=$YHWH_BIN; __yhwh_prepend "$YHWH_BIN" ;;
-    esac
-}
+if [ "${YHWH_GUEST:-}" = 1 ]; then
+    export PREFIX="${PREFIX:-/usr/local}"
+else
+    export PREFIX="${PREFIX:-$HOME/.global}"
+fi
+__yhwh_prepend "$PREFIX/bin"
+export YHWH_ROOT="${YHWH_ROOT:-/}"
 
 __yhwh_at() {
     local next=${YHWH_CWAT:-$PWD}
@@ -34,37 +26,8 @@ __yhwh_at() {
 }
 
 __yhwh_set_at() {
-    local next=$1 old
-    if [ "$next" = "${__yhwh_previous_at:-}" ]; then __yhwh_add_bin; return; fi
-    old=${__yhwh_previous_at:-}
-    if [ -n "$old" ] && command -v yhwh_leave >/dev/null 2>&1; then
-        yhwh_leave "$old" "$next"
-    fi
-    if [ -n "${__yhwh_at_bin:-}" ]; then
-        # Remove the one entry we inserted, preserving edits made by the user.
-        case ":$PATH:" in
-            *":$__yhwh_at_bin:"*)
-                local entries=:$PATH: before after
-                before=${entries%%":$__yhwh_at_bin:"*}
-                after=${entries#*":$__yhwh_at_bin:"}
-                entries="$before:$after"
-                entries=${entries#:}
-                PATH=${entries%:} ;;
-        esac
-    fi
-    unset __yhwh_at_bin
-    __yhwh_previous_at=$next
-    export YHWH_CWAT="$next" YHWH_PREFIX="$next" YHWH_ROOT="${YHWH_ROOT:-/}"
-    export YHWH_BIN="$(__yhwh_path "${yhwh_bin:-bin}")"
-    export YHWH_LIB="$(__yhwh_path "${yhwh_lib:-lib}")"
-    export YHWH_ETC="$(__yhwh_path "${yhwh_etc:-etc}")"
-    __yhwh_add_bin
-    if [ -n "${yhwh_at_rc:-}" ]; then
-        local rc
-        rc=$(__yhwh_path "$yhwh_at_rc")
-        if [ -f "$rc" ] && [ -r "$rc" ]; then . "$rc"; fi
-    fi
-    if command -v yhwh_enter >/dev/null 2>&1; then yhwh_enter "$next" "$old"; fi
+    [ "$1" != "${YHWH_CWAT-}" ] || return 0
+    export YHWH_CWAT="$1"
     if [ "${YHWH_GUEST:-}" = 1 ]; then __yhwh_report; fi
     return 0
 }
@@ -130,7 +93,6 @@ __yhwh_reload() {
         fi
         . "${YHWH_SHELL_LIB%/*}/path"
     fi
-    unset __yhwh_previous_at
     __yhwh_at
 }
 
@@ -176,7 +138,7 @@ un() {
             target=${target%.}
             target=${target%?}
         fi
-        cwat -- "$target" && cd -- "$target"
+        cd -- "$target"
         return
     fi
     case ${1:-} in
@@ -216,7 +178,7 @@ __yhwh_report() {
         __yhwh_uri "$YHWH_CWAT"
         printf '\007\033]697;prefix='
         local value delimiter=
-        for value in "$PATH" "$YHWH_BIN" "$YHWH_LIB" "$YHWH_ETC" "${yhwh_at_rc:-}"; do
+        for value in "$PATH" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/etc"; do
             printf '%s' "$delimiter"
             __yhwh_uri "$value"
             delimiter=';'
@@ -231,8 +193,9 @@ __yhwh_record() {
         pending="$state.$$"
         (
             umask 077
-            printf '%s\0' "$PWD" "$YHWH_CWAT" "$PATH" "$YHWH_BIN" "$YHWH_LIB" "$YHWH_ETC"
+            printf '%s\0' "$PWD" "$YHWH_CWAT" "$PATH" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/etc"
             printf '%s\0' "__yhwh_lord_source=${YHWH_LORD_IS:-}"
+            printf '%s\0' "__yhwh_prefix=$PREFIX"
             __yhwh_command_names
         ) > "$pending" && command mv -f -- "$pending" "$state"
     fi

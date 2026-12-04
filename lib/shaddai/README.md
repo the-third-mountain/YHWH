@@ -16,16 +16,17 @@ make check
 make run ARGS=~/obsidian/YHWH
 ```
 
-Shaddai uses Python 3.11 or newer. `make deps` installs the Python package and
-its dependencies in `.venv`. `make develop` installs them in the active Python
-environment. Both are editable installs that use the code in this checkout.
+Shaddai uses Python 3.11 or newer. `make deps` prepares the editable Python
+package and its dependencies in `.venv`. `make python-develop` does the
+same in the active Python environment.
 
 `pip install .` installs `shaddai`, `shaddai-fonts`, `el-shaddai` and
 `yhwh-tty` in the active Python environment. With `yhwh-tty` on `PATH`,
 `yhwh tty [PATH]` opens Shaddai through YHWH's external command dispatch.
-`make install PREFIX="$HOME/.local"` copies the launchers into `bin/`,
-the Python code into `lib/shaddai/`, the defaults into `etc/`, and the C console diagnostic into
-`libexec/`. Make supports `DESTDIR` for staging. Put a `python3` with
+`make install` copies the launchers and Linux console diagnostic into `bin/`,
+the Python code into `lib/shaddai/`, defaults into `etc/`, and the manual
+into `usr/share/man/` under the shared `PREFIX`. `make develop` uses links to
+the checkout. Make supports `DESTDIR` for staging. Put a `python3` with
 `prompt_toolkit`, `pyte`, and `Pygments` on `PATH`, or point `SHADDAI_PYTHON`
 at one, such as the `.venv/bin/python` created by `make deps`.
 

@@ -1,5 +1,5 @@
 // No WebGL process, software rasterizer or graphics-restart loop is needed.
-const { spawn } = require('node:child_process');
+const { launchGUI } = require('../../lib/installation.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const paths = require('../../lib/paths.cjs');
@@ -10,6 +10,6 @@ const env = { ...process.env, YHWH_INTERFACE: 'three', YHWH_NODE: process.execPa
 delete env.ELECTRON_RUN_AS_NODE;
 const args = [...process.argv.slice(2)];
 if (env.YHWH_TAB && !args.some(arg => arg === '--tab' || arg.startsWith('--tab='))) args.push('--tab', env.YHWH_TAB);
-const child = spawn(require('../../lib/electron.cjs')(), [path.join(__dirname, '../../yhwh-three'), ...args], { env, stdio: 'inherit' });
-child.on('error', error => { console.error(error.message); process.exitCode = 1; });
-child.on('exit', code => { process.exitCode = code ?? 1; });
+launchGUI(require('../../lib/electron.cjs')(), [path.join(__dirname, '../../yhwh-three'), ...args], { env })
+  .then(status => { process.exitCode = status; })
+  .catch(error => { console.error(error.message); process.exitCode = 1; });

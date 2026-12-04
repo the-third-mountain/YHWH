@@ -180,7 +180,7 @@ test('Media opens read-only without buffering images or video, and PDF detection
   async function until(predicate) { for (let i = 0; i < 150; i++) { if (predicate()) return; if (child.exitCode !== null) throw new Error(stderr || 'Shell host exited'); await new Promise(resolve => setTimeout(resolve, 40)); } throw new Error('Timed out waiting for shell event'); }
   child.send({ type: 'start', id: 'one', cwd: base, env: { YHWH_TAB_ANCHOR: anchorFile } });
   await until(() => messages.some(message => message.type === 'prompt'));
-  assert.ok((await require('../../lib/tab-anchor.cjs').readShell(anchorFile)).includes('abealias'));
+  assert.ok((await require('../../lib/tab-anchor.cjs').readShell(anchorFile)).includes('alias=abealias'));
   const { publish } = require('../../lib/prompt-cli.cjs');
   const command = await publish('Use my shell', { env, cwd: base });
   child.send({ type: 'run', id: 'one', source: command.name });
@@ -200,11 +200,11 @@ test('Media opens read-only without buffering images or video, and PDF detection
   assert.equal(messages.some(message => message.type === 'error'), false);
   await fs.writeFile(anchorFile, other);
   child.send({ type: 'anchor', id: 'one' });
-  child.send({ type: 'run', id: 'one', source: 'abe\nprintf "%s\\n" "$YHWH_BIN"\ncd @' });
+  child.send({ type: 'run', id: 'one', source: 'if type -t abe; then echo LOADED; else echo CLEAN; fi\nprintf "PATH:%s\\n" "$PATH"\ncd @' });
   await until(() => messages.filter(message => message.type === 'cwd' && message.cwd === other).length === 1);
   const data = messages.map(message => message.data || '').join('');
-  assert.match(data, /from-at/);
-  assert.ok(data.includes(path.join(other, 'bin')));
+  assert.match(data, /^CLEAN\r?$/m);
+  assert.ok(!data.includes(path.join(other, 'bin')));
   assert.ok(data.includes('hook:' + other));
  });
 

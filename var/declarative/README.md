@@ -11,6 +11,16 @@ Commands live in `bin/`, editable defaults in `etc/`, shell and terminal
 support in `lib/`, shared assets in `share/`, and app implementation in `src/`.
 The root Makefile owns build, launch, and test targets.
 
+On Unix, `make install` copies commands to `$PREFIX/bin`, libraries to
+`$PREFIX/lib`, configuration to `$PREFIX/etc`, and man pages to
+`$PREFIX/usr/share/man`. `make develop` uses the same layout with links
+to checkout files. Both honor `DESTDIR` for staging and preserve unrelated
+or locally modified files. `PREFIX` comes from the environment, then
+`~/.bshrc`, and defaults to `~/.global`. The starter `~/.bshrc` sets
+`PREFIX` to that default and prepends the prefix's command, library, and
+manual paths with plain shell exports.
+`yhwh prefix --json` reports the resolved paths for any Unix interface.
+
 The Python release installs the Unix prefix with its launchers, shell
 integration, Shaddai, and prebuilt interfaces. Platform-specific Electron
 and PTY binaries live in a per-user runtime cache. `make pypi` prepares

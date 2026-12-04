@@ -4,9 +4,10 @@ const os = require('node:os');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { root, output } = require('../lib/paths.cjs');
+const { installPrefix } = require('../lib/installation.cjs');
 const { name, version } = require('../package.json');
 
-const layout = ['bin', 'etc', 'lib', 'share', 'src'];
+const layout = ['bin', 'etc', 'lib', 'share', 'src', 'usr'];
 const ownership = 'var/lib/yhwh/installed.json';
 const world = path.join(os.homedir(), 'world');
 const sinai = 'mnt/sinai';
@@ -190,52 +191,147 @@ async function withLock(scope, action) {
   finally { await fs.rmdir(lock); }
 }
 
-async function sharedPrefix(command, destination) {
-  const prefix = path.resolve(destination || path.join(os.homedir(), '.global'));
-  const packageRoot = path.join(prefix, 'lib/yhwh');
-  const bin = path.join(prefix, 'bin');
-  checkDestination(packageRoot);
-  await withLock(prefix, async () => {
-    await checkAncestors(packageRoot);
-    await checkAncestors(bin);
-    const existing = await stat(packageRoot);
-    const saved = existing && await record(packageRoot);
-    if (existing && !saved) throw new Error('Unowned YHWH package path: ' + packageRoot);
+const sharedRecord = 'var/lib/yhwh/prefix-install.json';
+const ttyFiles = /^(?:bin\/(?:el-shaddai|shaddai(?:-console|-fonts)?|yhwh-tty)|lib\/yhwh\/(?:path|session)|usr\/share\/man\/man1\/shaddai\.1)$|^(?:etc\/(?:shaddai|shell)|lib\/shaddai\/shaddai)\//;
+const excluded = new Set(['.DS_Store', '.venv', '__pycache__', '.pytest_cache', '.gradle', '.kotlin']);
 
-    const previous = (saved?.launchers || []).filter(filename =>
-      typeof filename === 'string' && filename !== '.' && filename !== '..' && path.basename(filename) === filename);
-    const target = filename => path.relative(bin, path.join(packageRoot, 'bin', filename));
-    const exists = filename => stat(path.join(bin, filename));
-    const owned = async filename => (await exists(filename))?.isSymbolicLink() &&
-      await fs.readlink(path.join(bin, filename)) === target(filename);
-    const remove = async filename => {
-      if (await owned(filename)) await fs.unlink(path.join(bin, filename));
-    };
+function include(source) {
+  return !excluded.has(path.basename(source)) && !source.endsWith('.egg-info') &&
+    !/(?:\/lib\/shaddai\/(?:build|dist)|\/yhwh-mobile\/(?:android\/(?:app\/)?build|android\/app\/src\/main\/assets|ios\/App\/App\/public)|\/capacitor-cordova-(?:android|ios)-plugins)$/.test('/' + source);
+}
 
-    if (command === 'uninstall') {
-      if (!saved) return;
-      verify(await tree(packageRoot), saved);
-      for (const filename of previous) await remove(filename);
-      await fs.rm(packageRoot, { recursive: true });
-      console.log('Removed ' + packageRoot);
-      return;
+async function sharedSources(ttyOnly) {
+  const files = new Map();
+  async function leaves(relative) {
+    if (!include(relative)) return;
+    const source = path.join(root, relative);
+    if ((await fs.lstat(source)).isDirectory()) {
+      for (const entry of await fs.readdir(source)) await leaves(path.join(relative, entry));
+    } else if (!ttyOnly || ttyFiles.test(relative)) files.set(relative, source);
+  }
+  for (const directory of ['bin', 'etc', 'lib', 'share', 'usr/share/man']) await leaves(directory);
+  const consoleHelper = path.join(root, 'lib/shaddai/build/shaddai-console');
+  if (await stat(consoleHelper)) files.set('bin/shaddai-console', consoleHelper);
+  if (!ttyOnly) {
+    // Keep the source layout that the launchers and the shared renderer use.
+    for (const name of await fs.readdir(path.join(root, 'src'))) files.set(path.join('src', name), path.join(root, 'src', name));
+    for (const asset of ['default/ui', 'three', 'obsidian/main.js', 'obsidian/styles.css', 'mobile/ui']) {
+      files.set(path.join('var/tmp/yhwh', asset), output(asset));
+    }
+    files.set('var/tmp/yhwh/sinammon/ui', await require('./gtk/build.cjs').build());
+  }
+  return files;
+}
+
+async function fingerprint(filename) {
+  const entry = await stat(filename);
+  if (!entry) return null;
+  if (entry.isSymbolicLink()) return 'link:' + await fs.readlink(filename);
+  if (entry.isFile()) return (entry.mode & 0o777) + ':' + createHash('sha256').update(await fs.readFile(filename)).digest('hex');
+  if (entry.isDirectory()) {
+    const entries = Object.entries(await tree(filename)).sort(([a], [b]) => a.localeCompare(b));
+    return 'tree:' + createHash('sha256').update(JSON.stringify(entries)).digest('hex');
+  }
+  return 'special';
+}
+
+async function sharedPrefix(command, destination, ttyOnly = false) {
+  const selected = destination || (await installPrefix()).prefix;
+  const prefix = path.resolve(!destination && process.env.DESTDIR ? process.env.DESTDIR + selected : selected);
+  checkDestination(path.join(prefix, sharedRecord));
+  if (prefix === path.parse(prefix).root) throw new Error('Choose an installation directory below the filesystem root.');
+  if (command === 'uninstall' && !await stat(prefix)) return;
+  const manifest = path.join(prefix, sharedRecord);
+  await withLock(path.join(path.dirname(manifest), 'prefix-install'), async () => {
+    const manifestEntry = await stat(manifest);
+    if (manifestEntry && !manifestEntry.isFile()) throw new Error('Invalid installation record: ' + manifest);
+    const saved = manifestEntry && JSON.parse(await fs.readFile(manifest, 'utf8'));
+    if (saved && (saved.owner !== name || !saved.files || Object.keys(saved.files).some(file =>
+      !file || path.isAbsolute(file) || file.split(path.sep).some(part => !part || part === '.' || part === '..') || file === sharedRecord))) {
+      throw new Error('Unrecognized installation record: ' + manifest);
+    }
+    const previous = new Map(Object.entries(saved?.files || {}));
+    const sources = command === 'uninstall' ? new Map() : await sharedSources(ttyOnly);
+    const legacyRoot = path.join(prefix, 'lib/yhwh');
+    await checkAncestors(legacyRoot);
+    const legacy = !saved && !ttyOnly && await record(legacyRoot);
+    if (legacy) {
+      for (const filename of legacy.launchers || []) {
+        if (filename === '.' || filename === '..' || path.basename(filename) !== filename) throw new Error('Invalid legacy launcher record.');
+        previous.set(path.join('bin', filename), 'link:' + path.join('../lib/yhwh/bin', filename));
+      }
+    }
+    const paths = new Set([...previous.keys(), ...sources.keys()]);
+    const next = Object.create(null);
+    for (const relative of paths) {
+      if (ttyOnly && !ttyFiles.test(relative)) {
+        if (previous.has(relative)) next[relative] = previous.get(relative);
+        continue;
+      }
+      checkDestination(path.join(prefix, relative));
     }
 
-    const commands = (await fs.readdir(path.join(root, 'bin'), { withFileTypes: true }))
-      .filter(entry => entry.isFile() || entry.isSymbolicLink()).map(entry => entry.name).sort();
-    for (const filename of commands) {
-      if (await exists(filename) && !await owned(filename))
-        throw new Error('Unrelated executable was preserved: ' + path.join(bin, filename));
+    const stage = await fs.mkdtemp(path.join(path.dirname(manifest), '.prefix-'));
+    const incoming = path.join(stage, 'incoming');
+    const changes = [];
+    let restore = false;
+    async function replace(target, draft) {
+      const backup = path.join(stage, 'previous-' + changes.length);
+      const change = { target, backup: null, installed: false };
+      changes.push(change);
+      if (await stat(target)) {
+        await fs.rename(target, backup);
+        change.backup = backup;
+      }
+      if (draft) {
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.rename(draft, target);
+        change.installed = true;
+      }
     }
-
-    await fs.mkdir(path.dirname(packageRoot), { recursive: true });
-    await fs.mkdir(bin, { recursive: true });
-    await install(command, packageRoot, commands);
-    for (const filename of commands) {
-      if (!await owned(filename)) await fs.symlink(target(filename), path.join(bin, filename));
+    try {
+      for (const [relative, source] of sources) {
+        const draft = path.join(incoming, relative);
+        await fs.mkdir(path.dirname(draft), { recursive: true });
+        if (command === 'develop') await fs.symlink(source, draft);
+        else await fs.cp(source, draft, { recursive: true, verbatimSymlinks: true, filter: include });
+        next[relative] = await fingerprint(draft);
+      }
+      for (const relative of paths) {
+        if (ttyOnly && !ttyFiles.test(relative)) continue;
+        const target = path.join(prefix, relative);
+        await checkAncestors(path.dirname(target));
+        const original = await fingerprint(target);
+        if (original !== null && original !== previous.get(relative)) {
+          throw new Error('Unrelated or modified file was preserved: ' + target);
+        }
+      }
+      if (legacy) {
+        verify(await tree(legacyRoot), legacy);
+        await replace(legacyRoot);
+      }
+      for (const relative of paths) {
+        if (ttyOnly && !ttyFiles.test(relative)) continue;
+        await replace(path.join(prefix, relative), sources.has(relative) ? path.join(incoming, relative) : null);
+      }
+      if (Object.keys(next).length) {
+        const draft = path.join(stage, 'manifest');
+        await fs.writeFile(draft, JSON.stringify({ owner: name, version, files: next }, null, 2) + '\n');
+        await replace(manifest, draft);
+      } else await replace(manifest);
+    } catch (error) {
+      restore = true;
+      for (const { target, backup, installed } of changes.reverse()) {
+        if (installed) await fs.rm(target, { recursive: true });
+        if (backup) await fs.rename(backup, target);
+      }
+      restore = false;
+      throw error;
+    } finally {
+      if (restore) console.error('Previous installation files are at ' + stage);
+      else await fs.rm(stage, { recursive: true, force: true });
     }
-    for (const filename of previous) if (!commands.includes(filename)) await remove(filename);
-    console.log('Shared PATH: ' + bin);
+    console.log(`${command}: ${prefix}`);
   });
 }
 
@@ -247,7 +343,7 @@ function checkDestination(prefix) {
 async function main([command, destination, layout]) {
   if (command === 'package') { console.log(await pack()); return; }
   if (!['develop', 'install', 'uninstall'].includes(command)) throw new Error('Use make develop, install, uninstall or package.');
-  if (layout === 'shared') return sharedPrefix(command, destination);
+  if (layout === 'shared' || layout === 'tty') return sharedPrefix(command, destination, layout === 'tty');
   if (command === 'uninstall' && destination) throw new Error('Legacy uninstall targets exactly ~/world.');
   const prefix = path.resolve(destination || (command === 'install' ? path.join(world, sinai) : world));
   checkDestination(prefix);

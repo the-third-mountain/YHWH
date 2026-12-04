@@ -115,7 +115,7 @@ async function exportSupport(destination) {
   for (const file of ['text.cjs', 'text.d.cts', 'levels.cjs', 'levels.d.cts', 'circus.cjs', 'circus.d.cts', 'universe-seeds.cjs', 'universe-seeds.d.cts',
     'inbox.cjs', 'inbox.d.cts', 'presence.cjs', 'mode-mail-images.mjs', 'mode-mail-images.d.mts', 'cvnt.cjs', 'executable.cjs', 'runtime-mode.cjs',
     'verse-display.cjs', 'verse-display.d.cts', 'verse-reference.cjs', 'key-names.cjs', 'bshrc-format.cjs',
-    'genesis-inscription.mjs', 'genesis-inscription.d.mts']) {
+    'genesis-inscription.mjs', 'genesis-inscription.d.mts', 'welcome-background.mjs', 'welcome-background.d.mts']) {
     const source = await readFile(join(system, 'src/lib', file), 'utf8');
     await writeFile(join(destination, 'lib', file), source.replaceAll('../../etc/', '../etc/')
       .replaceAll('../../share/yhwh/verses/', '../etc/verses/').replaceAll('../../share/yhwh/assets/', '../assets/'));

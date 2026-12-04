@@ -21,8 +21,8 @@ make obsidian-install VAULT=PATH   Install plugin assets into an existing vault
 make check           Core, workflow and headless UI tests
 make test            Core tests (no desktop, installation or uninstallation)
 make test-ui         Electron UI tests on the current display
-make develop         Link the checkout into PREFIX/lib/yhwh and expose PREFIX/bin launchers
-make install         Install YHWH at PREFIX/lib/yhwh (PREFIX defaults to ~/.global)
+make develop         Link YHWH files in PREFIX back to the checkout
+make install         Copy YHWH files into PREFIX (defaults to ~/.global)
 make uninstall       Remove YHWH from the selected prefix
 make world-develop   Link the checkout into ~/world and register its desktop app
 make world-install   Install at ~/world/mnt/sinai and register its desktop app
@@ -40,7 +40,7 @@ make world           Build the Sinai root at /mnt/sinai
 make chroot          Enter Sinai
 make clean           Remove temporary build outputs
 
-Override PREFIX to use a different shared installation directory.
+Set PREFIX in the environment or ~/.bshrc to choose a shared installation directory.
 
 make nsh             Build and assemble the standalone sh/bash place in zan
 make universe        Build and assemble flat-file prefix tools in zan

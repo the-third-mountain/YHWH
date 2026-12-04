@@ -1,0 +1,38 @@
+.TH YHWH 1
+.SH NAME
+yhwh \- open a shell workspace or run a YHWH command
+.SH SYNOPSIS
+.B yhwh open
+.RI [ default | three | sinammon | tty | obsidian ]
+.RI [ path ]
+.br
+.B yhwh prefix
+.RI [ --json ]
+.br
+.B yhwh rc
+.RI [ --bshrc-only | --status ]
+.SH DESCRIPTION
+YHWH shares a shell workspace across several interfaces.
+Run
+.B yhwh --help
+for built-in commands. Executables named
+.B yhwh-\fIcommand\fP
+on PATH supply additional commands.
+.PP
+.B yhwh prefix
+prints the installation directory.
+.B --json
+includes the paths to commands, libraries, configuration, man pages, and logs.
+.SH FILES
+.TP
+.I ~/.bshrc
+Host shell startup configuration. Set and export PREFIX here to keep a custom
+installation directory. An inherited PREFIX takes precedence during lookup.
+.TP
+.I ~/.global
+Default installation prefix.
+.TP
+.I $PREFIX/var/log/yhwh
+Appended graphical application diagnostics.
+.SH SEE ALSO
+.BR shaddai (1)

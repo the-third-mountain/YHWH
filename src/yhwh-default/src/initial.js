@@ -75,7 +75,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
       if (mobile) throw new Error('Sourcing a shell profile requires a Unix host.');
       return runShell('cwat --reload');
     },
-    builtins: () => [...app.commands.values()].filter(item => !['initial', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', '@-get', '@-set'].includes(item.id)),
+    builtins: () => [...app.commands.values()].filter(item => !['initial', 'initial-draw', 'initial-new', 'initial-rc', 'terminal-interface', 'logos', 'narrative', 'pause-walk'].includes(item.id)),
     chroot: async path => {
       const tab = app.active();
       await folderRoot(tab, path);
@@ -136,10 +136,11 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
   });
   const embedded = document.querySelector('#terminal-initial');
   const terminal = document.querySelector('#terminals');
-  const toggle = document.querySelector('[data-command="terminal-interface"]');
+  const selector = document.querySelector('#terminal-interface');
 
-  async function shelf() {
+  async function shelf(mode) {
     await library.reload();
+    if (mode === 'dock' && !docked) return;
     workbench.renderCatalog();
     if (!mobile) refreshShellCommands().catch(showError);
     if (docked) {
@@ -192,29 +193,36 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
     });
   }
   async function showPrefix() {
-    const { anchor, user, dirs, profile, guest } = await prefix('layout');
+    const { prefix: installation, dirs, profile, guest } = await prefix('layout');
     const pathLabel = filename => escape(displayPath(filename));
-    modal('--prefix', `<dl><dt>@</dt><dd>${pathLabel(anchor)}</dd>
+    modal(mobile ? 'Shell directories' : 'PREFIX', `<dl>
+      ${installation ? `<dt>PREFIX</dt><dd>${pathLabel(installation)}</dd>` : ''}
       <dt>bin</dt><dd>${pathLabel(dirs.bin)}</dd><dt>lib</dt><dd>${pathLabel(dirs.lib)}</dd><dt>etc</dt><dd>${pathLabel(dirs.etc)}</dd>
-      <dt>User prefix</dt><dd>${pathLabel(user)}</dd><dt>etc/profile</dt><dd>${pathLabel(profile)}</dd></dl>
-      <div class="initial-tools">${buttons([['cwat', 'choose-at'], ['bin', 'user-bin'], ['lib', 'user-lib'], ['etc', 'user-etc'], [guest ? '/etc/yhwh/profile' : 'etc/profile', 'profile'], ...(!mobile ? [[guest ? '~/.shrc' : 'Manage ~/.bshrc', guest ? 'home-rc' : 'bshrc'], ['@ rc', 'at-rc']] : [])])}</div>
-      ${mobile ? '<p>Shell files can be edited here. Running them requires a Unix host.</p>' : '<p>Source scripts with <code>.</code>. Put executables on <code>PATH</code>. Set <code>yhwh_bin</code>, <code>yhwh_lib</code>, or <code>yhwh_etc</code> in <code>etc/profile</code> to change their locations.</p>'}`, { back: shelf });
-    bind({ 'choose-at': () => launchFull(() => app.run('@-set')), profile: () => openPrefix('profile', false),
-      'user-bin': () => openPrefix('user-bin'), 'user-lib': () => openPrefix('user-lib'), 'user-etc': () => openPrefix('user-etc'),
-      bshrc: showBshrc, 'home-rc': () => openPrefix('home-rc', false), 'at-rc': () => openPrefix('at-rc', false) });
+      <dt>etc/profile</dt><dd>${pathLabel(profile)}</dd></dl>
+      <div class="initial-tools">${buttons([['bin', 'bin'], ['lib', 'lib'], ['etc', 'etc'], ['etc/profile', 'profile'],
+        ...(!mobile ? [[guest ? '~/.shrc' : 'Manage ~/.bshrc', guest ? 'home-rc' : 'bshrc']] : [])])}</div>
+      ${mobile ? '<p>These folders are in the app’s workspace.</p>' : ''}`, { back: shelf });
+    bind({ bin: () => openPrefix('bin'), lib: () => openPrefix('lib'), etc: () => openPrefix('etc'),
+      profile: () => openPrefix('profile', false), bshrc: showBshrc, 'home-rc': () => openPrefix('home-rc', false) });
   }
   async function showBshrc() {
     const { guest } = await prefix('layout');
     if (guest) throw new Error('Manage ~/.bshrc from a host tab.');
-    const { installed, exists } = await prefix('bshrc-status');
-    modal('Manage ~/.bshrc', `<p>${installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat in ~/.bshrc.'}</p>
+    const [{ installed, exists }, installation] = await Promise.all([prefix('bshrc-status'), prefix('installation')]);
+    modal('Shell & installation', `<dl><dt>PREFIX · ${escape(installation.source)}</dt><dd>${escape(displayPath(installation.prefix))}</dd>
+      ${Object.entries(installation.dirs).map(([name, directory]) => `<dt>${name === 'man' ? 'Man pages' : name}</dt><dd>${escape(displayPath(directory))}</dd>`).join('')}
+      <dt>App log</dt><dd>${escape(displayPath(installation.log))}</dd></dl>
+      <p>Set <code>export PREFIX="…"</code> in <code>~/.bshrc</code> for new launches. <code>make install</code> copies files here. <code>make develop</code> links to the checkout.</p>
+      <p>${installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat in ~/.bshrc.'}</p>
       <div class="initial-tools">${button(installed ? 'Refresh shell setup' : 'Install shell setup', 'setup', true)}${buttons([
         [exists ? 'Edit ~/.bshrc' : 'Create and edit ~/.bshrc', 'edit'],
         ['Connect shell startup', 'connect'], ['Keyboard bindings', 'keys'],
+        ...(installation.logExists ? [['Open app log', 'log']] : []),
         ...(installed ? [['Load in this shell', 'load']] : []),
       ])}</div><p>Source <code>. "$HOME/.bshrc"</code> in Bash or Zsh to load your setup. Connect shell startup adds this line for you.</p>`, { back: showPrefix });
     bind({ setup: async () => { await prefix('bshrc-install'); await showBshrc(); },
       edit: () => openPrefix('home-rc', false), keys: () => launchFull(() => app.run('hotkeys')),
+      log: () => openPrefix('install-log', false),
       load: () => runShell('. "$HOME/.bshrc"'),
       connect: async () => {
         const { errors, files } = await prefix('install-path');
@@ -236,19 +244,24 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
     } });
   }
 
-  function switchInterface() {
-    if (!embedded) return;
-    modal('Terminal interface', `<div class="initial-tools">${buttons([['Terminal', 'terminal'], ['Initial', 'initial']])}</div>`);
-    bind({ terminal: async () => { dialog.close(); selectTerminal(false); await app.run('focus-terminal'); },
-      initial: async () => { await library.reload(); dialog.close(); selectTerminal(true); await shelf(); workbench.focus(); } });
-  }
   function selectTerminal(initial) {
     if (!embedded) return;
     docked = initial;
     terminal.hidden = initial;
     embedded.hidden = !initial;
-    toggle.textContent = initial ? 'Initial ▾' : 'Terminal ▾';
+    selector.value = initial ? 'initial' : 'terminal';
   }
+  selector?.addEventListener('change', guarded(async () => {
+    selectTerminal(selector.value === 'initial');
+    if (!docked) { await app.run('focus-terminal'); return; }
+    try {
+      await shelf('dock');
+      if (docked) workbench.focus();
+    } catch (error) {
+      selectTerminal(false);
+      throw error;
+    }
+  }));
 
   function launchFull(action) {
     if (dialog?.open) dialog.close();
@@ -760,13 +773,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
   dot.type = 'button';
   dot.title = 'Initial · tap for commands or draw from here';
   dot.setAttribute('aria-label', 'Open Initial');
-  const commandButton = document.createElement('button');
-  commandButton.id = 'initial-commands';
-  commandButton.textContent = '⌘';
-  commandButton.type = 'button';
-  commandButton.setAttribute('aria-label', 'Your Initial commands');
-  commandButton.title = 'Your Initial commands';
-  document.body.append(dot, commandButton);
+  document.body.append(dot);
 
   let dotOpacity;
   function applyDot(settings = {}) {
@@ -833,7 +840,6 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
     clearTrace();
   };
   dot.onclick = guarded(event => (event.detail && drew) ? undefined : shelf());
-  commandButton.onclick = guarded(async () => { await shelf(); if (docked) workbench.focus(); });
   document.addEventListener('pointerdown', event => { if (!event.target.closest('#initial-dot, #initial-gesture-result')) clearTrace(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') clearTrace(); });
 
@@ -897,7 +903,13 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
   }
 
   app.addCommand({ id: 'initial', name: 'Initial · tiles and scripts', run: shelf });
-  if (!mobile) app.addCommand({ id: 'terminal-interface', name: 'Choose Terminal or Initial', run: switchInterface });
+  if (!mobile) app.addCommand({ id: 'terminal-interface', name: 'Choose Terminal or Initial', run: async () => {
+    await app.run('focus-terminal');
+    requestAnimationFrame(() => {
+      selector.focus();
+      try { selector.showPicker?.(); } catch {} // Keyboard selection also works without a picker API.
+    });
+  } });
   if (!mobile && platform !== 'win32') app.addCommand({ id: 'manage-bshrc', name: 'Manage ~/.bshrc', run: showBshrc });
   app.addCommand({ id: 'initial-draw', name: 'Draw a Letter', run: () => draw() });
   app.addCommand({ id: 'initial-new', name: 'New Letter', run: async () => { await library.reload(); aliasEditor(); } });

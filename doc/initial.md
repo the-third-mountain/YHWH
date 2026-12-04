@@ -104,39 +104,22 @@ Recursive aliases/Words and excessively long runs fail within bounded limits.
 
 ## Shell files
 
-**--prefix** shows `@` and the user prefix. **bin**, **lib**, and **etc**
-open the directories at `@`. The prefix panel also opens their user-prefix
-counterparts. **etc/profile** opens the user’s sourceable configuration file.
-Desktop **PATH** shows the shell’s search path, and search also finds its
-aliases, functions and executable names. **Run in shell** sends the entered
-command to the current PTY, where pipelines, `.`, `chmod`, and `sudo` work as
-usual. Shaddai uses the same startup files and hooks.
+**logos** in the bottom bar lists the current shell’s aliases and functions.
+**~/bin** lists executable files under the actual `$PREFIX/bin`, which defaults
+to `~/.global/bin`. Select a command to fill the `~ $` prompt and press **Run**
+to send it to the tab shell. Android and iOS show the aliases and scripts
+available in the app’s Initial interpreter.
 
-The shell prefix defaults to `~/.yhwh`. Set `YHWH_USER_PREFIX` to move it, or
-set `YHWH_CONFIG_HOME` to put it alongside the app configuration. Edit
-`etc/profile` in the prefix to configure the shell.
+The Initial’s **--prefix** opens the installation’s **bin**, **lib**, and
+**etc** directories. **etc/profile** opens the sourceable configuration under
+`~/.yhwh`, which can be moved with `YHWH_USER_PREFIX` or `YHWH_CONFIG_HOME`.
+**PATH** displays the tab shell’s search path. Unix tabs source `~/.bshrc`,
+where `PREFIX` and the path helpers can be set. A profile can opt in to a
+working directory hook with `yhwh_cd` or `yhwh_cd_rc`.
 
-```sh
-yhwh_home_rc=no              # Optional. Skip the host rc while keeping ~/.bshrc.
-yhwh_at_rc=.yhwh/etc/at      # Source this file at @ when it exists
-yhwh_bin=bin                 # Relative to @. An absolute path decouples it.
-yhwh_lib=lib
-yhwh_etc=etc
-yhwh_cd() { printf 'cd %s → %s\n' "$2" "$1"; }
-```
-
-`cwat --reload` re-sources `etc/profile` and applies the current prefix.
-The tab shell adds the user prefix’s `bin` to PATH and prepends the active
-`@/bin` when present. Successful desktop and Shaddai chat turns save a linked
-prompt command there. `yhwh mk NAME` saves a prompt from stdin or a file, and
-`yhwh rc` adds the prefix to the host shell’s startup files. Home Manager users
-can add `"$HOME/.yhwh/bin"` to `home.sessionPath` and apply their configuration.
-Set `yhwh_at_path=no` to opt out of the automatic @ entry. Use
-`yhwh_enter NEW OLD` and `yhwh_leave OLD NEW` for prefix-specific shell state.
-Bash and Zsh retain shell functions and aliases across directory changes.
-Use `yhwh_leave` to undo assignments your @ startup file makes when needed.
-The Linux guest uses its own `/etc/yhwh/profile`. Android and iOS can edit
-prefix files for use on a Unix host and run their in-app commands locally.
+`cwat --reload` reloads the profile. The Files bookmark is independent of
+shell startup and command lookup. The Linux guest uses its own
+`/etc/yhwh/profile` and installation directories.
 
 ## Folder roots and AI setup
 

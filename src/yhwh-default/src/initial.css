@@ -100,12 +100,9 @@
 }
 #initial-dot[data-position=left] { left: 8px; }
 #initial-dot[data-position=right] { left: auto; right: calc(64px + env(safe-area-inset-right)); }
-#initial-commands { position: fixed; bottom: 24px; right: 18px; width: 44px; height: 44px; border-radius: 14px; z-index: 18; border: 1px solid var(--line); background: var(--sidebar); color: var(--purple); }
 .is-mobile #initial-dot { display: block; }
-.is-mobile #initial-commands { bottom: calc(112px + env(safe-area-inset-bottom)); right: 12px; }
-.is-mobile.keyboard-open #initial-commands { bottom: calc(50px + env(safe-area-inset-bottom)); }
 /* Keep the command button above the drawer while letting the drawer receive file taps. */
-.is-mobile #initial-dot, .is-mobile #initial-commands { z-index: 23; }
+.is-mobile #initial-dot { z-index: 23; }
 .is-mobile.keyboard-open #initial-dot { display: none; }
 @media (max-width: 799px) {
   .is-mobile:has(#mobile-drawer-backdrop:not([hidden])) #initial-dot { display: none; }

@@ -228,6 +228,7 @@ kbd { font: .8125rem monospace; padding: 2px 5px; background: var(--sidebar); bo
 .terminal-panel .pane-header { min-height: 32px; height: 32px; font-size: .875rem; }
 .terminal-panel .pane-header > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .terminal-panel .pane-header > div { flex-shrink: 0; }
+#terminal-interface { padding: 2px 4px; cursor: pointer; }
 .terminal-panel:not([data-area]), .terminal-panel[data-area='bottom'] { width: 100%; }
 .terminal-panel:not(:is([data-area='left'], [data-area='right'], [data-area='center'])) [data-command='terminal-bottom'] { display: none; }
 #terminal-cwd { font-size: .8125rem; margin-left: 12px; display: inline-block; max-width: 45vw; overflow: hidden; white-space: nowrap; vertical-align: middle; text-overflow: ellipsis; }

@@ -13,6 +13,7 @@ import verseCopy from '../../../etc/default/text-verses.json';
 import { ORIGIN as circusOrigin, parsePair, type CircusPair } from '../../lib/circus.cjs';
 import { addressCopy, createLevelAsides, freeMaximum, levelAt, levels, nextUpgrade, stripe, unlockedLevels, unstealUpgrade, welcomeHeading, type EditionState } from '../../lib/levels.cjs';
 import { addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
+import { genesisBackgrounds } from '../../lib/welcome-background.mjs';
 import { Navigator, ConsoleView, TextView, NAV, CONSOLE, TEXT, button, prompt } from './views';
 import { Atlas, ATLAS } from './atlas';
 import { installHotkeys } from './hotkeys';
@@ -298,9 +299,17 @@ export default class YHWH extends Plugin {
     const read = async () => JSON.parse(await run(['rc', '--status'])) as { filename: string; installed: boolean; exists: boolean };
     const modal = new Modal(this.app);
     const refresh = async () => {
-      const status = await read();
+      const [status, layout] = await Promise.all([read(), run(['prefix', '--json']).then(source => JSON.parse(source) as {
+        prefix: string; source: string; dirs: Record<string, string>; log: string; logExists: boolean;
+      })]);
       modal.contentEl.empty();
       const el = modal.contentEl;
+      const directories = el.createEl('dl');
+      for (const [label, value] of [[`PREFIX · ${layout.source}`, layout.prefix], ...Object.entries(layout.dirs), ['App log', layout.log]]) {
+        directories.createEl('dt', { text: label });
+        directories.createEl('dd', { text: value });
+      }
+      el.createEl('p', { text: 'Set and export PREFIX in ~/.bshrc for new launches. make install copies files. make develop links to the checkout.' });
       el.createEl('p', { text: status.installed ? 'YHWH shell setup is installed.' : 'Install PATH, completion, getat, and setat.' });
       const setup = status.installed ? 'Refresh setup' : 'Install setup';
       button(el, setup, setup, () => this.run(async () => {
@@ -312,9 +321,10 @@ export default class YHWH extends Plugin {
         await refresh();
       }));
       if (status.exists) button(el, 'Edit ~/.bshrc', 'Edit ~/.bshrc', () => this.run(() => run(['open', 'default', status.filename])));
+      if (layout.logExists) button(el, 'Open app log', 'Open app log', () => this.run(() => run(['open', 'default', layout.log])));
       el.createEl('p', { text: 'You can also source ~/.bshrc from Bash or Zsh.' });
     };
-    modal.titleEl.setText('Manage ~/.bshrc');
+    modal.titleEl.setText('Shell & installation');
     await refresh();
     modal.open();
   }
@@ -734,6 +744,13 @@ class YHWHSettings extends PluginSettingTab {
       .addDropdown(d => d.addOptions(Object.fromEntries(unlockedLevels(p.settings.edition.unlocked).map(level =>
         [level.energy, level.edition ? `${level.label} · ${level.edition}` : level.label])))
         .setValue(String(p.level().energy)).onChange(v => p.run(() => p.selectLevel(Number(v)))));
+    const backgroundLabel = 'Genesis background';
+    new Setting(el).setName(backgroundLabel)
+      .addDropdown(dropdown => {
+        dropdown.selectEl.setAttribute('aria-label', backgroundLabel);
+        dropdown.addOptions(genesisBackgrounds).setValue(p.settings.genesisBackground)
+          .onChange(value => { p.settings.genesisBackground = value; update(); });
+      });
     new Setting(el).setName(ui("follow-active-file")).setDesc(ui("keep-the-navigator-console-and-3d-directory-in-t"))
       .addToggle(t => t.setValue(p.settings.followActive).onChange(v => { p.settings.followActive = v; update(); }));
     new Setting(el).setName(ui("open-navigator-at-startup")).addToggle(t => t.setValue(p.settings.autoOpen).onChange(v => { p.settings.autoOpen = v; update(); }));

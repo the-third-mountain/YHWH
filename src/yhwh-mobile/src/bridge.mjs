@@ -161,6 +161,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     '@-get': id => focus(id).anchor,
     async '@-set'(id, directory) {
       const current = focus(id), anchor = normalize(directory ?? current.cwd, current.cwd);
+      if (current.worldRoot && !inside(anchor, current.worldRoot)) throw new Error('Choose a directory inside the current /.');
       if (!(await storage.stat(anchor))?.directory) throw new Error(`Choose an existing directory for @. ${anchor}`);
       if (focus(id) !== current) throw new Error('That tab has closed.');
       current.anchor = anchor;
@@ -168,18 +169,19 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       return anchor;
     },
     async 'shell:prefix'(id, action) {
-      const { anchor } = focus(id), user = '/.yhwh';
-      const dirs = Object.fromEntries(['bin', 'lib', 'etc'].map(name => [name, normalize(name, anchor)]));
+      focus(id);
+      const dirs = { bin: '/bin', lib: '/.yhwh/lib', etc: '/.yhwh/etc' };
       const profile = '/.yhwh/etc/profile';
-      if (action === 'layout') return { anchor, user, dirs, profile, path: '' };
+      if (action === 'layout') return { dirs, profile, path: '~/bin:/bin:/usr/bin' };
+      if (action === 'installation' || action === 'install-log') throw new Error('The installation prefix and app log are managed on a Unix host.');
       if (action === 'commands') return [];
       const ensure = async name => {
         if (await storage.stat(name)) return;
         await ensure(normalize('..', name));
         await storage.mkdir(name);
       };
-      if (/^(?:user-)?(?:bin|lib|etc)$/.test(action)) {
-        const path = action.startsWith('user-') ? normalize(action.slice(5), user) : dirs[action];
+      if (Object.hasOwn(dirs, action)) {
+        const path = dirs[action];
         await ensure(path);
         return path;
       }
@@ -259,8 +261,6 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
     async 'universe:cd'(id, directory) {
       const current = focus(id), path = await universeDirectory(current, directory);
       if (focus(id) !== current) throw new Error('That tab has closed.');
-      current.anchor = path;
-      emit('anchor-changed', { id, anchor: path });
       return path;
     },
     async 'universe:go'(id, from, directory, options) {

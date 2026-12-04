@@ -32,23 +32,23 @@
 .genesis-cuneiform > div {
   position: absolute;
   white-space: pre;
-  font: clamp(8px, 1.15cqw, 12px)/1.42 "WTN Cuneiform", sans-serif;
+  font: clamp(11px, 1.55cqw, 17px)/1.42 "WTN Cuneiform", sans-serif;
   letter-spacing: .055em;
   text-shadow: 0 1px 0 var(--genesis-edge);
   mask-image: linear-gradient(108deg, transparent, #000 19%, #000 82%, transparent);
 }
 
-.genesis-cuneiform > :nth-child(1) { top: 21%; right: 5%; rotate: -6deg; opacity: .18; }
-.genesis-cuneiform > :nth-child(2) { bottom: 12%; right: 6%; rotate: -5deg; opacity: .34; }
-.genesis-cuneiform > :nth-child(3) { bottom: 17%; left: 5%; rotate: 4deg; opacity: .25; }
-.genesis-cuneiform > :nth-child(4) { top: 38%; right: 5%; rotate: 2deg; opacity: .23; }
-.genesis-cuneiform > :nth-child(5) { bottom: 4%; right: 32%; rotate: -2deg; opacity: .28; }
+.genesis-cuneiform > :nth-child(1) { top: 21%; right: 5%; rotate: -6deg; opacity: .24; }
+.genesis-cuneiform > :nth-child(2) { bottom: 12%; right: 6%; rotate: -5deg; opacity: .40; }
+.genesis-cuneiform > :nth-child(3) { bottom: 17%; left: 5%; rotate: 4deg; opacity: .31; }
+.genesis-cuneiform > :nth-child(4) { top: 38%; right: 5%; rotate: 2deg; opacity: .29; }
+.genesis-cuneiform > :nth-child(5) { bottom: 4%; right: 32%; rotate: -2deg; opacity: .34; }
 
 @container (max-width: 560px) {
-  .genesis-cuneiform > :nth-child(1) { top: 28%; right: 0; opacity: .13; }
+  .genesis-cuneiform > :nth-child(1) { top: 28%; right: 0; opacity: .19; }
   .genesis-cuneiform > :nth-child(2) { bottom: 13%; right: 4%; }
   .genesis-cuneiform > :nth-child(3) { bottom: 23%; left: -2%; }
-  .genesis-cuneiform > :nth-child(4) { top: auto; bottom: 37%; right: -2%; opacity: .18; }
+  .genesis-cuneiform > :nth-child(4) { top: auto; bottom: 37%; right: -2%; opacity: .24; }
   .genesis-cuneiform > :nth-child(5) { bottom: 3%; right: 29%; }
 }
 

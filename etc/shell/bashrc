@@ -12,15 +12,16 @@ fi
 if [[ ${YHWH_INTERFACE:-} == tty ]]; then export EDITOR="${EDITOR:-vim}"; fi
 
 __yhwh_command_names() {
-    local name
-    while IFS= read -r name; do printf '%s\0' "$name"; done < <(compgen -A alias -A function -A builtin)
+    local kind name
+    for kind in alias function builtin; do
+        while IFS= read -r name; do printf '%s=%s\0' "$kind" "$name"; done < <(compgen -A "$kind")
+    done
 }
 . "$YHWH_SHELL_LIB"
 
 if [[ ${YHWH_INTERFACE:-} != tty ]] || ! declare -F cd >/dev/null; then
     function cd { __yhwh_cd "$@" && __yhwh_cd_hook; }
 fi
-function @-set { cwat "$@"; }
 
 # Accept an empty line after the change so Bash expands the user's new prompt.
 __yhwh_readline_navigate() {
@@ -35,7 +36,7 @@ for __yhwh_map in emacs-standard vi-insert vi-command; do
     fi
 done
 unset __yhwh_map
-_yhwh_un() { COMPREPLY=($(compgen -W 'new cd go ls providers open switch close dn up @ clone export path list' -- "${COMP_WORDS[COMP_CWORD]}")); }
+_yhwh_un() { COMPREPLY=($(compgen -W 'new cd go ls providers open switch close dn up clone export path list' -- "${COMP_WORDS[COMP_CWORD]}")); }
 complete -p un >/dev/null 2>&1 || complete -F _yhwh_un un
 _yhwh_dn() {
     local cur=${COMP_WORDS[COMP_CWORD]} word
@@ -46,42 +47,18 @@ _yhwh_dn() {
     done < <(dn --cached 2>/dev/null)
 }
 complete -p dn >/dev/null 2>&1 || complete -F _yhwh_dn dn
-if [[ $(type -t @) != function && $(type -t @) != alias ]]; then
-    function @ {
-        if [ "${1:-}" != cd ]; then un @ "$@"; return; fi
-        shift
-        [ "$#" -le 1 ] || { printf '%s\n' 'usage: @ cd [DIR]' >&2; return 2; }
-        case ${1:-.} in
-            /*|-) cd -- "$1" ;;
-            *)
-                local tree
-                tree=$(un @ --directory && printf '.') || return
-                tree=${tree%.}
-                tree=${tree%?}
-                cd -- "$tree/${1:-.}" ;;
-        esac
-    }
-fi
-# Abbreviate \w using the same prefixes as Files and keep the last component of long paths.
+# Keep the last component of long paths in the prompt.
 __yhwh_clip_prompt() {
     if [[ $PS1 != "${__yhwh_previous_prompt-}" ]]; then
         __yhwh_full_prompt=$PS1
     fi
     PS1=${__yhwh_full_prompt-}
-    local home=${HOME-} anchor=${YHWH_CWAT-} base='' marker=''
-    home=${home%/}
-    anchor=${anchor%/}
-    if [[ -n ${HOME-} && ( $PWD == "$home" || $PWD == "$home/"* ) ]]; then
-        base=$home marker='~'
-    fi
-    if [[ -n ${YHWH_CWAT-} && ( $PWD == "$anchor" || $PWD == "$anchor/"* ) ]] &&
-        (( ${#anchor} >= ${#base} )); then
-        base=$anchor marker='@'
-    fi
-    if [[ $PWD != / && -n $marker ]] && shopt -q promptvars; then
-        __yhwh_prompt_directory=$marker${PWD#"$base"}
+    local base=${HOME-}
+    base=${base%/}
+    if [[ $PWD != / && -n ${HOME-} && ( $PWD == "$base" || $PWD == "$base/"* ) ]] && shopt -q promptvars; then
+        __yhwh_prompt_directory='~'${PWD#"$base"}
         if (( ${#__yhwh_prompt_directory} > 30 )) && [[ ${PWD#"$base"/} == */* ]]; then
-            __yhwh_prompt_directory=$marker/…/${PWD##*/}
+            __yhwh_prompt_directory='~/…/'${PWD##*/}
         fi
         # Expand the path as data when Bash displays this prompt.
         PS1=${PS1//\\w/'${__yhwh_prompt_directory}'}

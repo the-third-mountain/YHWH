@@ -32,7 +32,9 @@ Ctrl+1–8 select tabs; Ctrl+9 selects the last tab. Ctrl+Shift+T reopens a clos
 
 Ctrl+Alt+Shift+K opens key capture and advanced text, wildcard, regex and shell searches. Bindings are ordinary files under `~/.config/yhwh/etc/keys` and ancestor `.yhwh` prefixes. [Keyboard system and prefix configuration](../../doc/keys.md) describes editing, executable bindings and reloads. `yhwh keys list` prints the same effective list for Unix tools. The defaults use literal Ctrl bindings; separate `meta` bindings can configure Command on macOS.
 
-Click a file to open it. Click a folder to select and unfold it. Press Enter or click it again to enter it, even after a pause. The first row, `..`, opens the parent directory. With Files focused, Ctrl+1 switches to icons and Ctrl+2 switches to the list. The toolbar offers the same views. Paths use `~` for home and `@` for the current tab prefix. **Copy Full Path** and **Copy Relative Path** remain available from the context menu. Files also supports arrow keys, type-to-select, filtering, Ctrl/Shift selection, Ctrl+A, copy/cut/paste, new directories, F2 rename, desktop Trash, and Ctrl+H to show hidden files. Drag the divider to resize the pane.
+The bottom bar’s **logos** button lists live shell aliases and functions and executable files in `$PREFIX/bin` (default `~/.global/bin`). Choose a command to fill the prompt, then press **Run**.
+
+Click a file to open it. Click a folder to select and unfold it. Press Enter or click it again to enter it, even after a pause. The first row, `..`, opens the parent directory. With Files focused, Ctrl+1 switches to icons and Ctrl+2 switches to the list. The toolbar offers the same views. Paths use `~` for home. The center `@` button returns to the tab’s working bookmark, initially its opening directory. **Copy Full Path** and **Copy Relative Path** remain available from the context menu. Files also supports arrow keys, type-to-select, filtering, Ctrl/Shift selection, Ctrl+A, copy/cut/paste, new directories, F2 rename, desktop Trash, and Ctrl+H to show hidden files. Drag the divider to resize the pane.
 
 Drag files, folders or a selection onto a folder, `..`, or blank space in the file list to move them. Blank space means the current directory; empty space inside an expanded folder means that folder. Existing destinations and moves into a folder's own descendants are refused. Open documents keep their buffers and follow the new paths, including when a containing folder moves. **Move to folder…** in File actions also opens a destination picker.
 
@@ -238,15 +240,18 @@ your browser once you save its URL. **Settings → Presence → Merch store setu
 reopens either guide, with its checklist and place intact. A shop can turn up
 once in the local Inbox during work.
 
-From the repo root, `make develop` installs a launcher for the live checkout.
-`make install` installs the standalone package and its launcher. Both launchers
-are named **YHWH**. Both use 曰: light on dark for development,
+From the repo root, `make world-develop` registers a desktop launcher for the
+live checkout. `make world-install` registers one for the dedicated package.
+Both launchers are named **YHWH**. Both use 曰: light on dark for development,
 dark on light for the installed app. Both use the workspace where Make was invoked;
 development uses its own app profile. Source `.desktop` templates and scalable
 曰 icons live in root `usr/share/`. Installation writes resolved
 entries, icons, and launch scripts under `XDG_DATA_HOME` (default
 `~/.local/share`) without relying on an interactive shell’s PATH. Modified
 launcher files are preserved on update/removal.
+
+**Settings → Advanced → Shell & installation** shows the shared installation
+prefix, opens its app log, and provides an editor for `~/.bshrc`.
 
 Inbox uses a newest-first message list. Click a letter to read it, then return with **← Inbox**. Opening the list leaves unread letters unread. Inbox and conversation occupy the central reading area, alongside file-manager and terminal navigation; **Focus document** returns to the preserved editor buffer.
 

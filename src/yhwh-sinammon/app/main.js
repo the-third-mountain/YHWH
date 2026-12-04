@@ -173,10 +173,11 @@ function createWindow(args, cwd) {
   });
 
   const [, geometry] = GLib.file_get_contents(root + '/etc/default/window.json');
-  const { width, height, minWidth, minHeight } = JSON.parse(decode.decode(geometry));
+  const { width, height, minWidth, minHeight, maximized } = JSON.parse(decode.decode(geometry));
   Gtk.Window.set_default_icon_from_file(root + '/share/yhwh/assets/icon.png');
   window = new Gtk.ApplicationWindow({ application, title: 'Sinammon', default_width: width, default_height: height });
   window.set_size_request(minWidth, minHeight);
+  if (maximized) window.maximize();
   view = new WebKit.WebView({ web_context: context, user_content_manager: manager });
   view.connect('notify::title', () => {
     if (view.get_uri() !== page) return;

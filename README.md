@@ -9,10 +9,15 @@ yhwh --help
 make help
 ```
 
-`make` opens YHWH and `make tty` opens Shaddai. `make install` copies YHWH
-under `$PREFIX/lib/yhwh` and exposes its launchers in `$PREFIX/bin`.
-`make develop` uses links to the checkout. `PREFIX` defaults to `~/.global`.
-`make uninstall` removes the package and its launcher links from that prefix.
+`make` opens YHWH and `make tty` opens Shaddai. `make install` copies
+commands, libraries, configuration, and manuals into `$PREFIX/bin`,
+`$PREFIX/lib`, `$PREFIX/etc`, and `$PREFIX/usr/share/man`.
+`make develop` links those files to the checkout, and `make uninstall`
+removes the files recorded by the installer. Set `PREFIX` in the environment
+or export it in `~/.bshrc`. The default is `~/.global`.
+
+Run `yhwh prefix --json` or open **Settings → Advanced → Shell & installation**
+to see the resolved paths. App diagnostics append to `$PREFIX/var/log/yhwh`.
 
 `make world-develop` and `make world-install` install the dedicated `~/world`
 and `~/world/mnt/sinai` layouts, respectively, and register their desktop

@@ -1,6 +1,6 @@
 const ui = require('../../lib/text.cjs').text(require('../../../etc/default/text-main.json'));
 const fs = require('node:fs/promises');
-const watch = require('node:fs').watch;
+const { watch, constants } = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
@@ -15,6 +15,7 @@ const { chat, guestChat } = require('./chat.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { publish } = require('../../lib/prompt-cli.cjs');
 const { userPrefix, initPrefix, installPath } = require('../../lib/user-prefix.cjs');
+const { installPaths } = require('../../lib/installation.cjs');
 const { bshrcStatus, installBshrc } = require('../../lib/bshrc.cjs');
 const paths = require('../../lib/paths.cjs');
 const tabAnchor = require('../../lib/tab-anchor.cjs');
@@ -27,6 +28,23 @@ const { ghosttyAppearance } = require('./terminal-appearance.cjs');
 
 const root = path.join(__dirname, '..');
 const worlds = require('./worlds.cjs');
+
+async function executableNames(directory, resolve = filename => filename) {
+  const entries = await fs.readdir(directory, { withFileTypes: true }).catch(error => {
+    if (['ENOENT', 'ENOTDIR'].includes(error.code)) return [];
+    throw error;
+  });
+  const names = await Promise.all(entries.map(async entry => {
+    if (!entry.isFile() && !entry.isSymbolicLink()) return null;
+    try {
+      const filename = await resolve(path.join(directory, entry.name));
+      await fs.access(filename, constants.X_OK);
+      if (entry.isFile() || (await fs.stat(filename)).isFile()) return entry.name;
+    } catch {}
+    return null;
+  }));
+  return names.filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
 
 module.exports = function createSession(platform, { profile, interfaceName, mediaURL = filename => pathToFileURL(filename).href }) {
   const three = interfaceName === 'three';
@@ -259,21 +277,34 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
   async function shellPrefix(focus, action) {
     if (!focus) throw new Error('Closed tab.');
     const guestRoot = focus.guest?.cwd;
+    if (action === 'installation' || action === 'install-log') {
+      if (guestRoot || process.platform === 'win32') throw new Error('Manage the installation prefix from a Unix host tab.');
+      const layout = await installPaths();
+      if (action === 'installation') return layout;
+      if (!layout.logExists) throw new Error('The app log has not been created yet.');
+      return layout.log;
+    }
     const user = guestRoot ? path.join(guestRoot, 'etc/yhwh') : userPrefix();
-    const anchor = await tabAnchor.read(focus.anchor.filename);
     const config = await configFor(guestRoot ? userDirectory() : focus.cwd);
     const runtime = await shellState(focus);
-    const live = runtime[1] === anchor && runtime.length >= 7;
+    const live = runtime.length >= 7;
     const guestLocation = filename => path.join(guestRoot, path.posix.resolve('/', filename));
-    const guestLayout = focus.guestLayout;
-    const dirs = Object.fromEntries(['bin', 'lib', 'etc'].map((name, i) => {
-      const filename = guestRoot ? guestLayout?.[i + 1] : live ? runtime[i + 3] : config.values[name];
-      return [name, guestRoot && filename ? guestLocation(filename) : path.resolve(anchor, filename || name)];
-    }));
+    const records = runtime.slice(7);
+    const livePrefix = records.find(record => record.startsWith('__yhwh_prefix='))?.slice('__yhwh_prefix='.length);
+    const installation = guestRoot ? null : await installPaths(livePrefix
+      ? { ...process.env, PREFIX: /^~(?:\/|$)/.test(livePrefix) ? livePrefix : path.resolve(runtime[0], livePrefix) } : process.env);
+    const dirs = installation?.dirs || Object.fromEntries(['bin', 'lib', 'etc'].map((name, index) =>
+      [name, guestLocation(focus.guestLayout?.[index + 1] || '/usr/local/' + name)]));
     const profileFile = path.join(user, guestRoot ? 'profile' : 'etc/profile');
-    const pathValue = live ? runtime[2] : guestRoot ? guestLayout?.[0] ?? '/usr/local/bin:/usr/bin:/bin'
-      : [config.environment.PATH, path.join(user, 'bin')].filter(Boolean).join(path.delimiter);
-    if (action === 'layout') return { anchor, user, dirs, profile: profileFile, path: pathValue, guest: Boolean(guestRoot) };
+    const pathValue = live ? runtime[2] : guestRoot ? focus.guestLayout?.[0] ?? '/usr/local/bin:/usr/bin:/bin'
+      : [config.environment.PATH, dirs.bin].filter(Boolean).join(path.delimiter);
+    const shellNames = kind => records.filter(record => record.startsWith(kind + '='))
+      .map(record => record.slice(kind.length + 1)).filter(name => name && !/^__?yhwh_/.test(name));
+    if (action === 'layout') return { prefix: installation?.prefix, dirs, profile: profileFile, path: pathValue, guest: Boolean(guestRoot) };
+    if (action === 'logos') {
+      if (!installation) return { message: 'Open a host tab to browse the host shell and its installation prefix.' };
+      return { bin: dirs.bin, aliases: shellNames('alias'), functions: shellNames('function'), scripts: await executableNames(dirs.bin) };
+    }
     if (action === 'bshrc-status' || action === 'bshrc-install') {
       if (guestRoot) throw new Error('Manage ~/.bshrc from a host tab.');
       if (action === 'bshrc-install') {
@@ -290,16 +321,9 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       ? universes.guestPath(guestRoot, path.relative(guestRoot, directory), true)
       : fs.mkdir(directory, { recursive: true }).then(() => directory);
     if (action === 'commands') {
-      const names = new Set(live ? runtime.slice(6).filter(name => name && !/^_{1,2}yhwh_/.test(name)) : []);
-      const from = async (folder, resolve = filename => filename) => {
-        const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
-        await Promise.all(entries.filter(entry => entry.isFile() || entry.isSymbolicLink()).map(async entry => {
-          try {
-            const filename = await resolve(path.join(folder, entry.name));
-            await fs.access(filename, require('node:fs').constants.X_OK);
-            if (!entry.isSymbolicLink() || (await fs.stat(filename)).isFile()) names.add(entry.name);
-          } catch {}
-        }));
+      const names = new Set(['alias', 'function', 'builtin'].flatMap(shellNames));
+      const from = async (folder, resolve) => {
+        for (const name of await executableNames(folder, resolve).catch(() => [])) names.add(name);
       };
       const folders = pathValue === '' && !live ? [] : [...new Set(pathValue.split(path.delimiter))];
       await Promise.all(folders.map(async folder => {
@@ -313,8 +337,8 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       }));
       return [...names].sort((a, b) => a.localeCompare(b)).slice(0, 6000);
     }
-    if (/^(?:user-)?(?:bin|lib|etc)$/.test(action)) {
-      const directory = action.startsWith('user-') ? path.join(user, action.slice(5)) : dirs[action];
+    if (['bin', 'lib', 'etc'].includes(action)) {
+      const directory = dirs[action];
       await ensure(directory);
       return directory;
     }
@@ -345,14 +369,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       }
       return filename;
     }
-    const rc = action === 'at-rc' && (guestRoot ? guestLayout?.[4] : config.values.at_rc);
-    if (rc) {
-      const filename = guestRoot ? guestLocation(path.posix.resolve('/' + path.relative(guestRoot, anchor), rc)) : path.resolve(anchor, rc);
-      const parent = await ensure(path.dirname(filename));
-      await fs.writeFile(path.join(parent, path.basename(filename)), '', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
-      return filename;
-    }
-    throw new Error('Set yhwh_at_rc in etc/profile to choose a file to source at @.');
+    throw new Error('Unknown shell action.');
   }
 
   async function start(argv, cwd) {
@@ -457,7 +474,6 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (!focus) throw new Error('Closed tab.');
       directory = worlds.directory(focus, directory);
       await universes.enter(await worlds.physical(focus, directory));
-      await accessAnchor(id, directory);
       return directory;
     });
     handle('universe:create', async (id, name, template, image) => {

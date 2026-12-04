@@ -1631,7 +1631,7 @@ class Workspace:
                                 text=True, capture_output=True)
         if result.returncode:
             raise ValueError(result.stderr.strip() or "Choose a universe directory.")
-        self.set_anchor(target, after=partial(self.browser.navigate, target))
+        self.browser.navigate(target)
 
     def chroot_universe(self, raw=False, target=None):
         directory = self.browser.physical(target or self.universe_target()).resolve()
@@ -1701,12 +1701,19 @@ class Workspace:
         else:
             set_current()
 
-    def prefix_menu(self):
-        prefix = self.tab.anchor
+    def installation_prefix(self):
+        command = self.config.library.command or self.library.command
+        if command:
+            result = subprocess.run([command, "prefix", "--json"], capture_output=True, text=True, check=False)
+            if result.returncode == 0:
+                return Path(json.loads(result.stdout)["prefix"])
+        return Path(os.environ.get("PREFIX") or "~/.global").expanduser().resolve()
 
-        def folder(name, base, configured=False):
-            relative = (self.config.yhwh.values.get(name) or name) if configured else name
-            path = base / relative
+    def prefix_menu(self):
+        prefix = self.shell_root / "usr/local" if self.tab.guest_args else self.installation_prefix()
+
+        def folder(name):
+            path = prefix / name
             self.browser.physical(path).mkdir(parents=True, exist_ok=True)
             self.browser.navigate(path)
 
@@ -1723,8 +1730,7 @@ class Workspace:
             self.open(path)
 
         self.pick(f"--prefix {label(prefix)}", {
-            **{name: partial(folder, name, prefix, True) for name in ("bin", "lib", "etc")},
-            **{f"{self.path_label(self.config.yhwh.user)}/{name}": partial(folder, name, self.config.yhwh.user) for name in ("bin", "lib", "etc")},
+            **{name: partial(folder, name) for name in ("bin", "lib", "etc")},
             "etc/profile": profile,
             "Manage ~/.bshrc": self.manage_bshrc,
             "PATH": lambda: self.run_shell('printf "%s\\n" "$PATH"'),
@@ -1749,9 +1755,33 @@ class Workspace:
                 raise ValueError(result.stderr.strip() or "YHWH shell setup failed.")
             self.show("YHWH shell setup", result.stdout + '\nSource . "$HOME/.bshrc" in Bash or Zsh.')
 
-        choices = {"Edit ~/.bshrc": edit, "Keyboard bindings": self.capture_binding}
+        def installation_paths():
+            result = subprocess.run([command, "prefix", "--json"], capture_output=True, text=True, check=False)
+            if result.returncode:
+                raise ValueError(result.stderr.strip() or "Could not resolve PREFIX.")
+            return json.loads(result.stdout)
+
+        def installation():
+            if not command:
+                self.run_shell('printf "PREFIX  %s\nbin  %s/bin\nlib  %s/lib\netc  %s/etc\nman  %s/usr/share/man\nApp log  %s/var/log/yhwh\n" '
+                               '"$PREFIX" "$PREFIX" "$PREFIX" "$PREFIX" "$PREFIX" "$PREFIX"')
+                return
+            layout = installation_paths()
+            directories = "\n".join(f"{name}  {directory}" for name, directory in layout["dirs"].items())
+            self.show("Installation paths", f'PREFIX  {layout["prefix"]} ({layout["source"]})\n{directories}\n'
+                      f'App log  {layout["log"]}\n\nSet and export PREFIX in ~/.bshrc for new launches.\n'
+                      'make install copies files. make develop links to the checkout.')
+
+        def open_log():
+            layout = installation_paths()
+            if not layout["logExists"]:
+                raise ValueError("The app log has not been created yet.")
+            self.open(Path(layout["log"]))
+
+        choices = {"Edit ~/.bshrc": edit, "Installation paths": installation, "Keyboard bindings": self.capture_binding}
         if command:
-            choices.update({"Install or refresh shell setup": partial(setup, "--bshrc-only"), "Connect shell startup": setup})
+            choices.update({"Open app log": open_log, "Install or refresh shell setup": partial(setup, "--bshrc-only"),
+                            "Connect shell startup": setup})
         if path.is_file():
             choices["Load in this shell"] = lambda: self.run_shell('. "$HOME/.bshrc"')
         self.pick("Manage ~/.bshrc", choices)
@@ -1966,6 +1996,7 @@ class Workspace:
             }),
             "Keys": self.panel_key_settings,
             "Terminal": lambda: self.pick("Shell", {
+                "Shell & installation": self.manage_bshrc,
                 "Show terminal at startup": partial(self.shared_setting, "terminal", "Show terminal at startup", "false", booleans),
                 "Focus shell at startup": partial(self.shared_setting, "shell_first", "Focus shell at startup", "false", booleans),
                 "--prefix": self.prefix_menu,
@@ -1973,7 +2004,8 @@ class Workspace:
             "Presence": lambda: self.pick("Presence", {
                 "Amount of YHWH (0–100)": partial(self.shared_setting, "energy", "Amount of YHWH", "100"),
                 "Inbox letters": partial(self.shared_setting, "inbox", "Inbox letters", "true", booleans),
-                "Take a walk": partial(self.shared_setting, "narrative", "Take a walk", "false", booleans),
+                "Take a walk": self.walk,
+                "Enable the walk": partial(self.shared_setting, "narrative", "Take a walk", "false", booleans),
             }),
             "Browse console fonts": self.console_fonts,
             "Configuration paths": self.configuration_paths,
@@ -2631,7 +2663,6 @@ class Workspace:
             (None, "Offerings", self.offerings, True),
             (None, "YHWH-ness · levels and upgrades", self.levels, True),
             (None, "Play YHWH song", self.play_mode_song, True),
-            (None, "Take a walk", self.walk, True),
             (None, "Piece offering · compose email", self.piece_offering, True),
             (None, "Seed funding", self.seed_funding, True),
             (None, "Conversation · Codex", self.conversation, True),

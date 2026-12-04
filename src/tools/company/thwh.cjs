@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { spawn } = require("node:child_process");
+const { launchGUI } = require("../../lib/installation.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const args = process.argv.slice(2);
@@ -24,6 +24,6 @@ try { root ||= JSON.parse(fs.readFileSync(path.join(directory, "review.json"), "
 root ||= process.cwd();
 const executable = require("../../lib/electron.cjs")();
 const launchArgs = [path.resolve(__dirname, "../../company"), "--thwh", "--theme", theme, "--root", root, ...args.filter(a => a === "--disable-gpu")];
-const child = spawn(executable, launchArgs, { env, stdio: "inherit" });
-child.on("error", error => { console.error(error.message); process.exitCode = 1; });
-child.on("exit", code => { process.exitCode = code ?? 1; });
+launchGUI(executable, launchArgs, { env })
+  .then(status => { process.exitCode = status; })
+  .catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -4,6 +4,7 @@ const constants = require('node:fs').constants;
 const path = require('node:path');
 const sharedCLI = require('../../lib/cli.cjs');
 const paths = require('../../lib/paths.cjs');
+const { launchGUI } = require('../../lib/installation.cjs');
 const root = path.join(__dirname, '../../yhwh-default');
 const sessionCommands = ['get', 'set', 'ps', 'internals'];
 const builtin = ['open', 'create', 'read', 'append', 'prepend', 'list', 'search', 'move', 'rename', 'config', ...sessionCommands, 'commands', 'completion', 'help'];
@@ -57,7 +58,7 @@ async function start(args) {
     if (['--open', '--cwd', '--tab', '--theme'].includes(flags[i])) attached.push(`${flags[i]}=${flags[++i]}`);
     else attached.push(flags[i]);
   }
-  await execute(require('../../lib/electron.cjs')(), [process.env.YHWH_INTERFACE === 'three' ? path.join(root, '../yhwh-three') : root, ...attached], env);
+  process.exitCode = await launchGUI(require('../../lib/electron.cjs')(), [env.YHWH_INTERFACE === 'three' ? path.join(root, '../yhwh-three') : root, ...attached], { env });
 }
 async function main(argv = process.argv.slice(2), bin = process.env.YHWH_BIN || path.join(root, 'bin')) {
   const [command, ...args] = argv;

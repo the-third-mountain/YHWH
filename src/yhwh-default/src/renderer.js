@@ -29,10 +29,12 @@ import '../../lib/nhs/view.css';
 import { yhwhAddress } from '../../lib/mail-message.cjs';
 import { quote as shellQuote } from '../../lib/shell.cjs';
 import { installInitial } from './initial.js';
+import { installLogos } from './logos.js';
 import { randomUUID } from '../../lib/random-uuid.mjs';
 import { canReceiveLetter, nextNightLetter } from '../../lib/presence.cjs';
 import { levels, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
-import { addGenesisBackdrop, addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
+import { addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
+import { addWelcomeBackground, genesisBackgrounds } from '../../lib/welcome-background.mjs';
 import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../lib/inbox.cjs';
 import mailAttachments from '../../lib/mode-mail-images.mjs';
 
@@ -166,12 +168,9 @@ function pathSpelling(filename, tab) {
   const root = tab.worldRoot || tab.systemRoot;
   if (filename === root) return '/';
   const home = homeDirectory(tab);
-  const anchor = tab.anchor;
-  const base = anchor && withinPath(filename, anchor) && (!withinPath(filename, home) || anchor.length >= home.length)
-    ? anchor : withinPath(filename, home) ? home : null;
-  if (base) {
-    const suffix = pathSuffix(filename, base);
-    return (base === anchor ? '@' : '~') + (suffix ? '/' + suffix : '');
+  if (withinPath(filename, home)) {
+    const suffix = pathSuffix(filename, home);
+    return suffix ? '~/' + suffix : '~';
   }
   const folderRoot = tab.worldRoot || (tab.guestMode && root);
   return folderRoot && withinPath(filename, folderRoot)
@@ -184,7 +183,7 @@ function displayPath(filename, tab = active()) {
 function clipPath(spelling) {
   if (spelling.length <= 30) return spelling;
   const leaf = boot.platform === 'win32' ? basename(spelling) : spelling.split('/').filter(Boolean).at(-1);
-  const prefix = /^[~@]\//.test(spelling) ? spelling.slice(0, 2) : '';
+  const prefix = spelling.startsWith('~/') ? '~/' : '';
   return leaf && leaf !== spelling.slice(prefix.length) ? `${prefix}…/${leaf}` : spelling;
 }
 const promptPath = (filename, tab = active()) => clipPath(pathSpelling(filename, tab));
@@ -347,10 +346,10 @@ function welcome(tab, level = currentLevel(tab)) {
   const link = level.welcomeLink;
   const welcomeLink = link ? `<p><a class="welcome-link" href="${escape(link.url)}">${escape(link.label)}</a></p>` : '';
   const closingQuote = level.closingQuote ? `<p class="closing-quote">${escape(level.closingQuote)}</p>` : '';
-  const inscriptions = level.id === 'exodus' ? '<div class="wadi-el-hol" aria-hidden="true"></div>' : '';
-  tab.document.innerHTML = inscriptions + ui('welcome-screen', escape(welcomeHeading), intro,
+  tab.welcomeGenesisBackground = tab.config.values.genesis_background;
+  tab.document.innerHTML = ui('welcome-screen', escape(welcomeHeading), intro,
     `<div class="level-copy">${copy}${levelPoem(level.welcomePoem)}${greeting}${aside}${levelPoem(level.poem)}${welcomeLink}${closingQuote}</div>`);
-  if (level.id === 'genesis') addGenesisBackdrop(tab.document);
+  addWelcomeBackground(tab.document, level.id, tab.welcomeGenesisBackground);
   tab.document.querySelector('.welcome-bottom').hidden = level.energy < 80;
 }
 function activate(id) {
@@ -733,7 +732,8 @@ function applyConfig(config) {
   $('#divine-footnote').textContent = level.id === 'exodus' && level.asides?.[0] ? level.asides[0] : addressCopy(words[footerKey(level)], level, 1);
   $('.window-title').textContent = isDawkins ? '' : (level.tagline || 'Toward a pro-human AI apocalypse.');
   $('#file-filter').placeholder = level.filter || 'Filter files…';
-  if (tab && !tab.file && tab.welcomeLevel !== level.id) welcome(tab, level);
+  if (tab && !tab.file && (tab.welcomeLevel !== level.id ||
+      (level.id === 'genesis' && tab.welcomeGenesisBackground !== values.genesis_background))) welcome(tab, level);
   if (levelChanged && tab?.focusView === 'chat') renderChat();
   if (levelChanged && tab?.focusView === 'inbox') renderInbox();
   const workspace = $('#workspace');
@@ -811,15 +811,15 @@ function renderShellDirectories(tab) {
     const button = $(`.directory-shortcuts [data-command="${command}"]`);
     const name = boot.platform === 'win32' ? basename(directory) : directory.split('/').filter(Boolean).at(-1) || directory;
     button.querySelector('small').textContent = name;
-    button.title = `${button.getAttribute('aria-label')} (${symbol})`;
+    button.title = directory;
     button.setAttribute('aria-description', symbol);
   }
-  $('#terminal-cwd').textContent = `. ${promptPath(tab.cwd, tab)}   @   /`;
-  $('#terminal-cwd').title = `. ${displayPath(tab.cwd, tab)}\n@ ${basename(tab.anchor)}\n/ ${basename(root)}`;
+  $('#terminal-cwd').textContent = promptPath(tab.cwd, tab);
+  $('#terminal-cwd').title = tab.cwd;
 }
 async function confirmAnchor(tab, directory) {
   return tab.config.values.ask_at !== 'true' || directory === tab.anchor ||
-    await choose('cwat', `Set @ to ${displayPath(directory, tab)}?`, ['Set @', 'Cancel']) === 0;
+    await choose('Working bookmark', `Set @ to ${displayPath(directory, tab)}?`, ['Set @', 'Cancel']) === 0;
 }
 async function setAnchor(tab, directory) {
   if (!await confirmAnchor(tab, directory)) return tab.anchor;
@@ -833,15 +833,15 @@ function renderAnchor(tab) {
   renderFiles();
   renderDocumentPath(tab);
 }
-async function chooseAnchor(tab = active()) {
-  const directory = await call('choose', 'directory', tab.anchor);
-  if (directory) return setAnchor(tab, directory);
-}
-async function goToAnchor(tab, suffix = '') {
-  const anchor = await call('@-get', tab.id);
+async function goToAnchor(tab) {
+  const bookmark = await call('@-get', tab.id);
   const root = tab.worldRoot || tab.systemRoot;
-  if (root && !withinPath(anchor, root)) throw new Error('@ is outside the current folder root.');
-  return navigateFiles(suffix ? join(anchor, `./${suffix}`) : anchor, tab);
+  if (root && !withinPath(bookmark, root)) {
+    if (tab.guestMode) throw new Error('The working bookmark is outside this guest.');
+    tab = await newTab(bookmark);
+    tab.showFiles = true;
+  }
+  return navigateFiles(bookmark, tab);
 }
 async function mayReplace(tab) {
   await tab.saveQueue?.catch(() => {});
@@ -1092,9 +1092,7 @@ function newUniverse() {
 }
 async function enterUniverse(directory = universeTarget(active())) {
   const tab = active();
-  if (!await confirmAnchor(tab, directory)) return;
-  tab.anchor = await call('universe:cd', tab.id, directory);
-  await navigateFiles(directory, tab);
+  await navigateFiles(await call('universe:cd', tab.id, directory), tab);
 }
 async function chrootUniverse(raw = false, directory = universeTarget(active())) {
   const tab = active();
@@ -1167,7 +1165,7 @@ function shellDirectoryHelp() {
   const directories = [
     ['.', 'Current directory. Change it with cd or the Files location field.', tab.cwd],
     ['~', 'Home directory. The ~ shortcut opens it.', homeDirectory(tab)],
-    ['@', 'Prefix for this tab. Set it with cwat to give this tab a base for bin, lib, and etc.', tab.anchor],
+    ['@', 'Working bookmark for this tab. Use the Files menu to set it.', tab.anchor],
     ['/', 'Root of this view. Use un go or Set / to open a folder as the root of a new tab.', tab.worldRoot || tab.systemRoot],
   ];
   const mobile = boot.interface === 'mobile';
@@ -1329,7 +1327,7 @@ function settings() {
     : row('Free YHWH-ness', 'Choose Dawkins, Nietzsche, Genesis, or Exodus.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${freeEnergy(values)}" aria-label="Free YHWH-ness">`);
   const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="keys" aria-pressed="false">Keys</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
     <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
-    <section data-section="files" hidden><h3>Files & editor</h3>${row('Hidden files', 'Show names beginning with a dot.', toggle('show_hidden'))}${row('Confirm cwat', 'Ask before assigning a directory to @.', toggle('ask_at'))}${row('Autosave', 'Save edits after a short pause. Conflicts pause autosave for review.', toggle('autosave'))}${row('Open PDFs', 'Choose once for all PDFs, or ask each time. Double-click or Ctrl+click uses the system app.', `<select name="pdf_open">${[['ask','Ask each time'],['preview','Preview here'],['external','System app']].map(([value,label]) => `<option value="${value}" ${values.pdf_open === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`)}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">Click a folder to unfold it. Click it again or press Enter to enter it. Use Ctrl+1 for icons and Ctrl+2 for the list when Files has focus.</p></section>
+    <section data-section="files" hidden><h3>Files & editor</h3>${row('Hidden files', 'Show names beginning with a dot.', toggle('show_hidden'))}${row('Confirm bookmark changes', 'Ask before setting the working bookmark in Files.', toggle('ask_at'))}${row('Autosave', 'Save edits after a short pause. Conflicts pause autosave for review.', toggle('autosave'))}${row('Open PDFs', 'Choose once for all PDFs, or ask each time. Double-click or Ctrl+click uses the system app.', `<select name="pdf_open">${[['ask','Ask each time'],['preview','Preview here'],['external','System app']].map(([value,label]) => `<option value="${value}" ${values.pdf_open === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`)}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">Click a folder to unfold it. Click it again or press Enter to enter it. Use Ctrl+1 for icons and Ctrl+2 for the list when Files has focus.</p></section>
     <section data-section="presence" hidden><h3>Presence</h3>${modeSetting}${row('Inbox messages', 'Occasional letters while you work. No popups.', toggle('inbox'))}${row('Take a walk', 'An optional story through files, shell, and the world underneath.', toggle('narrative'))}<p><button type="button" data-command="narrative">Continue the walk →</button></p><details class="divine-aside"><summary>Land registry</summary>${word('landRegistry')}</details></section>
     <section data-section="keys" hidden><h3>Keys</h3><p><button type="button" data-command="hotkeys">Keyboard bindings</button></p><p class="muted">${mobile ? 'These shortcuts use a hardware keyboard. Open the Initial from the command menu for an in-app shell.' : 'Panel shortcuts work from the terminal, editor, and file manager.'} Enter a combination such as Ctrl+Up, or use off to disable it.</p>
       ${row('Resize step', 'Pixels per keypress.', number('panel_resize_pixels', 1, 500))}
@@ -1340,10 +1338,20 @@ function settings() {
       row('Your email address', 'The sender address and where YHWH sends mail to you.', `<input type="email" name="mail_self" value="${escape(values.mail_self || '')}">`) +
       row('Outgoing mail command', 'A configured sendmail-compatible executable, such as /usr/sbin/sendmail.', `<input name="mail_transport" value="${escape(values.mail_transport || '')}">`)}<p><button type="button" data-edit-config>Edit rc file</button><button type="button" data-reload-config>Reload</button></p><small>${escape(tab.config.userDirectory)}/rc</small>${tab.config.warnings.map(w => `<p class="warning">${escape(w)}</p>`).join('')}</section>
     <footer><label>Apply to <select name="_scope"><option value="/">Everywhere</option><option value="${escape(tab.cwd)}">This directory and children</option></select></label><button class="primary" type="submit">Save settings</button></footer></div></form>`);
+  const backgrounds = Object.entries(genesisBackgrounds).map(([value, label]) =>
+    `<option value="${value}" ${values.genesis_background === value ? 'selected' : ''}>${label}</option>`).join('');
+  dialog.querySelector('[data-section="appearance"] h3').insertAdjacentHTML('afterend',
+    row('Genesis background', 'Choose the artwork on the Genesis welcome screen.', `<select name="genesis_background">${backgrounds}</select>`));
   dialog.querySelector('[data-section="files"] h3').insertAdjacentHTML('afterend', row('Default directory', mobile ? 'Opens from the app icon. Leave blank to open the app’s storage root (/).' : 'Opens from the app launcher. Leave blank to open your home directory.', `<input name="default_directory" value="${escape(boot.defaultDirectory)}" autocomplete="off" spellcheck="false">`));
   const presenceSettings = dialog.querySelector('[data-section="presence"]');
   presenceSettings.insertAdjacentHTML('beforeend', '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
   addGenesisTranslation(presenceSettings);
+  dialog.querySelector('[data-section="advanced"] h3').insertAdjacentHTML('afterend',
+    mobile || boot.platform === 'win32'
+      ? '<p>The installation prefix and app log are managed on a Unix host.</p>'
+      : '<p><button type="button" data-shell-install>Shell &amp; installation</button></p>');
+  const shellInstall = dialog.querySelector('[data-shell-install]');
+  if (shellInstall) shellInstall.onclick = () => { dialog.close(); run('manage-bshrc'); };
   if (boot.interface === 'mobile') {
     dialog.querySelector('[name="terminal_font_size"]').closest('label').hidden = true;
     dialog.querySelector('[name="pdf_open"]').closest('label').querySelector('small').textContent = 'Preview here, or export/share through your device. Choose once for all PDFs or ask each time.';
@@ -1613,7 +1621,7 @@ function palette() {
   const search = dialog.querySelector('#palette-search'), results = dialog.querySelector('#palette-results');
   const render = () => {
     const filter = search.value.toLowerCase();
-    const found = [...commands.values()].filter(item => item.name.toLowerCase().includes(filter));
+    const found = [...commands.values()].filter(item => item.inPalette !== false && item.name.toLowerCase().includes(filter));
     results.innerHTML = found.map(item => ui("template-7", escape(item.id), escape(item.name), item.keys ? `<kbd>${escape(item.keys)}</kbd>` : '')).join('');
     for (const button of results.children) button.onclick = () => { dialog.close(); run(button.dataset.paletteCommand); };
   };
@@ -1997,12 +2005,10 @@ const definitions = [
   ['directory-actions', 'Shell directory actions', '', directoryActions],
   ['shell-directory-help', 'Shell directories (~ . @ /)', '', shellDirectoryHelp],
   ['cwd-directory', '. · Current directory', '', () => navigateFiles(active().cwd)],
-  ['anchor-directory', '@ · Go to prefix', '@', () => goToAnchor(active())],
+  ['anchor-directory', 'Go to working bookmark', '', () => goToAnchor(active())],
   ['cwd-set', 'cd · Enter selected directory', '', () => navigateFiles(universeTarget(active()))],
-  ['anchor-set', 'cwat · Set @ to selected directory', '', () => setAnchor(active(), universeTarget(active()))],
+  ['anchor-set', 'Set @ to selected directory', '', () => setAnchor(active(), universeTarget(active()))],
   ['root-set', 'Set / · Open as root', '', setRoot],
-  ['@-get', '@-get · Show tab anchor', '', async () => { const anchor = await call('@-get', active().id); notice(`@ · ${basename(anchor)}`); return anchor; }],
-  ['@-set', '@-set · Choose tab anchor', '', chooseAnchor],
   ['root-directory', 'Root directory', '', () => { const tab = active(); return navigateFiles(tab.worldRoot || tab.systemRoot, tab); }],
   ['back', ui("back"), ui("alt-left"), goBack],
   ['files-back', 'Previous directory', '', () => moveDirectoryHistory(-1)],
@@ -2339,8 +2345,8 @@ addCommand({ id: 'margins', name: 'In the margins · Genesis', run: () => focusV
 addCommand({ id: 'verses', name: 'Browse We The Nameless · chapter and verse', run: () => verseUI.browse() });
 addCommand({ id: 'inbox', name: 'Inbox · letters from YHWH', run: inbox });
 addCommand({ id: 'poke-yhwh', name: 'Poke YHWH', run: pokeYhwh });
-addCommand({ id: 'narrative', name: 'Take a walk · optional narrative', run: narrative });
-addCommand({ id: 'pause-walk', name: 'Pause the walk', run: async () => { presence.enabled = false; savePresence(); await call('settings:save', { narrative: 'false' }); await refresh(); } });
+addCommand({ id: 'narrative', name: 'Take a walk', inPalette: false, run: narrative });
+addCommand({ id: 'pause-walk', name: 'Pause the walk', inPalette: false, run: async () => { presence.enabled = false; savePresence(); await call('settings:save', { narrative: 'false' }); await refresh(); } });
 listeners.set('open', new Set([() => { progressWalk('open'); receive('house'); }]));
 listeners.set('save', new Set([() => { progressWalk('save'); receive('bread'); }]));
 listeners.set('tab', new Set([() => { if (tabs.length > 1) receive('covenant'); }]));
@@ -2626,7 +2632,6 @@ $('#location-form').onsubmit = event => {
   event.preventDefault();
   const tab = active();
   let directory = $('#location').value;
-  if (directory === '@' || directory.startsWith('@/')) { goToAnchor(tab, directory.slice(2)).catch(error => notice(error.message)); return; }
   const root = tab.worldRoot || tab.systemRoot;
   if (directory === '~' || directory.startsWith('~/')) {
     const home = homeDirectory(tab);
@@ -2700,11 +2705,6 @@ document.addEventListener('keydown', event => {
     if (binding.when && native && !(context === 'terminal' || context === 'editor' && !field)) return;
     dispatchBinding(event, binding, tab, context);
     return;
-  }
-  if (!binding && event.key === '@' && !event.metaKey &&
-    ((!event.ctrlKey && !event.altKey) || event.getModifierState('AltGraph')) && !ownsNativeKey(event)) {
-    event.preventDefault();
-    if (!event.repeat) run('anchor-directory');
   }
 }, true);
 
@@ -2786,6 +2786,11 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   // the renderer; disk operations still cross the explicit preload boundary.
   window.YHWH = { ...pluginAPI(), commands, tabs, active, run, refresh, newTab, openFile, setAnchor, focusTerminal: revealTerminal, universe: initialUniverse };
   window.YHWH.initial = installInitial(window.YHWH, { home: boot.home, mobile: boot.interface === 'mobile', platform: boot.platform, call, promptPath, displayPath });
+  installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: async (tab, directory) => {
+    if (!withinPath(directory, tab.worldRoot || tab.systemRoot)) tab = await newTab(directory);
+    tab.showFiles = true;
+    await navigateFiles(directory, tab);
+  } });
   window.dispatchEvent(new Event('yhwh:ready'));
   if (boot.interface === 'three') {
     try { const { install } = await import(boot.effectsURL); window.YHWH.three = install(window.YHWH); }

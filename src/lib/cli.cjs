@@ -8,7 +8,7 @@ const prompts = require('./prompt-cli.cjs');
 const workflows = ['begin','review','run','add','commit'];
 const files = ['create','read','append','prepend','list','search','move','rename','config'];
 const interfaces = ['default','three','obsidian','sinammon','tty'];
-const builtins = ['open', 'inbox', 'keys', 'un', 'nu', 'cd', 'go', 'cvnt', 'rc', 'get', 'set', 'ps', 'internals',
+const builtins = ['open', 'inbox', 'keys', 'un', 'nu', 'cd', 'go', 'cvnt', 'rc', 'prefix', 'get', 'set', 'ps', 'internals',
   'commands', 'completion', ...workflows, ...prompts.commands, ...files];
 const commandNames = () => [...new Set([...builtins, ...commands().keys()])].sort();
 function commands(additional=[]) {
@@ -66,6 +66,14 @@ async function main(args=process.argv.slice(2)) {
   }
   if(command==='--version'){console.log(require('../package.json').version);return 0;}
   if (command === 'commands') { console.log(commandNames().join('\n')); return 0; }
+  if (command === 'prefix') {
+    const usage = 'Usage: yhwh prefix [--json]\nShow the installation prefix and the paths for commands, libraries, configuration, man pages, and logs.';
+    if (rest.length === 1 && ['-h', '--help'].includes(rest[0])) { console.log(usage); return 0; }
+    if (rest.length && (rest.length !== 1 || rest[0] !== '--json')) throw new Error(usage);
+    const layout = await require('./installation.cjs').installPaths();
+    console.log(rest.length ? JSON.stringify(layout) : layout.prefix);
+    return 0;
+  }
   if (command === 'rc') {
     const { initPrefix, installPath, userPrefix } = require('./user-prefix.cjs');
     const { bshrcStatus, installBshrc } = require('./bshrc.cjs');

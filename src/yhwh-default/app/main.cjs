@@ -59,11 +59,13 @@ async function launch() {
   Menu.setApplicationMenu(null);
   const icon = paths.share('assets', development ? 'icon-development.png' : 'icon.png');
   app.dock?.setIcon(icon);
+  const { maximized, ...geometry } = require('../../../etc/default/window.json');
   window = new BrowserWindow({
-    ...require('../../../etc/default/window.json'),
+    ...geometry,
     title: ui("yhwh"), icon, autoHideMenuBar: true,
     webPreferences: { preload: paths.output('default/ui/preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  if (maximized) window.maximize();
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   const songPaths = new Set(levels.filter(level => level.song).map(level => songEmbedURL(level.song).pathname));

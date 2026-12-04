@@ -1,2 +1,0 @@
-graft src/python/yhwh/prefix
-global-exclude __pycache__ *.py[cod]

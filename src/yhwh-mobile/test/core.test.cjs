@@ -57,13 +57,14 @@ async function diskFilesystem(t) {
       await fs.writeFile(file, target.data, target.encoding || 'base64');
     },
     rename: ({ directory, from, toDirectory = directory, to }) => fs.rename(path.join(root, directory, from), path.join(root, toDirectory, to)),
-    copy: ({ directory, from, toDirectory = directory, to }) => fs.copyFile(path.join(root, directory, from), path.join(root, toDirectory, to), require('node:fs').constants.COPYFILE_EXCL),
+    copy: ({ directory, from, toDirectory = directory, to }) => fs.copyFile(path.join(root, directory, from), path.join(root, toDirectory, to), fs.constants.COPYFILE_EXCL),
   };
   return filesystem;
 }
 
 test('Android opens real shared storage after a grant and keeps legacy files at their existing paths', async t => {
   const { createStorage } = await import('../src/storage.mjs');
+  const { createInitial } = await import('../../lib/initial.mjs');
   const filesystem = await diskFilesystem(t);
   await filesystem.writeFile({ directory: 'DATA', path: 'YHWH/old.md', data: 'Old note', encoding: 'utf8', recursive: true });
   await filesystem.mkdir({ directory: 'EXTERNAL_STORAGE', path: 'Download', recursive: true });
@@ -75,6 +76,15 @@ test('Android opens real shared storage after a grant and keeps legacy files at 
   };
   const storage = createStorage('android', { android, filesystem });
   const { call } = await fixture(storage);
+  const initial = createInitial({
+    get home() { return storage.home; },
+    shellHome: '/',
+    cwd: () => '/',
+    read: file => call('file:read', file),
+    listWords: () => call('shell:prefix', 'one', 'words'),
+    stat: file => call('path:stat', file),
+    navigate: directory => call('navigate', 'one', directory),
+  });
   assert.equal((await call('bootstrap')).initial.path, '/');
   await assert.rejects(call('path:stat', '/sdcard/Download'), /Grant shared storage/);
   assert.equal(await storage.requestSharedStorage(), '/sdcard');
@@ -86,11 +96,17 @@ test('Android opens real shared storage after a grant and keeps legacy files at 
   const shared = await call('navigate', 'one', '/sdcard');
   assert.equal(shared.config.values.file_manager, 'true');
   assert.deepEqual(shared.entries.map(entry => entry.path), ['/sdcard/Download']);
+  assert.equal((await initial.run('cd ~')).text, '/sdcard');
+  assert.equal(initial.rcPath, '/.initialrc');
   await call('file:save', '/sdcard/Download/note #1.md', 'Shared note');
   assert.equal((await filesystem.readFile({ directory: 'EXTERNAL_STORAGE', path: 'Download/note #1.md', encoding: 'utf8' })).data, 'Shared note');
   assert.equal(storage.mediaURI('/sdcard/Download/note #1.md'), uri + '/Download/note%20%231.md');
   assert.deepEqual((await call('navigate', 'one', '..')).entries.map(entry => entry.path), ['/sdcard', '/old.md']);
   await call('file:copy', '/old.md', '/sdcard/Download/old.md');
+  await call('file:move', '/sdcard/Download/old.md', '/moved.md');
+  assert.equal((await call('file:read', '/moved.md')).content, 'Old note');
+  assert.equal(await storage.stat('/sdcard/Download/old.md'), null);
+  await call('file:copy', '/moved.md', '/sdcard/Download/old.md');
   await call('file:trash', '/sdcard/Download/old.md');
   assert.equal((await storage.list('/sdcard/.Trash')).length, 1);
   assert.equal((await call('file:read', '/old.md')).content, 'Old note');
@@ -119,6 +135,10 @@ test('Files-picked iOS folders keep their own paths and handle in-place edits', 
   const storage = createStorage('ios', { folders, filesystem });
   const { call } = await fixture(storage, 'ios');
   assert.equal((await call('bootstrap')).initial.path, '/');
+  const pick = folders.pick;
+  folders.pick = async () => undefined;
+  assert.equal(await storage.openFolder(), null);
+  folders.pick = pick;
   assert.equal(await storage.openFolder(), '/Notes-2');
   await call('file:save', '/Notes-2/note.md', 'Picked folder');
   assert.equal((await filesystem.readFile({ directory: 'PICKED', path: 'note.md', encoding: 'utf8' })).data, 'Picked folder');

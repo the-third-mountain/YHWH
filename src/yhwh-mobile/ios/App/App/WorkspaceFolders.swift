@@ -26,7 +26,7 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
     private let files = FileManager.default
     private let queue = DispatchQueue(label: "yhwh.files.folders")
     private var saved: [String: Folder]?
-    private var open: [String: URL] = [:]
+    private var scopedURLs: [String: URL] = [:]
     private var pickerCall: CAPPluginCall?
     private let metadataKeys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
     private var bookmarksFile: URL {
@@ -38,7 +38,7 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
     }
 
     deinit {
-        for url in open.values { url.stopAccessingSecurityScopedResource() }
+        for url in scopedURLs.values { url.stopAccessingSecurityScopedResource() }
     }
 
     @objc func locations(_ call: CAPPluginCall) {
@@ -46,7 +46,7 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
             let folders = try self.loadFolders()
             let items = folders.map { (id, folder) -> [String: Any] in
                 var result: [String: Any] = ["id": id, "name": folder.name]
-                if let url = self.open[id] { result["uri"] = url.absoluteString }
+                if let url = self.scopedURLs[id] { result["uri"] = url.absoluteString }
                 return result
             }
             return ["folders": items]
@@ -77,18 +77,20 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
         guard let url = urls.first else { call.resolve(); return }
         respond(call) {
             var folders = try self.loadFolders()
-            if let (id, _) = self.open.first(where: { $0.value.standardizedFileURL == url.standardizedFileURL }) {
-                return ["id": id]
-            }
             guard url.startAccessingSecurityScopedResource() else {
                 throw self.failure("Files did not grant access to that folder.")
             }
             do {
-                let id = UUID().uuidString
+                let id = folders.first { (id, folder) in
+                    var stale = false
+                    let previous = self.scopedURLs[id] ?? (try? URL(resolvingBookmarkData: folder.bookmark, options: .withoutUI,
+                                                                   relativeTo: nil, bookmarkDataIsStale: &stale))
+                    return previous?.standardizedFileURL == url.standardizedFileURL
+                }?.key ?? UUID().uuidString
                 let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
                 folders[id] = Folder(name: url.lastPathComponent, bookmark: bookmark)
                 try self.saveFolders(folders)
-                self.open[id] = url
+                self.scopedURLs.updateValue(url, forKey: id)?.stopAccessingSecurityScopedResource()
                 return ["id": id]
             } catch {
                 url.stopAccessingSecurityScopedResource()
@@ -155,7 +157,7 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
             guard let url = try? URL(resolvingBookmarkData: folder.bookmark, options: .withoutUI,
                                      relativeTo: nil, bookmarkDataIsStale: &stale),
                   url.startAccessingSecurityScopedResource() else { continue }
-            open[id] = url
+            scopedURLs[id] = url
             if stale, let bookmark = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
                 folders[id]?.bookmark = bookmark
                 updated = true
@@ -175,7 +177,7 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
     private func resolve(_ path: String, folder: String?) throws -> URL {
         let root: URL
         if let folder {
-            guard let url = open[folder] else { throw failure("Open this folder again in Files to restore access.") }
+            guard let url = scopedURLs[folder] else { throw failure("Open this folder again in Files to restore access.") }
             root = url
         } else {
             root = documents
@@ -224,7 +226,10 @@ final class WorkspaceFolders: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDeleg
         try coordinate { coordinator, error, run in
             if move {
                 coordinator.coordinate(writingItemAt: source, options: .forMoving, writingItemAt: target, options: .forReplacing, error: error) {
-                    from, to in run { try self.files.moveItem(at: from, to: to) }
+                    from, to in run {
+                        try self.files.moveItem(at: from, to: to)
+                        coordinator.item(at: from, didMoveTo: to)
+                    }
                 }
             } else {
                 coordinator.coordinate(readingItemAt: source, options: [], writingItemAt: target, options: .forReplacing, error: error) {

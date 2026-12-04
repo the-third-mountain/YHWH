@@ -108,6 +108,7 @@ export function printRC(aliases) {
   return '# Your Letters · reload after editing this ordinary text file.\n' + aliases.map(alias => `alias ${quote(alias.name)} ${quote(alias.script)}\nnames ${quote(alias.name)} ${alias.names.map(quote).join(' ')}\n${alias.gesture ? `gesture ${quote(alias.name)} ${quote(JSON.stringify(alias.gesture))}\n` : ''}`).join('');
 }
 export function resolvePath(input, cwd, home, root) {
+  if (root && home !== root && !home.startsWith(root + '/')) home = root;
   input = input === '~' ? home : input.startsWith('~/') ? home + input.slice(1) : input;
   let path = input.startsWith('/') ? input : `${cwd}/${input}`;
   if (root && input.startsWith('/') && input !== root && !input.startsWith(root + '/')) path = root + input;

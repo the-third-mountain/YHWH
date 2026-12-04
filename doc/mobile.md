@@ -9,16 +9,21 @@ practical. Platform-specific exceptions must be documented in
 `src/yhwh-mobile/README.md` and surfaced as unavailable, never as a
 successful no-op. The source-level requirement also lives in `src/AGENTS.md`.
 
-Mobile documents remain ordinary files, autosave defaults on with explicit Save/Save as retained, concurrent file
-changes pause saving for review, and trash remains recoverable. Mobile uses app-owned
-storage and platform import/share interfaces. It must not assume that a phone
-has the desktop filesystem, shell, agent executable or Bash configuration.
+Mobile documents remain ordinary files. Autosave defaults on, with explicit
+Save and Save as available. Concurrent file changes pause saving for review.
+Trash stores recoverable files in each storage location's `.Trash` directory.
+Files and the Initial share the same OS-granted directories and platform
+import/share interfaces. Native processes and Bash integration use the desktop.
 On Android, opening a saved document externally gives a system viewer
 read access to that file. If Android has no viewer, YHWH opens the share
 sheet. The explicit Export or share action always opens the share sheet.
 iOS uses its share sheet to open saved documents in other apps.
-Android and iOS use Samuel mode and address the reader as Dave because the OS
-confines the app to its sandbox. The browser preview offers the shared levels.
+Android opens in primary shared storage once the user grants access, with
+`/sdcard` as home. **App files** opens the existing workspace at `/`.
+When shared storage is unavailable, the app opens there in Samuel mode.
+iOS uses its Files-visible Documents home and mounts folders chosen in Files
+for editing in place. Android with shared storage, iOS, and the browser preview
+offer the shared levels and default to Genesis.
 
 Feature inheritance means rebuilding and distributing a new mobile release.
 It does not imply automatic application updates or file synchronization.
@@ -44,5 +49,5 @@ Use logos → Open Initial to open the mobile in-app command environment. Its ru
 are shared with desktop/Three; aliases and gestures are readable `.initialrc`
 text, Words are ordinary `~/bin` files, and disk writes retain version checks.
 Use [initial.md](initial.md) for its syntax and invariants. Mobile pseudo chroot
-is per-tab navigation into an app-owned folder, never a privilege boundary.
+sets a tab’s view root to a folder the user can access.
 Codex connection UI remains an honest setup guide until a service is connected.

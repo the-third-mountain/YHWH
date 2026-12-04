@@ -19,7 +19,7 @@ Three share the shell and can switch to it from the terminal header.
 Files also shares the desktop keyboard behavior, including Left to fold an
 open directory. Ghostty appearance and host shell synchronization apply to
 desktop PTYs. Mobile logos reads its commands from the app workspace.
-The Initial offers `getat` and `setat` for the current tab in app storage.
+The Initial offers `getat` and `setat` for the current tab across accessible folders.
 The host session registry used by `yhwh ps` is outside the mobile sandbox.
 
 ## Feature inheritance is required
@@ -148,11 +148,13 @@ using the phone's serial from `adb devices -l`. Omit the leading `src/` in
 the APK path when running from the application directory. `install -r`
 updates an existing installation while retaining its data.
 
-Create a Markdown note, type with the software keyboard and explicitly save.
-Switch tabs, rotate the phone, then background and reopen the app. Close and
-relaunch it to confirm the saved note persists. Try importing and sharing a
-file through the system picker and share sheet. These use the phone's app-owned
-workspace; the desktop vault is not copied or synchronized to it.
+On a fresh install, choose **Grant shared storage access…** in Files and
+toggle **Allow access to manage all files** in Android settings. Return to YHWH
+and confirm Files opens in `/sdcard` in Genesis on a new profile. Create a
+Markdown note in Documents, save it, then open it in the phone's other file
+manager. Make an external edit and confirm YHWH reports a save conflict.
+Try a folder rename, a move to App files, opening an image, and sharing a note.
+Switch tabs, rotate the phone, then relaunch it to confirm the note persists.
 
 If the app crashes, capture the crash log with `adb logcat -b crash -d`.
 For WebView UI errors, open `chrome://inspect/#devices` in desktop Chrome/Chromium
@@ -174,9 +176,9 @@ shows the full 山三 mark alongside the Paleo-Hebrew name on Welcome and About 
 Regenerate the checked-in desktop and native exports together with
 `node src/tools/icons.cjs` from the vault root (ImageMagick required only for
 regeneration). The iOS project includes
-the [Filesystem timestamp privacy declaration](https://capacitorjs.com/docs/apis/filesystem)
-and enables Files access to its Documents directory. Android's file provider
-shares only workspace files and cache files; no storage-wide permission is needed.
+the timestamp privacy declaration for app documents and folders granted through
+Files. Android's file provider grants read access to individual files selected
+for opening or sharing.
 
 ## Platform boundary and current parity
 
@@ -187,31 +189,31 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | New Human School | Menu → Commands opens the bundled offline quiz or cards in the current workspace folder. The native app uses the shared quiz view. |
 | YHWH Emails | Local Inbox letters with shared presence controls, links that open in the native browser, and a recipient and We The Nameless citation saved from the level at delivery. **Poke YHWH** in the workspace requests one letter a minute after the first tap, or immediately in ιχ. If the OS suspends the app past the deadline, the letter arrives when the app resumes. The main-window ιχ checkbox also reveals **All emails** in Inbox, with previews for every YHWH-ness level. The [Genesis series](../../var/declarative/yhwh-emails.md) continues in [YHWH Emails Next](../../var/declarative/yhwh-emails-next.md). |
 | YHWH merch | About YHWH and Settings → Presence use the shared setup guides and store the two storefront URLs and checklists on this installation. Provider pages open in the platform browser. |
-| YHWH-ness and upgrade preview | Android and iOS run in the OS app sandbox, so YHWH uses Samuel mode and calls the reader Dave. The browser preview lets you choose Dawkins, Nietzsche, Genesis, and Exodus, the highest free level. Genesis and Exodus use the Wadi el-Hol inscriptions on Welcome by default. Settings → Appearance → Genesis background offers Cuneiform, and Settings → Presence → Genesis inscription reveals the English. 曰 (Yue) is the reversible YHWH Pro preview and calls the reader Josh. OS privilege detection and the first-root scene use the desktop host. |
+| YHWH-ness and upgrade preview | Android with shared access, iOS, and the browser preview default to Genesis and offer Dawkins, Nietzsche, Genesis, and Exodus. Android uses Samuel while shared storage is unavailable. Genesis and Exodus use the Wadi el-Hol inscriptions on Welcome by default. Settings → Appearance → Genesis background offers Cuneiform, and Settings → Presence → Genesis inscription reveals the English. 曰 (Yue) is the reversible YHWH Pro preview and calls the reader Josh. OS privilege detection and the first-root scene use the desktop host. |
 | YHWH songs | The shared play button sits in the document toolbar and opens the active mode’s song in the platform browser. Embedded playback uses the desktop player’s app identity. |
 | Getting Root and LD / LM | Shared illustrated local Inbox letters. Genesis and Exodus can open the pitch in About YHWH and copy the example. Running its commands requires a Unix host with Lord installed. |
 | 曰 night letters | Shared ordered inbox sequence, local 22:00–06:00 delivery during use, five-minute spacing and a Wiktionary link opened by the native browser |
 | `seedis` midnight letter | Shared local 00:00 delivery, To/CC/BCC, editable Markdown, footnote and bundled offline attachment; requires the visible app, with no late catch-up or OS background service |
-| Abe’s profile-picture letters | Select Genesis in **Inbox → All emails** in ιχ to read the letters with their offline attachments. Native inbox delivery follows Samuel in the device sandbox. |
+| Abe’s profile-picture letters | Arrive while using Genesis. Select Genesis in **Inbox → All emails** in ιχ to preview the letters with their offline attachments. |
 | Chapter/verse navigation and commentary | Shared UI and model, bundled offline library, persistent private edits |
 | Files, folders, move, rename, copy, autosave, explicit save, conflicts | Tap a file to open it. Tap a folder once to unfold it and again to enter. Use the Files toolbar or a hardware keyboard's Ctrl+1 and Ctrl+2 to switch views. Hold a file or folder for 450 ms to drag it onto a destination, or use the Move to folder picker. The native Filesystem adapter retains UTF-8 and newlines and detects same-timestamp content changes. |
-| Trash | Moves into hidden workspace `.Trash`; enable hidden files to recover |
+| Trash | Moves into the hidden `.Trash` at the root of the file's storage location. Enable hidden files to recover. |
 | Import / export / share | System file picker imports copies; native share sheet exports saved files; browser preview downloads |
 | Fullscreen | Native app content fills the window and respects safe areas; OS status/navigation controls remain under platform control |
 | Images, video, PDFs, and attachments | Shared viewers fit, zoom, pan, rotate, and browse images, play and seek video, and scroll, search, and navigate PDFs. Native video and image formats depend on the device’s WebView. External opening uses a system viewer on Android with the share sheet as a fallback. iOS uses the share sheet. Other attachments and PDFs above 64 MiB go directly to the system opener. **Export or share** always uses the share sheet on a device. Browser previews download externally and load images and videos up to 64 MiB. |
 | Keyboard focus | Hardware keyboards use the shared per-tab keyboard PATH. Viewer controls work by touch. |
-| Copy paths | Full logical workspace path and path relative to the current directory; native private storage paths are not exposed |
-| Local Markdown images | Native WebView URLs into the app's workspace; remote images stay blocked by CSP |
+| Copy paths | Full YHWH path and path relative to the current directory. Shared Android paths use the `/sdcard` name. |
+| Local Markdown images | Native WebView URLs for local files, including files in accessible shared folders. The Content Security Policy blocks remote images. |
 | Background / resume | Refreshes directory listings on resume. unsaved buffers remain; recovery drafts survive WebView eviction where local storage is available |
 | Plugins | Shared bundled hello-world plugin; arbitrary user JS plugins need a mobile distribution/trust design |
 | Configuration | Native JSON settings with global/directory scopes, local CSS/backgrounds; Bash rc evaluation and rc editing require desktop |
 | Installation prefix and diagnostics | Settings → Advanced shows the Unix host requirement. Android and iOS install via their native packages. Host `PREFIX`, `make install`, and the graphical launcher log require a Unix host outside the mobile sandbox. |
-| External vaults and sync | App-owned workspace only; no Android SAF folder grants, iCloud vault selection, Obsidian Sync or cross-device sync yet |
+| Shared folders | Android uses the system grant for primary shared storage. iOS uses the Files picker for locally available folders from storage providers. Synchronization follows the chosen provider. |
 | Initial · in-app shell | Tap **logos**, then **Open Initial** to use the shared Atomics, Builtins, Letters and Logos. Drag tiles into the 5×5 script grid and use Run for file writes or app actions. **Set /** opens a folder as / in a new tab. The Initial’s `chroot` sets the current tab’s folder root. |
-| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts with directory names and an assignment menu. `@` is the tab’s working bookmark. `~` opens app storage or the root of the current folder view. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. Managing the host’s `~/.bshrc`, sourcing startup files, executing hooks, and updating native PATH require a Unix host. The folder row menu still reads text actions from `/.yhwh/etc/folder-menu`. |
-| Universes | `un new` creates the bundled Empty and Lord workshop starters in the workspace. `un cd` enters a directory. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
+| Shell directories and prefix | Shared `~`, `@`, and `/` shortcuts. `@` is the tab’s working bookmark. `~` opens shared storage on Android when granted, or local documents on iOS and in the Android fallback. The Initial supports `cwat`, `cd @`, and editing files under `--prefix`, including `/.yhwh/etc/profile`. The Initial’s config, Words, and folder-menu actions stay in app files. Host startup files, hooks, and native PATH require a Unix host. |
+| Universes | `un new` creates the bundled Empty and Lord workshop starters in the current writable directory. `un cd` enters a directory. `un go` opens the universe as a folder root. OCI import, Bubblewrap, and system chroot require a Linux host with process and namespace access. |
 | Unix processes / PTYs | Mobile shell shortcuts open the Initial. Native PATH discovery, Bash startup, and publishing chat prompts as host executables require a Unix host process. |
-| cvnt · Covenant | The command palette explains that the system root shell requires a Unix terminal with sudo. Android and iOS use the app’s workspace and the Initial interpreter. |
+| cvnt · Covenant | The command palette explains that the system root shell requires a Unix terminal with sudo. Android and iOS use the Initial interpreter. |
 | Panel keys | On hardware keyboards, Ctrl+Left/Right hides, shows or maximizes the file drawer. Add Shift to narrow or widen it by one step. Configure the combinations and pixel step in Settings → Keys. The Initial opens as a sheet on mobile. |
 | Talk to YHWH | Shared composer and local left-side History for offline workspace help. Live chat setup opens the desktop connection guide. Live agent writes, chat attachments, and direct mail delivery require the desktop host. Electronic Mail can open a draft in the device’s mail app. |
 | Folder roots | Optional per-tab navigation into an existing folder using Use this folder as /. |
@@ -221,16 +223,26 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Desktop source-copy editing and process quit/reveal | Require desktop services/files, with explicit unavailable results or mobile equivalents |
 | Three / Shaddai / company rehearsal | Three uses the shared graphical renderer. Shaddai presents the shared Unix settings, bindings, and editing commands through the host terminal. Company rehearsal has its own interface. |
 
-Mobile opens at `/`, with **Settings → Files & editor → Default directory** for
-starting in a subfolder. On fresh installs `/` is the app’s external files
-directory on Android and its Documents directory on iOS. The Android system
-picker imports files from shared storage. iOS exposes documents in Files → On
-My iPhone/iPad → YHWH. Existing installations map their previous documents
-folder to `/` in place. Absolute `/YHWH/...` paths written into documents or
-scripts can be updated to `/...`. Private JSON state remains separate.
-Browser preview uses Capacitor’s IndexedDB filesystem. Import preserves originals
-and refuses existing destinations. Exports share the last saved file; save your
-buffer first. Uninstalling deletes local data, so keep exported backups.
+**Android.** On Android 11 and later, tap **Grant shared storage access…** in
+Files to open the system's All files access screen. Android 7–10 uses the
+storage permission dialog. With the grant, Files and `~` start in primary
+shared storage, normally `/sdcard`, and can edit notes and manage ordinary
+folders such as Documents and Download. Android still controls access to
+protected directories such as other apps’ data. **App files** in the menu or
+the `/` shortcut opens the previous workspace. If shared storage is unavailable,
+Files starts in the app workspace.
+
+**iPhone and iPad.** `/` and `~` start in YHWH's writable Documents directory,
+visible in Files → On My iPhone/iPad → YHWH. Tap **Open folder…** in Files to
+open a folder in place. Its name appears under `/` and the app remembers the
+grant. Available locations and write access depend on the Files provider.
+
+Set **Settings → Files & editor → Default directory** to start in a specific
+accessible folder. The original app workspace keeps its paths and contents
+on upgrades, including the older `YHWH` documents layout. Browser preview uses
+Capacitor’s IndexedDB filesystem. Import copies into the current folder and
+refuses existing destinations. Exports share the last saved file. Keep backups
+of app-owned notes, which are removed when uninstalling the app.
 
 Autosave is on by default, with a switch in Settings → Files & editor. Explicit
 Save and Save as remain available. Normal document replacement/closing and app backgrounding flush autosave without a Save/Discard prompt. Conflicts pause autosave rather than overwriting
@@ -251,12 +263,6 @@ Browser tests do not substitute for native device tests. Before release compile
 both projects and check system import/share, iOS Files integration, Android Back,
 keyboard, safe areas, orientation, background/resume and OS-termination recovery
 on devices or emulators. Native builds require the corresponding SDK toolchains.
-
-Local validation completed: Android `assembleDebug` through `shell.nix`, APK
-signature verification, archive integrity, and exact equality between the APK's
-bundled UI and the shared build. The default and Three Electron UI suites and
-the repository's core test suite also passed. iOS native compilation and device
-testing have not been performed on this Linux host.
 
 The Obsidian plugin uses its host’s window, editor autosave and native viewers;
 it does not take over fullscreen or install a Unix terminal. Its navigator offers
@@ -284,4 +290,4 @@ the same interpreter with a typed prompt. Obsidian uses its own command
 interface. See [the Initial guide](../../doc/initial.md) for syntax, limits,
 and persistence behavior.
 
-Mobile universes can start as ordinary app-storage directories. The provider menu describes the desktop host requirement for Lord’s Unix executables and clone fallback.
+Mobile universes can start as ordinary directories in any writable location. The provider menu describes the desktop host requirement for Lord’s Unix executables and clone fallback.

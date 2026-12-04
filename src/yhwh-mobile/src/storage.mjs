@@ -107,10 +107,10 @@ export function createStorage(platform, { android, folders, filesystem = Filesys
     },
     async requestSharedStorage() { await android.requestSharedStorage(); await api.refreshAccess(); return api.sharedPath; },
     async openFolder() {
-      const { id } = await folders.pick();
-      if (!id) return null;
+      const result = await folders.pick();
+      if (!result?.id) return null;
       await api.refreshAccess();
-      return '/' + aliases[id];
+      return '/' + aliases[result.id];
     },
     async list(path) {
       const absolute = normalize(path), target = location(absolute);

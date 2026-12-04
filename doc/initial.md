@@ -50,8 +50,10 @@ opacity settings.
 This is an in-app namespace. It does not replace Bash startup files, execute
 native programs or load arbitrary JavaScript. Resolution starts with a Letter or one of its search names, then checks
 `~/bin`, Atomics and Builtins. `/bin/pwd`, `/usr/bin/save` and `~/bin/name`
-are also usable. On mobile, `~` is `/`, the root of the app’s storage. On
-desktop it is the user’s home folder.
+are also usable. On Android with shared-storage access, `~` points to
+`/sdcard`. On iOS and in the Android fallback, it opens app documents at `/`.
+Mobile keeps the Initial’s aliases and Words in the app’s `/.initialrc`
+and `/bin`. On desktop, `~` is the user’s home folder.
 
 The generated rc format is readable, editable text, for example:
 

@@ -44,7 +44,7 @@ function version(stat, bytes) {
 // The same window.yhwh contract as Electron's preload. Only device I/O lives
 // here: the renderer, CodeMirror, Markdown, commands and verse model are shared.
 export function createMobileBridge({
-  storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus,
+  storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus, prepareMedia,
   fanMail, bookLists,
 }) {
   const home = () => storage.home || HOME;
@@ -129,6 +129,7 @@ export function createMobileBridge({
     if (type.viewer === 'image' || type.viewer === 'video') {
       result.kind = type.viewer;
       if (platform === 'web' && stat.size <= 64 * 1024 * 1024) result.bytes = await storage.read(path);
+      else if (prepareMedia) result.url = await prepareMedia(path);
       return result;
     }
     if (type.external || (type.viewer === 'pdf' && resolved.values.pdf_open === 'external') || stat.size > (type.viewer === 'pdf' ? 64 : 16) * 1024 * 1024) return result;

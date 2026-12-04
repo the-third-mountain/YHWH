@@ -2,6 +2,7 @@ yhwh — files, a shell, and executable English
 
 Usage: yhwh <command> [arguments]
        yhwh --help | --version
+       yhwh --unix [arguments]  Run the installed yhwh-unix command
 
   open [default|three|obsidian|sinammon|tty] [PATH]  Open an interface (default: default)
   inbox [MESSAGE-ID]  List or read bundled YHWH emails

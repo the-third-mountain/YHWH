@@ -64,6 +64,15 @@ async function main(args=process.argv.slice(2)) {
     for(const [name,full] of commands())if(!workflows.includes(name))console.log('  '+name.padEnd(16)+await description(name,full));
     return 0;
   }
+  if (command === '--unix') {
+    try {
+      return await execute(process.env.YHWH_UNIX || 'yhwh-unix', rest);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      console.error('Install yhwh-unix or set YHWH_UNIX.');
+      return 127;
+    }
+  }
   if(command==='--version'){console.log(require('../package.json').version);return 0;}
   if (command === 'commands') { console.log(commandNames().join('\n')); return 0; }
   if (command === 'prefix') {

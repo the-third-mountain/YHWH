@@ -3,6 +3,11 @@ ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 WORKSPACE ?= $(CURDIR)
 NODE ?= node
 PYTHON ?= python3
+ifneq ($(wildcard $(ROOT)/../../../ports.mk),)
+IX_HOME ?= $(abspath $(ROOT)/../../..)
+else ifneq ($(wildcard $(HOME)/src/doubleunix/root/ports.mk),)
+IX_HOME ?= $(HOME)/src/doubleunix/root
+endif
 export PREFIX DESTDIR
 ADB ?= adb
 export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
@@ -26,7 +31,24 @@ ifeq ($(shell uname -s),Linux)
 develop install: tty-build
 endif
 develop install: build
-	$(NODE) src/tools/prefix.cjs $@ '' shared
+develop:
+	$(NODE) src/tools/prefix.cjs develop '' shared
+ifeq ($(PORT_INSTALL),1)
+install:
+	@test -n "$(PREFIX)" || { printf '%s\n' 'Set PREFIX for a port installation.' >&2; exit 1; }
+	@launcher="$(DESTDIR)$(PREFIX)/bin/yhwh-el"; \
+	    if { test -e "$$launcher" || test -L "$$launcher"; } && \
+	        test "$$(readlink "$$launcher")" != '../lib/hello/YHWH/bin/yhwh-default'; then \
+	        printf '%s\n' "Cannot replace $$launcher" >&2; exit 1; \
+	    fi
+	$(NODE) src/tools/prefix.cjs install "$(DESTDIR)$(PREFIX)/lib/hello/YHWH" shared
+	install -d "$(DESTDIR)$(PREFIX)/bin"
+	@test "$$(readlink "$(DESTDIR)$(PREFIX)/bin/yhwh-el")" = '../lib/hello/YHWH/bin/yhwh-default' || \
+	    ln -sT ../lib/hello/YHWH/bin/yhwh-default "$(DESTDIR)$(PREFIX)/bin/yhwh-el"
+else
+install:
+	$(NODE) src/tools/prefix.cjs install '' shared
+endif
 uninstall:
 	$(NODE) src/tools/prefix.cjs uninstall '' shared
 
@@ -160,7 +182,11 @@ tty-check: tty-deps
 	$(MAKE) -C lib/shaddai check
 
 world chroot:
+ifneq ($(strip $(IX_HOME)),)
+	+$(MAKE) -C "$(IX_HOME)" $@
+else
 	@exec sinai $@
+endif
 
 .PHONY: nsh universe bootstrap-check bootstrap-chroot bootstrap-chroot-lord bootstrap-qemu bootstrap-qemu-lord bootstrap-lord bootstrap-generate bootstrap-independent
 nsh universe:

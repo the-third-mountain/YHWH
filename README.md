@@ -24,6 +24,16 @@ and `~/world/mnt/sinai` layouts, respectively, and register their desktop
 launchers. Remove them with `make world-uninstall`. `make package` writes
 the standalone archive under `var/tmp/yhwh/packages/`.
 
+## The Unix shell
+
+With `yhwh-unix` on PATH, run `yhwh --unix shell` to open its shell.
+Set `YHWH_UNIX` to select another executable. On the Unix desktop, live
+conversation can use the same executable through its relay command.
+
+The ix ports tree can run `make install PORT_INSTALL=1 PREFIX=/path/to/prefix`
+to place the app in a dedicated prefix and add `yhwh-el` to its bin directory.
+Use `IX_HOME=/path/to/root` to run `make world` and `make chroot` from that tree.
+
 ## Install with pip
 
 Use Python 3.11 or newer on a Unix host. The wheel includes Shaddai,

@@ -16,7 +16,13 @@ lord 'Create /bin/hello as a Toybox sh script that says Hello from Sinai. Test i
 ```
 
 Type `exit` to return to the host. Run `sinai chroot COMMAND` for a single
-command. All three Makefiles use `exec/bin/sinai` through PATH.
+command. All three Makefiles use `exec/bin/sinai` through PATH by default.
+
+YHWH also supports the ix ports checkout. Set `IX_HOME` to that checkout
+to delegate `make world` and `make chroot` to its Makefile. YHWH detects
+a checkout with `ports.mk` three levels above it or in
+`~/src/doubleunix/root`. The ix chroot passes `GEN_URL`, `GEN_MODEL`,
+and optionally `GEN_KEY` to its generator.
 
 `make world` downloads and verifies pinned source archives and builds Toybox
 and musl using the host GCC and Linux headers. It installs the applets in

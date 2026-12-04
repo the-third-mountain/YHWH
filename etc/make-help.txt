@@ -41,6 +41,8 @@ make chroot          Enter Sinai
 make clean           Remove temporary build outputs
 
 Set PREFIX in the environment or ~/.bshrc to choose a shared installation directory.
+Set PORT_INSTALL=1 and PREFIX for a dedicated ports installation with the yhwh-el launcher.
+Set IX_HOME to delegate make world and make chroot to an ix ports checkout.
 
 make nsh             Build and assemble the standalone sh/bash place in zan
 make universe        Build and assemble flat-file prefix tools in zan

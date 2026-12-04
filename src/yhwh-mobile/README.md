@@ -36,6 +36,10 @@ Shared source changes, including Inbox logic, letters, and attachments, are
 automatically included in the next native build. Device installations receive
 those changes when the new build is installed.
 
+The desktop chat relay starts an installed Unix executable. Android and iOS
+keep the shared chat view and offline conversation history. A connected
+desktop supplies live agent work.
+
 ## Build and run
 
 Run these from the vault root or `src/`:

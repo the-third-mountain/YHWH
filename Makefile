@@ -12,7 +12,7 @@ export PREFIX DESTDIR
 ADB ?= adb
 export YHWH_ANDROID_SIDE_BY_SIDE ?= 0
 export YHWH_NODE := $(shell command -v $(NODE))
-.PHONY: yhwh help deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell
+.PHONY: open yhwh help deps build run develop install uninstall check test test-ui three three-build three-check obsidian obsidian-build obsidian-check obsidian-install company company-check clean package nix-shell
 help:
 	@cat "$(ROOT)/etc/make-help.txt"
 src/node_modules/.package-lock.json: src/package.json src/package-lock.json
@@ -21,6 +21,8 @@ src/node_modules/.package-lock.json: src/package.json src/package-lock.json
 deps: src/node_modules/.package-lock.json
 build: deps
 	$(NODE) src/tools/build.cjs
+
+open: yhwh
 
 yhwh: deps
 	$(NODE) src/tools/build.cjs default

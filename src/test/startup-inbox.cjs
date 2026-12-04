@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { primarySender, alternateSenders, letters, emailLetters, modeLetters, deliveryFor } = require('../lib/inbox.cjs');
+const { primarySender, alternateSenders, letters, emailLetters, modeLetters, profilePictureLetters, deliveryFor } = require('../lib/inbox.cjs');
 const { nightLetters, letterInterval } = require('../lib/presence.cjs');
 const copy = require('../../etc/default/words.json');
 
@@ -117,9 +117,11 @@ module.exports = async function checkStartupInbox(page, screenshots) {
   })), blockedAt - letterInterval);
   await page.reload(); await page.waitForFunction(() => window.YHWH?.active());
   const arrivals = [...emailLetters];
-  for (const [index, id] of ['samuel-return-shipping', 'samuel-cedar-revised', 'samuel-donkey-report'].entries()) {
-    const letter = modeLetters.find(letter => letter.id === id);
-    arrivals.splice(5 + index * 6, 0, letter);
+  const wayward = ['samuel-return-shipping', 'samuel-cedar-revised', 'samuel-donkey-report'];
+  for (let slot = 5, sequence = 0; slot < arrivals.length; slot += 6, sequence++) {
+    if (wayward[sequence]) arrivals.splice(slot, 0, modeLetters.find(letter => letter.id === wayward[sequence]));
+    const picture = profilePictureLetters[sequence % profilePictureLetters.length];
+    arrivals.splice(slot + 1, 0, { ...picture, id: `${picture.id}:${sequence}` });
   }
   for (const [index, letter] of arrivals.entries()) {
     const now = blockedAt + index * letterInterval;
@@ -132,6 +134,16 @@ module.exports = async function checkStartupInbox(page, screenshots) {
       await page.locator('.mail-source .verse-heading').first().waitFor();
       assert.match(await page.locator('.mail-source .verse-heading').first().innerText(), /^Genesis /);
       assert.equal((await readState()).lastMisdelivery, now);
+    }
+    if (letter.textKey === 'letterProfilePicture') {
+      assert.match(await page.locator('.mail-envelope').innerText(), /to Abe/);
+      assert.equal(await page.locator('.mail-body .character-copy').textContent(), copy.letterProfilePicture);
+      const images = page.locator('.mail-attachment img');
+      assert.equal(await images.count(), letter.attachments.length);
+      for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await image.evaluate(element => element.decode());
+      }
     }
     const link = copy[letter.textKey].match(/https?:\/\/[^\s)]+/)?.[0];
     const links = await page.locator('.mail-body a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));

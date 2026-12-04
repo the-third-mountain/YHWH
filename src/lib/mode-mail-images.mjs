@@ -25,6 +25,14 @@ import gettingRootWilliamAlbrightElGodOfEternity from '../../share/yhwh/assets/m
 import gettingRootElGodOfEternityEnlargedConsonants from '../../share/yhwh/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg';
 import gettingRootDeoFaventePerennisPyramid from '../../share/yhwh/assets/mail/getting-root-deo-favente-perennis-pyramid.jpg';
 import gettingRootLinuxMintCinnamonRedSkulls from '../../share/yhwh/assets/mail/getting-root-linux-mint-cinnamon-red-skulls.jpg';
+import profileRyuk01 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-01.jpg';
+import profileRyuk03 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-03.jpg';
+import profileRyuk04 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-04.jpg';
+import profileRyuk07 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-07.jpg';
+import profileHormoneMonster08 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-08.jpg';
+import profileHormoneMonster09 from '../../share/yhwh/assets/mail/profile-pictures/yhwh-09.jpg';
+import profileDrunkRick from '../../share/yhwh/assets/mail/profile-pictures/drunk-rick.jpg';
+import profileGeorgeCarlin from '../../share/yhwh/assets/mail/profile-pictures/george-carlin-illustration.jpg';
 
 export default {
   'biblical-polygyny.png': polygyny,
@@ -53,4 +61,12 @@ export default {
   'getting-root-el-god-of-eternity-enlarged-consonants.jpg': gettingRootElGodOfEternityEnlargedConsonants,
   'getting-root-deo-favente-perennis-pyramid.jpg': gettingRootDeoFaventePerennisPyramid,
   'getting-root-linux-mint-cinnamon-red-skulls.jpg': gettingRootLinuxMintCinnamonRedSkulls,
+  'profile-pictures/yhwh-01.jpg': profileRyuk01,
+  'profile-pictures/yhwh-03.jpg': profileRyuk03,
+  'profile-pictures/yhwh-04.jpg': profileRyuk04,
+  'profile-pictures/yhwh-07.jpg': profileRyuk07,
+  'profile-pictures/yhwh-08.jpg': profileHormoneMonster08,
+  'profile-pictures/yhwh-09.jpg': profileHormoneMonster09,
+  'profile-pictures/drunk-rick.jpg': profileDrunkRick,
+  'profile-pictures/george-carlin-illustration.jpg': profileGeorgeCarlin,
 };

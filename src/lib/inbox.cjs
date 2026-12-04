@@ -1,5 +1,5 @@
 // Local literary mail, shared by the desktop, Three and mobile renderers.
-const { sender: primarySender, messages: emailLetters } = require('../../etc/default/yhwh-emails.json');
+const { sender: primarySender, messages: emailLetters, profilePictures } = require('../../etc/default/yhwh-emails.json');
 const { songOfTheSea, misdelivery, delivery, messages: modeLetters } = require('../../etc/default/mode-mail.json');
 const actionLetters = require('../../etc/default/action-letters.json');
 const alternateSenders = ['jewvacation@gmail.com', 'yhwvacation@gmail.com', 'admin@yahoo.com'];
@@ -36,9 +36,15 @@ const letters = [
   ].map(([id, afterBlockMinutes, title, textKey], index) => ({ id, afterBlockMinutes, title, textKey, sender: alternateSenders[index], verse: 'Genesis 17:5', note: 'Fictional local mail. New names, grand promises, and an entirely imaginary Yahoo acquisition.' })),
 ];
 const workLetters = [...Object.entries(actionLetters).map(([id, letter]) => ({ id, ...letter })), ...emailLetters];
-const inboxLetters = [...workLetters, ...nightLetters, ...letters, ...modeLetters];
+const profilePictureLetters = (profilePictures?.messages ?? []).map(message => ({ ...profilePictures.letter, ...message }));
+const inboxLetters = [...workLetters, ...nightLetters, ...letters, ...modeLetters, ...profilePictureLetters];
 const personalMailLevel = level => level === 'samuel' || level === 'exodus';
 const canMisdeliver = level => misdelivery.levels.includes(level);
+
+function inboxLetter(id) {
+  const [templateId] = id.split(':', 1);
+  return inboxLetters.find(letter => letter.id === templateId);
+}
 
 function nextMidnightLetter(state, options = {}) {
   const now = options.now ?? Date.now(), local = new Date(now);
@@ -97,6 +103,18 @@ function nextMisdeliveredLetter(state, options) {
   return modeLetters.find(letter => letter.mayMisdeliver && canReceiveLetter(state, letter.id, { ...options, now }));
 }
 
+function nextProfilePictureLetter(state, options) {
+  if (!profilePictureLetters.length || state.blockedYhwh || options.level !== profilePictures.letter.level) return;
+  const now = options.now ?? Date.now();
+  const previous = state.letters.findLast(({ id }) => /^profile-picture-[^:]+:\d+$/.test(id));
+  const since = previous?.at ?? state.letters[0]?.at;
+  if (!Number.isFinite(since) || now - since < profilePictures.intervalMinutes * minute) return;
+  const sequence = previous ? Number(previous.id.split(':')[1]) + 1 : 0;
+  const letter = profilePictureLetters[sequence % profilePictureLetters.length];
+  const id = `${letter.id}:${sequence}`;
+  if (canReceiveLetter(state, id, { ...options, now })) return { ...letter, id };
+}
+
 function attachmentsFor(letter) {
   return letter.attachments || (letter.attachment ? [{ name: letter.attachment, alt: letter.attachmentAlt }] : []);
 }
@@ -132,8 +150,9 @@ function senderFor(state, letter) {
 function previewMail(level) {
   const replies = letters.filter(letter => letter.afterBlockMinutes !== undefined);
   const personal = modeLetters.filter(letter => letter.level === level || (letter.mayMisdeliver && canMisdeliver(level)));
+  const pictures = level === profilePictures?.letter.level ? profilePictureLetters : [];
   const candidates = personalMailLevel(level) ? [...personal, ...replies]
-    : [...workLetters, ...nightLetters, ...letters, ...personal];
+    : [...workLetters, ...nightLetters, ...letters, ...personal, ...pictures];
   return candidates.filter(letter => canReceiveLetter({ letters: [] }, letter.id, { theme: level })).map(letter => ({
     letter,
     ...deliveryFor(letter, level, 0),
@@ -141,4 +160,4 @@ function previewMail(level) {
   }));
 }
 
-module.exports = { primarySender, alternateSenders, actionLetters, letters, inboxLetters, emailLetters, modeLetters, songOfTheSea, midnightLetter, personalMailLevel, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };
+module.exports = { primarySender, alternateSenders, actionLetters, letters, inboxLetters, inboxLetter, emailLetters, modeLetters, profilePictureLetters, songOfTheSea, midnightLetter, personalMailLevel, previewMail, nextMidnightLetter, nextMidnight, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextProfilePictureLetter, attachmentsFor, senderFor, deliveryFor, addressLetter };

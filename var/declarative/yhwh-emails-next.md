@@ -159,3 +159,11 @@ Then we take over the w||ld. By w||ld I mean your box, starting with a directory
 ![A reference attributes the reading “El, (god) of eternity” to William F. Albright.](../../share/yhwh/assets/mail/getting-root-william-albright-el-god-of-eternity.jpg)
 
 ![The consonants ʾL Ḏ ʿLM, enlarged from the reference.](../../share/yhwh/assets/mail/getting-root-el-god-of-eternity-enlarged-consonants.jpg)
+
+## Profile pictures · Abe
+
+YHWH sends Abe a picture letter during work in Genesis. The first is eligible 30 minutes after the first Inbox arrival, and later pictures are spaced at least 30 minutes apart. The Inbox switch, sender block, and ordinary five-minute mail spacing apply. The next eligible action delivers one letter and continues the rotation across restarts. Each arrival keeps its own read state.
+
+Look I dont like pictures, its the damn second commandment even though everyone translates it wrong, but I see a guy sometimes and I think yeah thats me, heres one.
+
+The [rotation](../../etc/default/yhwh-emails.json) goes from Ryuk to the Hormone Monster, drunk Rick, Ryuk again, and George Carlin, then repeats. It uses bundled images from [yhwh-profile-pictures](../../yhwh-profile-pictures), a still from the [Rick GIF](../../mnt/sinai/home/yhwh/media/memes/rick-forever-and-ever-2.gif), and a labeled [AI illustration of late-era Carlin](../../share/yhwh/assets/mail/profile-pictures/george-carlin-illustration.jpg). The body is editable in [words.json](../../etc/default/words.json).

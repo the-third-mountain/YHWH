@@ -128,6 +128,41 @@ test('a poke advances the active letter series through the ordinary cooldown', (
   assert.equal(nextPokeLetter({ ...state, letters: emailLetters }, genesis), undefined);
 });
 
+test('Abe’s profile pictures recur across restarts, with individual receipts and the usual mail controls', async () => {
+  const { inboxLetter, profilePictureLetters, nextProfilePictureLetter } = require('../lib/inbox.cjs');
+  const { access } = require('node:fs/promises');
+  const { share } = require('../lib/paths.cjs');
+  const interval = 30 * 60000;
+  const first = at(12);
+  const genesis = { level: 'genesis', theme: 'genesis', now: first + interval };
+  let state = { letters: [{ id: 'house', at: first, read: true }], lastLetter: first };
+  assert.equal(nextProfilePictureLetter({ letters: [] }, genesis), undefined);
+  assert.equal(nextProfilePictureLetter(state, { ...genesis, now: genesis.now - 1 }), undefined);
+  assert.equal(nextProfilePictureLetter(state, { ...genesis, inbox: false }), undefined);
+  assert.equal(nextProfilePictureLetter({ ...state, blockedYhwh: true }, genesis), undefined);
+  assert.equal(nextProfilePictureLetter({ ...state, lastLetter: genesis.now - letterInterval + 1 }, genesis), undefined);
+  for (const level of ['dawkins', 'nietzsche', 'samuel', 'exodus', 'yue']) {
+    assert.equal(nextProfilePictureLetter(state, { ...genesis, level, theme: level }), undefined);
+    assert.ok(!previewMail(level).some(({ letter }) => profilePictureLetters.includes(letter)));
+  }
+  for (const [sequence, template] of [...profilePictureLetters, ...profilePictureLetters].entries()) {
+    const now = genesis.now + sequence * interval;
+    const letter = nextProfilePictureLetter(state, { ...genesis, now });
+    assert.equal(letter.id, `${template.id}:${sequence}`);
+    assert.equal(inboxLetter(letter.id), template);
+    assert.equal(letter.to, 'Abe');
+    assert.equal(senderFor(state, letter), primarySender);
+    assert.ok(letter.attachments.length > 0);
+    for (const { name } of letter.attachments) await access(share('assets', 'mail', name));
+    state.letters.push({ id: letter.id, at: now, read: sequence === 0 });
+    state.lastLetter = now;
+    state = JSON.parse(JSON.stringify(state));
+    assert.equal(nextProfilePictureLetter(state, { ...genesis, now: now + interval - 1 }), undefined);
+  }
+  assert.equal(state.letters[1].read, true);
+  assert.equal(state.letters[1 + profilePictureLetters.length].read, false);
+});
+
 test('seedis is eligible only in the local midnight minute, once, respecting mail controls and spacing', () => {
   const state = { letters: [] };
   for (const now of [at(23, 59), at(0, 1), at(1), at(12)]) assert.equal(nextMidnightLetter(state, { now }), undefined);

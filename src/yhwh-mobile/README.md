@@ -188,6 +188,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Getting Root and LD / LM | Shared illustrated local Inbox letters. Genesis and Exodus can open the pitch in About YHWH and copy the example. Running its commands requires a Unix host with Lord installed. |
 | 曰 night letters | Shared ordered inbox sequence, local 22:00–06:00 delivery during use, five-minute spacing and a Wiktionary link opened by the native browser |
 | `seedis` midnight letter | Shared local 00:00 delivery, To/CC/BCC, editable Markdown, footnote and bundled offline attachment; requires the visible app, with no late catch-up or OS background service |
+| Abe’s profile-picture letters | Select Genesis in **Inbox → All emails** in ιχ to read the letters with their offline attachments. Native inbox delivery follows Samuel in the device sandbox. |
 | Chapter/verse navigation and commentary | Shared UI and model, bundled offline library, persistent private edits |
 | Files, folders, move, rename, copy, autosave, explicit save, conflicts | Tap a file to open it. Tap a folder once to unfold it and again to enter. Use the Files toolbar or a hardware keyboard's Ctrl+1 and Ctrl+2 to switch views. Hold a file or folder for 450 ms to drag it onto a destination, or use the Move to folder picker. The native Filesystem adapter retains UTF-8 and newlines and detects same-timestamp content changes. |
 | Trash | Moves into hidden workspace `.Trash`; enable hidden files to recover |

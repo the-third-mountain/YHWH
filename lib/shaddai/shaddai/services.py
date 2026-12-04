@@ -100,12 +100,24 @@ class Services:
         return self.config.library.json("default/words.json")
 
     @cached_property
-    def email_letters(self):
+    def authored_mail(self):
         try:
-            messages = self.config.library.json("default/yhwh-emails.json")["messages"]
+            return self.config.library.json("default/yhwh-emails.json")
         except FileNotFoundError:
             return {}
-        return {message["id"]: message for message in messages}
+
+    @cached_property
+    def email_letters(self):
+        return {letter["id"]: letter for letter in self.authored_mail.get("messages", [])}
+
+    @cached_property
+    def profile_picture_mail(self):
+        return self.authored_mail.get("profilePictures", {})
+
+    @cached_property
+    def profile_picture_letters(self):
+        config = self.profile_picture_mail
+        return {letter["id"]: config["letter"] | letter for letter in config.get("messages", [])}
 
     @cached_property
     def mode_mail(self):
@@ -121,7 +133,10 @@ class Services:
     @cached_property
     def letters(self):
         work = self.config.library.json("default/action-letters.json") if self.config.library.etc else {}
-        return work | self.email_letters | {letter["id"]: letter for letter in self.mode_letters}
+        return work | self.email_letters | {letter["id"]: letter for letter in self.mode_letters} | self.profile_picture_letters
+
+    def inbox_letter(self, key):
+        return self.letters.get(key.partition(":")[0])
 
     @cached_property
     def levels(self):
@@ -254,6 +269,8 @@ class Services:
         choices = self.pending_letters(level["id"], level["energy"], work)
         if self.misdelivery_for(level["id"]):
             choices += tuple(letter["id"] for letter in self.mode_letters if letter.get("mayMisdeliver"))
+        if level["id"] == self.profile_picture_mail.get("letter", {}).get("level"):
+            choices += tuple(self.profile_picture_letters)
         return tuple(dict.fromkeys(choices))
 
     def mail_enabled(self):
@@ -262,7 +279,7 @@ class Services:
 
     def record_letter(self, state, candidate, level_id, now):
         letters = state.setdefault("letters", {})
-        letter = self.letters[candidate]
+        letter = self.inbox_letter(candidate)
         letters[candidate] = {"read": False, "at": now, **self.mail_envelope(letter, level_id, len(letters))}
         state["last"] = now
 
@@ -314,6 +331,20 @@ class Services:
         self.update("inbox", update)
         return message, due
 
+    def next_profile_picture(self, letters, level_id, now):
+        templates = self.profile_picture_letters
+        config = self.profile_picture_mail
+        if not templates or level_id != config["letter"]["level"]:
+            return
+        previous = next((key for key in reversed(letters)
+                         if key.startswith("profile-picture-") and key.partition(":")[2].isdigit()), None)
+        earliest = next(iter(letters.values()), {})
+        since = letters.get(previous, earliest).get("at")
+        if since is None or now - since < config["intervalMinutes"] * 60:
+            return
+        sequence = int(previous.partition(":")[2]) + 1 if previous else 0
+        return f"{tuple(templates)[sequence % len(templates)]}:{sequence}"
+
     def delivery(self, key):
         if not self.mail_enabled():
             return
@@ -345,10 +376,10 @@ class Services:
                     if candidate is not None:
                         state["last_misdelivery"] = now
             if candidate is None:
-                available = pending
-                if state.get("poke_due_at") is not None:
-                    available = (key,) if key in pending else ()
-                candidate = next((letter_id for letter_id in available if letter_id not in letters), None)
+                candidate = (key if key in pending and key not in letters
+                             else self.next_profile_picture(letters, level_id, now))
+            if candidate is None and state.get("poke_due_at") is None:
+                candidate = next((letter_id for letter_id in pending if letter_id not in letters), None)
             if candidate is None:
                 return False
             self.record_letter(state, candidate, level_id, now)
@@ -379,7 +410,7 @@ class Services:
         return self.letter_details(key, message)
 
     def letter_details(self, key, message):
-        letter = self.letters[key]
+        letter = self.inbox_letter(key)
         title = address_letter(letter, message, letter["title"])
         body = address_letter(letter, message, self.words[letter["textKey"]])
         to = message.get("to") or letter.get("to") or "Abe"

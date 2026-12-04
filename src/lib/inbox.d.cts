@@ -14,6 +14,7 @@ export type InboxLetter = {
   attachmentAlt?: string;
   attachments?: MailAttachment[];
 };
+export const profilePictureLetters: InboxLetter[];
 export function attachmentsFor(letter: Pick<InboxLetter, 'attachment' | 'attachmentAlt' | 'attachments'>): MailAttachment[];
 export function previewMail(level: string): { letter: InboxLetter; to: string; verse?: string; senders: string[] }[];
 export function addressLetter(letter: InboxLetter, receipt: { to?: string }, text: string): string;

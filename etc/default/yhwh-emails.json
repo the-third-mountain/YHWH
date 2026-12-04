@@ -67,5 +67,54 @@
         }
       ]
     }
-  ]
+  ],
+  "profilePictures": {
+    "intervalMinutes": 30,
+    "letter": {
+      "level": "genesis",
+      "to": "Abe",
+      "textKey": "letterProfilePicture",
+      "verse": "Genesis 1:26-27"
+    },
+    "messages": [
+      {
+        "id": "profile-picture-ryuk",
+        "title": "Abe. heres one.",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-01.jpg", "alt": "Ryuk the shinigami, grinning in the dark." },
+          { "name": "profile-pictures/yhwh-03.jpg", "alt": "A close-up of Ryuk's yellow eyes and sharp-toothed grin." }
+        ]
+      },
+      {
+        "id": "profile-picture-hormone-monster",
+        "title": "Abe look at this guy",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-08.jpg", "alt": "Maury the Hormone Monster holding up a green book." },
+          { "name": "profile-pictures/yhwh-09.jpg", "alt": "The Hormone Monster with a knowing grin." }
+        ]
+      },
+      {
+        "id": "profile-picture-rick",
+        "title": "Abe. forever and ever",
+        "attachments": [
+          { "name": "profile-pictures/drunk-rick.jpg", "alt": "Drunk Rick Sanchez in the garage, mid-rant. The caption reads ‘Forever and Forever.’" }
+        ]
+      },
+      {
+        "id": "profile-picture-ryuk-again",
+        "title": "Abe. the wings though",
+        "attachments": [
+          { "name": "profile-pictures/yhwh-04.jpg", "alt": "Ryuk, all yellow eyes and black feathers." },
+          { "name": "profile-pictures/yhwh-07.jpg", "alt": "Ryuk follows a boy down the street in a meme about talking to your shinigami." }
+        ]
+      },
+      {
+        "id": "profile-picture-carlin",
+        "title": "Abe. this guy gets it",
+        "attachments": [
+          { "name": "profile-pictures/george-carlin-illustration.jpg", "alt": "AI-generated illustration of George Carlin onstage in his late-2000s stand-up years." }
+        ]
+      }
+    ]
+  }
 }

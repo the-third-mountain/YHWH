@@ -15,7 +15,7 @@ const { pathToFileURL } = require("node:url");
 const { Workspace } = require("../../lib/company/workspace.cjs");
 const { hunks } = require("../../lib/company/repository.cjs");
 const { Review } = require("../../lib/company/review.cjs");
-const { primarySender, emailLetters, modeLetters, attachmentsFor } = require("../../lib/inbox.cjs");
+const { primarySender, emailLetters, modeLetters, profilePictureLetters, attachmentsFor } = require("../../lib/inbox.cjs");
 const { root, etc, output, share } = require("../../lib/paths.cjs");
 const thwh = process.argv.includes("--thwh");
 
@@ -254,7 +254,7 @@ app
           label: "Help",
           role: "help",
           submenu: [
-            { label: "YHWH emails", submenu: [...emailLetters, ...modeLetters].map(letter => ({
+            { label: "YHWH emails", submenu: [...emailLetters, ...modeLetters, ...profilePictureLetters].map(letter => ({
               label: letter.title,
               click: () => readEmail(letter),
             })) },

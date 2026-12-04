@@ -2306,9 +2306,11 @@ class Workspace:
         if self.developer_mode:
             commands["All emails"] = self.mail_preview_levels
         for key, message in sorted(letters.items(), key=lambda item: item[1]["at"], reverse=True):
-            if letter := self.services.letters.get(key):
+            if letter := self.services.inbox_letter(key):
                 marker = "* " if not message["read"] else ""
                 title = address_letter(letter, message, letter["title"])
+                if sequence := key.partition(":")[2]:
+                    title += f" ({int(sequence) + 1})"
                 commands[marker + title] = partial(self.read_letter, key)
         toggle = ("Unblock " if state.get("blocked") else "Block ") + SENDER
 
@@ -2341,7 +2343,7 @@ class Workspace:
             self.pick(title, choices, back=self.mail_preview_levels)
 
     def read_letter(self, key, preview_level=None):
-        letter = self.services.letters[key]
+        letter = self.services.inbox_letter(key)
         if preview_level:
             envelope = self.services.mail_envelope(letter, preview_level["id"], 0)
             title, text, citation = self.services.letter_details(key, envelope)

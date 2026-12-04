@@ -69,6 +69,12 @@ module.exports = async function checkMailPreview(page) {
   await checkFace('bdo.source-proto', 'WTN Paleo Tel Zayit', 'rgb(181, 188, 176)');
   assert.match(await page.locator('.mail-source .verse-heading').first().innerText(), /Genesis 49:8/);
   assert.equal(await page.locator('.mail-attribution').textContent(), 'From Genesis 49:8–10 -We the Nameless.');
+  await page.locator('[data-mail-back]').click();
+  await page.locator('[data-preview-letter="profile-picture-carlin"]').click();
+  assert.match(await page.locator('.mail-envelope').innerText(), /to Abe/);
+  const portrait = page.getByRole('img', { name: /AI-generated illustration of George Carlin/ });
+  await portrait.scrollIntoViewIfNeeded();
+  await portrait.evaluate(element => element.decode());
   assert.equal(await state(), before);
   await label.click();
   assert.equal(await page.locator('[data-mail-preview]').count(), 0);

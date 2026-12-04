@@ -6,7 +6,7 @@ import { ancestors, config, COPY, CopyKey, isText, parent, resolvePath, Settings
 import email from '../../../etc/default/yhwh-emails.json';
 import modeMail from '../../../etc/default/mode-mail.json';
 import mailImages from '../../lib/mode-mail-images.mjs';
-import { addressLetter, attachmentsFor, previewMail, type InboxLetter } from '../../lib/inbox.cjs';
+import { addressLetter, attachmentsFor, previewMail, profilePictureLetters, type InboxLetter } from '../../lib/inbox.cjs';
 import { citedVerseDisplay } from '../../lib/verse-display.cjs';
 import letterCopy from '../../../etc/default/words.json';
 import verseCopy from '../../../etc/default/text-verses.json';
@@ -629,7 +629,7 @@ export default class YHWH extends Plugin {
     const el = modal.contentEl;
     let reading: Component | undefined;
     let goBack: () => void;
-    const messages: InboxLetter[] = [...email.messages, ...modeMail.messages];
+    const messages: InboxLetter[] = [...email.messages, ...modeMail.messages, ...profilePictureLetters];
     let level = this.level().id;
     type Preview = ReturnType<typeof previewMail>[number];
     const clear = () => { reading?.unload(); reading = undefined; el.empty(); };

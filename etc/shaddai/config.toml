@@ -1,10 +1,10 @@
 # Shaddai overrides live in etc/config.toml. Shared shell profiles live under YHWH prefixes.
-# See F2 -> Configuration paths to inspect every active layer.
+# Use Settings -> Configuration paths to inspect every active layer.
 [ui]
 tree_width = 28
 terminal_height = 10
 agent_width = 38
-terminal_visible = true
+terminal_visible = false
 tree_visible = true
 agent_visible = false
 mouse = true
@@ -15,7 +15,7 @@ theme = "auto" # Use the 16-color console theme on a Linux VT, dark elsewhere.
 mode = "auto"
 wrap = true
 line_numbers = true
-autosave = false
+autosave = true
 tab_size = 4
 max_file_bytes = 8388608
 
@@ -50,30 +50,31 @@ mail = true
 mail_interval = 600
 quiet = false
 
+# Additional terminal aliases. Shared defaults and overrides come from etc/keys and ~/.bshrc.
 [keys]
-help = ["f1"]
-hotkeys = ["f12", "escape ?", "f18"]
+help = []
+hotkeys = []
 settings = ["f2", "escape ,"]
-palette = ["c-p"]
+palette = []
 shell_palette = ["escape p"]
 run_program = ["escape x"]
-quick_open = ["c-o"]
-save = ["c-s"]
+quick_open = []
+save = []
 save_as = ["escape s"]
-new = ["c-n", "c-t"]
-close = ["c-w"]
-quit = ["c-q", "f10"]
+new = []
+close = []
+quit = ["f10"]
 toggle_tree = ["f3", "escape b", "escape c-e"]
-toggle_terminal = ["c-b", "f4", "escape c-@"]
-reload = ["f5"]
-maximize = ["f6", "escape enter"]
-maximize_files = ["c-d"]
+toggle_terminal = ["f4", "escape c-@"]
+reload = []
+maximize = []
+maximize_files = []
 font_smaller = ["f7", "escape -"]
 font_larger = ["f8", "escape =", "escape +"]
 toggle_agent = ["f9"]
 cycle_maximize = ["f11"]
-focus_next = ["tab", "f23"]
-focus_previous = ["s-tab", "f24"]
+focus_next = ["tab"]
+focus_previous = ["s-tab"]
 focus_left = ["escape h", "escape left"]
 focus_down = ["escape j", "escape down"]
 focus_up = ["escape k", "escape up"]
@@ -87,22 +88,22 @@ next_tab = ["escape ]"]
 find = ["c-f"]
 undo = ["c-z"]
 redo = ["c-y"]
-preview = ["c-r", "escape r"]
+preview = []
 inbox = ["escape m"]
 location = ["escape o"]
-clear_terminal = ["c-l"]
-app_next = ["c-tab", "c-pagedown"]
-app_previous = ["s-c-tab", "c-pageup"]
+clear_terminal = []
+app_next = []
+app_previous = []
 new_file = []
-new_directory = ["f17"]
-rename = ["f2"]
-trash = ["delete"]
+new_directory = []
+rename = []
+trash = []
 toggle_hidden = ["escape ."]
 follow_link = ["escape g"]
-focus_editor = ["escape 2", "escape e", "f14"]
-focus_terminal = ["escape 3", "escape t", "f15"]
+focus_editor = []
+focus_terminal = ["escape t"]
 new_shell = ["escape T"]
 close_shell = ["escape w"]
-focus_files = ["escape 1", "escape f", "f13"]
+focus_files = ["escape f"]
 focus_agent = ["escape a"]
 terminal_quote = ["escape q"]

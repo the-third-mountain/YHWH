@@ -12,11 +12,18 @@ import sys
 from tempfile import TemporaryDirectory
 import termios
 from time import monotonic
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 import pyte
+from prompt_toolkit.layout.mouse_handlers import MouseHandlers
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
 
+from shaddai.console import ConsoleMouse, EVENT, UP
 from shaddai.terminal import TerminalScreen, TerminalStream
+from shaddai.config import Config
+from shaddai.workspace import Workspace
 
 
 REPO = Path(__file__).resolve().parents[3]
@@ -30,6 +37,8 @@ TERMINAL = b"\x02"
 class WorkspaceTTY:
     def __init__(self, root, terminal_type="xterm-256color", *, env=None, launch=LAUNCHER, args=None, size=(30, 110)):
         self.output = bytearray()
+        runtime = Path(root) / ".runtime"
+        runtime.mkdir(exist_ok=True, mode=0o700)
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             termios.tcsetwinsize(0, size)
@@ -46,6 +55,8 @@ class WorkspaceTTY:
                 "XDG_CONFIG_HOME": str(root),
                 "YHWH_SYSTEM_CONFIG": str(root / "system"),
                 "YHWH_CONFIG_HOME": str(root / "yhwh"),
+                "XDG_RUNTIME_DIR": str(runtime),
+                "YHWH_NO_SHELL_RC": "1",
                 **(env or {}),
             })
         self.resize(*size)
@@ -117,7 +128,7 @@ class WorkspaceTests(unittest.TestCase):
         (root / "Notes").mkdir()
         (root / "Notes/alpha.md").write_text("# Alpha\nAn Obsidian-style note\n")
         (root / "readme.txt").write_text("Plain text document\n")
-        tty = WorkspaceTTY(root, terminal_type, env={"EDITOR": editor, **(env or {})}, **options)
+        tty = WorkspaceTTY(root, terminal_type, env={"EDITOR": editor, "yhwh_terminal": "true", **(env or {})}, **options)
         self.addCleanup(tty.close)
         return root, tty
 
@@ -128,8 +139,8 @@ class WorkspaceTests(unittest.TestCase):
         tty.shows("Alt+L Focus right")
         tty.send(b"j" + F1_LINUX)
         tty.shows("Help & keys")
-        tty.shows("Alt+1, Alt+F, Ctrl+Alt+1  Focus Files")
-        tty.shows("Alt+3, Alt+T, Ctrl+Alt+3  Focus Terminal")
+        tty.shows("Alt+F, Alt+1, Ctrl+Alt+2  Focus Files")
+        tty.shows("Alt+T, Alt+3, Ctrl+Alt+3  Focus Terminal")
         tty.send(b"\x1b[4~")
         tty.shows("Settings → Keys adjusts panel keys and resize steps.")
         tty.send(b"q")
@@ -246,7 +257,7 @@ class WorkspaceTests(unittest.TestCase):
         tty.shows(": Command line")
         tty.send(b"\x1bl")
         tty.shows("A   B")
-        tty.send(b"\x1b[1;3B")
+        tty.send(b"\x1bj")
         tty.shows("Alt+K Focus up")
         tty.send(b"\x1bk")
         tty.shows("Ln 1, Col 6")
@@ -538,7 +549,7 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
         tty.send(b"Edited: ")
         tty.shows("Edited: Plain text document")
 
-        tty.send(b"\x0f")
+        tty.send(b"\x14\x0f")  # New app tab, then open into it.
         tty.shows("Quick open")
         tty.send(b"alpha\r")
         tty.shows("An Obsidian-style note")
@@ -552,7 +563,7 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
 
         tty.resize(12, 45)
         tty.shows("Edited: Plain text document")
-        tty.send(TERMINAL)
+        tty.send(b"\x1b3")
         tty.shows("Shell 1")
         tty.send(b"stty size\r")
         tty.exact_line("9 45")
@@ -576,7 +587,7 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
 
         tty.send(b"y")
         tty.shows("Copied moved.txt")
-        tty.send(b"k\rp")
+        tty.send(b":cd Notes\rp")
         tty.wait_for(lambda lines: (root / "Notes/moved.txt").exists())
         self.assertEqual((root / "Notes/moved.txt").read_text(), "Edited: Plain text document\n")
         tty.send(b"p")
@@ -613,8 +624,81 @@ player.symlink_to(Path(__file__).with_name("mpv-package"))
         self.assertTrue((root / "Notes/Empty folder").is_dir())
         tty.quit()
 
+    def test_shipped_key_actions_have_a_terminal_handler(self):
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {
+                "HOME": folder, "YHWH_CONFIG_HOME": folder, "YHWH_SYSTEM_CONFIG": folder,
+                "YHWH_USER_PREFIX": folder, "YHWH_NO_SHELL_RC": "1"}):
+            root = Path(folder)
+            workspace = Workspace(root, Config(root))
+            actions = workspace.key_actions()
+            keys = workspace.config.yhwh.keys()
+            self.assertIn("ctrl/t", keys)
+            for context in ("files", "editor", "markdown", "terminal", "document"):
+                for binding in workspace.effective_keys(context, keys):
+                    command = binding.command_for("editor" if context == "markdown" else context)
+                    if binding.path.resolve().is_relative_to(REPO / "etc/keys"):
+                        self.assertTrue(command, (context, binding.name, "The shipped binding needs a portable action"))
+                    if command:
+                        self.assertIn(command, actions, (context, binding.name))
+
+    def test_shared_files_shortcuts_and_terminal_mouse(self):
+        _, tty = self.start(env={"yhwh_terminal": "false"})
+        tty.shows("readme.txt")
+        tty.send(b"\x1b[49;5u")
+        tty.shows("Icon view")
+        tty.send(b"\x1b[50;5u")
+        tty.shows("List view")
+
+        def click(name):
+            row = next(index for index, line in enumerate(tty.screen.display, 1) if name in line)
+            tty.send(f"\x1b[<0;8;{row}M\x1b[<0;8;{row}m".encode())
+
+        click("Notes/")
+        tty.shows("alpha.md")
+        tty.send(b"\x01")
+        tty.shows("3 selected")
+        click("Notes/")
+        tty.shows("Notes/")
+        click("readme.txt")
+        tty.shows("Plain text document")
+        tty.quit()
+
+    def test_shared_markdown_keys_source_reading_and_initial(self):
+        root, tty = self.start(env={"yhwh_terminal": "false"}, args=["Notes/alpha.md"])
+        tty.shows("An Obsidian-style note")
+        tty.send(b"\x02Bold\x13")
+        tty.shows("Saved alpha.md")
+        self.assertEqual((root / "Notes/alpha.md").read_text(), "**Bold**# Alpha\nAn Obsidian-style note\n")
+        tty.send(b"\x05")
+        tty.shows("Markdown Source")
+        tty.send(b"\x12")
+        tty.shows("alpha.md · Reading")
+        tty.send(b"\x1b1:initial\r")
+        tty.shows("Initial ›")
+        tty.send(b"echo Hello | grep Hello\r")
+        tty.shows("Initial · Output")
+        tty.shows("Hello")
+        tty.quit()
+
 
 class TerminalScreenTests(unittest.TestCase):
+    def test_gpm_release_and_wheel_dispatch_mouse_events(self):
+        handler = Mock()
+        handlers = MouseHandlers()
+        handlers.set_mouse_handler_for_range(0, 10, 0, 10, handler)
+        mouse = ConsoleMouse.__new__(ConsoleMouse)
+        mouse.number, mouse.pointer = 2, False
+        mouse.app = SimpleNamespace(renderer=SimpleNamespace(last_rendered_screen=SimpleNamespace(height=10), mouse_handlers=handlers),
+                                    output=SimpleNamespace(get_size=lambda: SimpleNamespace(columns=10)), invalidate=Mock())
+        mouse.dispatch(EVENT.unpack(EVENT.pack(4, 4, 2, 0, 0, 5, 3, UP, 0, 0, 0, 0)))
+        released = handler.call_args.args[0]
+        self.assertEqual((released.position.x, released.position.y), (4, 2))
+        self.assertEqual((released.event_type, released.button), (MouseEventType.MOUSE_UP, MouseButton.LEFT))
+        self.assertIn(MouseModifier.CONTROL, released.modifiers)
+        mouse.dispatch(EVENT.unpack(EVENT.pack(0, 0, 2, 0, 0, 5, 3, 0, 0, 0, 0, -1)))
+        self.assertEqual(handler.call_args.args[0].event_type, MouseEventType.SCROLL_DOWN)
+        self.assertEqual(mouse.app.invalidate.call_count, 2)
+
     def test_vim_private_rendition_query_does_not_interrupt_the_screen(self):
         terminal = TerminalScreen(80, 24, 100, lambda _: None)
         TerminalStream(terminal).feed(b"before\x1b[?4mafter")

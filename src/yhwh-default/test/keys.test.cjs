@@ -7,7 +7,7 @@ const { promisify } = require('node:util');
 const exec = promisify(require('node:child_process').execFile);
 const keys = require('../../lib/keys.cjs');
 const names = require('../../lib/key-names.cjs');
-const { resolveConfig } = require('../app/config.cjs');
+const { resolveConfig, saveSettings } = require('../app/config.cjs');
 async function fixture(t) { const base = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-keys-')); t.after(() => fs.rm(base, { recursive: true, force: true })); return base; }
 async function write(filename, source, mode = 0o644) { await fs.mkdir(path.dirname(filename), { recursive: true }); await fs.writeFile(filename, source, { mode }); }
 test('prefix profiles, nested overrides, reordered modifiers, masks and external edits', async t => {
@@ -57,11 +57,31 @@ test('line listings support filters, regexes, pipelines and namespace browsing',
 });
 test('profile paths and completions are sourced by Bash using ordinary prefixes', async t => {
   const base = await fixture(t), user = path.join(base, 'user');
-  await write(path.join(user, 'etc/profile'), 'export yhwh_bashrc_file=etc/interactive\nexport yhwh_completions_directory=lib/complete\n');
-  await write(path.join(user, 'etc/interactive'), 'export ABE_INTERACTIVE=yes\n');
+  await write(path.join(user, 'etc/profile'), 'export yhwh_bashrc_file="$YHWH_PREFIX/etc/interactive"\nexport yhwh_completions_directory=lib/complete\n');
+  await write(path.join(user, 'etc/interactive'), 'declare -g ABE_INTERACTIVE=yes\n');
   await write(path.join(user, 'lib/complete/abe'), 'abe_complete() { printf works; }\n');
   const result = await exec('bash', ['--noprofile', '--norc', '-c', 'eval "$("$YHWH_NODE" "$YHWH_PREFIX_SHELL")"; printf "%s:" "$ABE_INTERACTIVE"; abe_complete'], { cwd: base, env: { ...process.env, YHWH_CONFIG_HOME: user, YHWH_SYSTEM_CONFIG: path.join(base, 'system'), YHWH_NODE: process.execPath, YHWH_PREFIX_SHELL: path.resolve(__dirname, '../../tools/prefix-shell.cjs') } });
   assert.equal(result.stdout, 'yes:works');
+});
+test('Bshrc settings and Three settings writes feed the Unix workspace configuration', async t => {
+  const directory = await fixture(t), config = path.join(directory, 'config');
+  const previous = Object.fromEntries(['HOME', 'YHWH_CONFIG_HOME', 'YHWH_USER_PREFIX', 'YHWH_NO_SHELL_RC'].map(name => [name, process.env[name]]));
+  Object.assign(process.env, { HOME: directory, YHWH_CONFIG_HOME: config, YHWH_USER_PREFIX: config, YHWH_NO_SHELL_RC: '0' });
+  t.after(() => { for (const [name, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  } });
+  await write(path.join(directory, '.bshrc'), 'yhwh_panel_resize_pixels=48\nyhwh_autosave=false\n');
+  await write(path.join(config, 'rc.three'), '/\n    autosave=true\n');
+  assert.equal((await resolveConfig(directory)).values.panel_resize_pixels, '48');
+  assert.equal((await resolveConfig(directory)).values.autosave, 'false');
+  assert.equal((await resolveConfig(directory, { variant: 'three' })).values.autosave, 'true');
+  await saveSettings({ autosave: 'false', spatial_effects: 'false' }, '/', { variant: 'three' });
+  const desktop = (await resolveConfig(directory)).values;
+  const three = (await resolveConfig(directory, { variant: 'three' })).values;
+  assert.equal(desktop.autosave, three.autosave);
+  assert.equal(three.autosave, 'false');
+  assert.equal(three.spatial_effects, 'false');
+  assert.equal(desktop.spatial_effects, undefined);
 });
 test('keyboard names preserve exact modifier combinations and physical digit keys', () => {
   assert.equal(names.canonical('alt/ctrl/shift/k.js'), 'ctrl/alt/shift/k');
@@ -99,6 +119,7 @@ test('default prefix installation preserves user files and every shipped module 
   await keys.seed(base);
   assert.equal(await fs.readFile(filename, 'utf8'), 'my own module');
   assert.equal(await fs.readFile(path.join(base, 'etc/profile'), 'utf8'), '# my profile\n');
+  await assert.rejects(fs.stat(path.join(base, 'etc/keys/ctrl/t.js')), { code: 'ENOENT' });
   for (const binding of await keys.scan(keys.defaults)) {
     const module = await import(`data:text/javascript;base64,${Buffer.from(binding.source).toString('base64')}`);
     const invoked = []; await module.default({ run: command => invoked.push(command) });

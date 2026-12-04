@@ -29,7 +29,8 @@ async function copyFile(directory, filename) {
   if (!physical.startsWith(root + path.sep)) throw new Error('File points outside the checkout: ' + filename);
   const target = path.join(directory, filename);
   await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.copyFile(physical, target);
+  if ((await fs.stat(physical)).isDirectory()) await fs.cp(physical, target, { recursive: true });
+  else await fs.copyFile(physical, target);
 }
 
 async function prepareNpm(directory, names) {
@@ -48,7 +49,8 @@ async function stagePrefix(directory, prefix, build) {
   // Local builds can include new app source before it is staged in Git.
   const newSource = run('git', ['ls-files', '-z', '--others', '--exclude-standard', '--',
     ':(glob)etc/keys/**/*.js', ':(glob)src/lib/**/*.cjs', ':(glob)src/yhwh-obsidian/src/**/*.ts',
-    'src/lib/welcome-background.mjs', 'src/lib/welcome-background.d.mts', 'usr/share/man'], root, capture);
+    ':(glob)src/lib/*.mjs', 'src/lib/welcome-background.d.mts', 'src/tools/shaddai.cjs',
+    'lib/shaddai/shaddai', 'etc/default/workspace-settings.json', 'usr/share/man'], root, capture);
   const files = new Set([...tracked.split('\0').filter(Boolean), ...newSource.split('\0').filter(Boolean), ...shellCompletions]);
   for (const filename of files) await copyFile(prefix, filename);
   for (const asset of ['default/ui', 'three/renderer.js', 'obsidian/main.js', 'obsidian/styles.css', 'mobile/ui']) {
@@ -62,7 +64,7 @@ async function stagePrefix(directory, prefix, build) {
 
   const vendor = path.join(directory, 'vendor');
   await prepareNpm(vendor, ['@inquirer/prompts', '@codemirror/language-data', '@codemirror/language',
-    '@codemirror/legacy-modes', '@lezer/highlight']);
+    '@codemirror/legacy-modes', '@codemirror/commands', '@codemirror/lang-markdown', '@lezer/highlight', 'prettier']);
   run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--bin-links=false'], vendor);
   const modules = path.join(vendor, 'node_modules');
   await fs.rm(path.join(modules, '.package-lock.json'), { force: true });

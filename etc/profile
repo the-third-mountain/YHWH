@@ -2,6 +2,7 @@
 # Copy settings to ~/.yhwh/etc/profile, or an ancestor .yhwh/etc/profile.
 # export yhwh_keys_directory=etc/keys
 # export yhwh_bashrc_file=etc/bashrc
+# yhwh_bashrc_file="$HOME/src/exec/etc/bashrc"
 # export yhwh_completions_directory=lib/bash/completions
 
 # PREFIX is the installation directory (default: ~/.global).
@@ -11,6 +12,7 @@
 # yhwh_cd_rc=.yhwh/etc/cd
 #
 # Bash tabs source ~/.bashrc, then ~/.bshrc for tab-specific settings.
+# Put shared assignments such as yhwh_autosave=true in ~/.bshrc or this profile.
 # yhwh_home_rc=no             # Skip the host rc while keeping ~/.bshrc.
 # export YHWH_LORD_IS=https://github.com/thedynamiclinker/lord
 #

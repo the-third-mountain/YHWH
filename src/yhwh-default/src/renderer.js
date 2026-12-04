@@ -13,7 +13,8 @@ import verseCopy from '../../../etc/default/text-verses.json';
 const verseText = interfaceText(verseCopy);
 import { canonical, fromEvent, match as matchKey } from '../../lib/key-names.cjs';
 import panelKeys from '../../../etc/default/panel-keys.json';
-import { commandSource } from '../../lib/bshrc-format.cjs';
+import workspaceSettings from '../../../etc/default/workspace-settings.json';
+import { bindingFor as workspaceBinding, commandFor } from '../../lib/workspace-keys.cjs';
 import { showHotkeys } from './hotkeys.js';
 import { mountViewer } from './viewers.js';
 import { imageName } from '../../lib/file-type.cjs';
@@ -118,34 +119,16 @@ function panePath(tab, target) {
   return [...new Set([origin, ...tab.focusPath.map(name => panes.find(pane => pane.name === name)), ...panes].filter(Boolean))];
 }
 function bindingFor(config, combo, context) {
-  const binding = matchKey(config.keys?.bindings || [], combo, context);
-  if (context === 'editor' && combo === 'ctrl/b' && active().file?.language === 'markdown'
-    && binding?.command === 'toggle-terminal' && !binding.when && (boot.interface === 'mobile'
-      || binding.source === "// command: toggle-terminal\nexport default api => api.run('toggle-terminal');\n")) return;
-  let alternate;
-  if (combo) for (const [id, spec] of Object.entries(panelKeys)) {
-    if (boot.interface === 'mobile' && spec.panel === 'terminal') continue;
-    const custom = config.values['key_' + id];
-    if (!binding?.bshrc && combo === (custom || spec.key) && (custom || !binding)) return { kind: 'panel', spec };
-    if (!custom && !binding && combo === spec.alternate) alternate = spec;
-  }
-  if (alternate) return { kind: 'panel', spec: alternate };
-  const panel = binding?.kind === 'js' && binding.command
-    && (binding.source === commandSource(binding.command, binding.when) || boot.interface === 'mobile' && !binding.source)
-    && panelKeys[binding.command.replaceAll('-', '_')];
-  if (panel && (panel.panel !== 'terminal' || boot.capabilities?.terminal !== false))
-    return { kind: 'panel', spec: panel, when: binding.when };
-  if (!binding?.when && (context === 'terminal' && ['view-mode', 'markdown-source'].includes(binding?.command)
-    || context === 'editor' && binding?.command === 'parent')) return;
-  return binding;
+  return workspaceBinding(config, combo, context, {
+    markdown: active().file?.language === 'markdown', terminal: boot.capabilities?.terminal !== false,
+    commandsOnly: boot.interface === 'mobile',
+  });
 }
 async function executeBinding(binding, tab, focus) {
   if (binding.kind === 'disabled') return;
-  if (boot.interface === 'mobile' && binding.kind === 'js') {
-    if (focus === 'files' && binding.command === 'tab-1') return run('files-view-icons');
-    if (focus === 'files' && binding.command === 'tab-2') return run('files-view-list');
-    return run(binding.command);
-  }
+  const mobile = boot.interface === 'mobile';
+  const command = commandFor(binding, focus, { commandsOnly: mobile });
+  if (command || (mobile && binding.kind === 'js')) return run(command || binding.command);
   const context = `cwd\t${tab.cwd}\nfile\t${tab.file?.path || ''}\n${[...tab.selected].map(path => `selected\t${path}\n`).join('')}`;
   const result = binding.kind === 'js' ? binding : await call('keys:run', tab.id, binding.combo, context);
   if (result.kind === 'js') {
@@ -264,6 +247,7 @@ async function newTab(directory = active()?.cwd || boot.home, guest) {
   if (tab.worldName === 'folder') tab.showFiles = true;
   if (boot.capabilities?.terminal !== false) createTerminal(tab, id, Boolean(tab.guestMode));
   tabs.push(tab); welcome(tab); activate(id);
+  if (tab.showTerminal && state.config.values.shell_first === 'true') focusTerminal(tab);
   for (const message of pendingTerminal.get(id) || []) terminalMessage(message);
   pendingTerminal.delete(id);
   startingTerminals.delete(id);
@@ -1324,14 +1308,21 @@ function settings() {
   const row = (label, description, control) => `<label class="setting-row"><span><strong>${label}</strong><small>${description}</small></span>${control}</label>`;
   const number = (key, min, max) => `<input type="number" name="${key}" min="${min}" max="${max}" value="${escape(values[key])}">`;
   const toggle = key => `<input type="checkbox" role="switch" name="${key}" ${(key === 'narrative' ? presence.enabled || values[key] === 'true' : values[key] === 'true') ? 'checked' : ''}>`;
+  const fields = group => Object.entries(workspaceSettings[group]).map(([key, spec]) => {
+    const control = spec.type === 'boolean' ? toggle(key)
+      : spec.choices ? `<select name="${key}">${Object.entries(spec.choices).map(([value, name]) =>
+        `<option value="${value}" ${values[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>`
+      : number(key, spec.min, spec.max);
+    return row(spec.label, spec.description, control);
+  }).join('');
   const modeSetting = inSamuelMode() ? '<p>Samuel mode is active in this sandboxed session.</p>'
     : row('Free YHWH-ness', 'Choose Dawkins, Nietzsche, Genesis, or Exodus.', `<input type="range" name="energy" min="0" max="${freeMaximum}" value="${freeEnergy(values)}" aria-label="Free YHWH-ness">`);
   const dialog = modal('Settings', `<form id="settings-form" class="settings-layout"><nav aria-label="Settings categories"><button type="button" data-category="appearance" aria-pressed="true">Appearance</button><button type="button" data-category="files" aria-pressed="false">Files & editor</button><button type="button" data-category="keys" aria-pressed="false">Keys</button><button type="button" data-category="presence" aria-pressed="false">Presence</button><button type="button" data-category="advanced" aria-pressed="false">Advanced</button></nav><div class="settings-content">
-    <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
-    <section data-section="files" hidden><h3>Files & editor</h3>${row('Hidden files', 'Show names beginning with a dot.', toggle('show_hidden'))}${row('Confirm bookmark changes', 'Ask before setting the working bookmark in Files.', toggle('ask_at'))}${row('Autosave', 'Save edits after a short pause. Conflicts pause autosave for review.', toggle('autosave'))}${row('Open PDFs', 'Choose once for all PDFs, or ask each time. Double-click or Ctrl+click uses the system app.', `<select name="pdf_open">${[['ask','Ask each time'],['preview','Preview here'],['external','System app']].map(([value,label]) => `<option value="${value}" ${values.pdf_open === value ? 'selected' : ''}>${label}</option>`).join('')}</select>`)}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">Click a folder to unfold it. Click it again or press Enter to enter it. Use Ctrl+1 for icons and Ctrl+2 for the list when Files has focus.</p></section>
-    <section data-section="presence" hidden><h3>Presence</h3>${modeSetting}${row('Inbox messages', 'Occasional letters while you work. No popups.', toggle('inbox'))}${row('Take a walk', 'An optional story through files, shell, and the world underneath.', toggle('narrative'))}<p><button type="button" data-command="narrative">Continue the walk →</button></p><details class="divine-aside"><summary>Land registry</summary>${word('landRegistry')}</details></section>
+    <section data-section="appearance"><h3>Appearance</h3>${row('Interface size', 'Text throughout the app, in pixels.', number('ui_font_size',14,24))}${row('Editor size', 'Give your words some room.', number('font_size',12,36))}${row('Terminal size', 'Shell text, in pixels.', number('terminal_font_size',12,28))}${boot.capabilities?.terminal === false ? '' : fields('terminal')}${window.YHWH?.three ? row('Impossible surfaces', 'Brief melting type and elastic windows. Paused while typing; respects reduced motion.', `<input type="checkbox" role="switch" name="spatial_effects" ${values.spatial_effects !== 'false' && !['0','false'].includes(values.motion) ? 'checked' : ''}>`) : ''}</section>
+    <section data-section="files" hidden><h3>Files & editor</h3>${fields('files')}<p class="muted">Other attachments open with your system’s preferred app.</p><p class="muted">Markdown opens in Live Preview. Use Ctrl+E for Source, Ctrl+R for Reading, or choose a view from the toolbar. The language picker controls automatic syntax highlighting.</p><p class="muted">Click a folder to unfold it. Click it again or press Enter to enter it. Use Ctrl+1 for icons and Ctrl+2 for the list when Files has focus.</p></section>
+    <section data-section="presence" hidden><h3>Presence</h3>${modeSetting}${fields('presence')}<p><button type="button" data-command="narrative">Continue the walk →</button></p><details class="divine-aside"><summary>Land registry</summary>${word('landRegistry')}</details></section>
     <section data-section="keys" hidden><h3>Keys</h3><p><button type="button" data-command="hotkeys">Keyboard bindings</button></p><p class="muted">${mobile ? 'These shortcuts use a hardware keyboard. Open the Initial from the command menu for an in-app shell.' : 'Panel shortcuts work from the terminal, editor, and file manager.'} Enter a combination such as Ctrl+Up, or use off to disable it.</p>
-      ${row('Resize step', 'Pixels per keypress.', number('panel_resize_pixels', 1, 500))}
+      ${fields('keys')}
       ${keyControls.map(([id, spec]) => row(spec.label, spec.incremental ? 'Adjust the split a little.' : 'Step between hidden, split and maximized.', `<input name="key_${id}" value="${escape((values['key_' + id] || spec.key).replaceAll('/', '+'))}" autocomplete="off" spellcheck="false">`)).join('')}
     </section>
     <section data-section="advanced" hidden><h3>Advanced</h3><p class="muted">Ordinary shell configuration. Bring your own tools.</p>${row('Background', 'Image path', `<input name="bg" value="${escape(values.bg || '')}">`)}${row('Stylesheet', 'CSS path', `<input name="stylesheet" value="${escape(values.stylesheet || '')}">`)}${row('Plugins', 'Directory paths as a JSON array', `<input name="plugins" value="${escape(values.plugins || '[]')}">`)}${boot.interface === 'mobile' ? '' :
@@ -1394,7 +1385,10 @@ function settings() {
         if (combo === (values[name] || key)) delete data[name];
         else data[name] = combo === key ? '' : combo;
       }
-      for (const key of ['show_hidden', 'ask_at', 'autosave', 'inbox', 'narrative']) data[key] = String(event.target.elements[key].checked);
+      for (const group of Object.values(workspaceSettings)) for (const [key, spec] of Object.entries(group)) {
+        const control = event.target.elements[key];
+        if (spec.type === 'boolean' && control) data[key] = String(control.checked);
+      }
       if (event.target.elements.spatial_effects) { data.spatial_effects = String(event.target.elements.spatial_effects.checked); data.motion = event.target.elements.spatial_effects.checked ? '1' : '0'; }
       const selectedEnergy = Number(data.energy);
       const changedEnergy = 'energy' in data && !inSamuelMode(tab) && selectedEnergy !== freeEnergy(values);
@@ -2032,7 +2026,7 @@ const definitions = [
   ['forward', ui("forward"), ui("alt-right"), () => moveDirectoryHistory(1)],
   ['location', 'Edit location / clear focused terminal', ui("ctrl-l"), () => {
     const tab = active();
-    if ($('#terminal-panel').contains(document.activeElement) && tab.terminalId) {
+    if (visible($('#terminal-panel')) && tab.terminalId) {
       tab.terminal?.clear();
       bridge.terminal('write', { id: tab.terminalId, data: '\x0c' });
       return;

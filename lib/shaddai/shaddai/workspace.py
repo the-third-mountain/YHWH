@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from functools import partial
 import asyncio
+import json
 import os
 from pathlib import Path
 from random import choice
@@ -21,8 +22,8 @@ from prompt_toolkit.clipboard import ClipboardData
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.completion import FuzzyCompleter, WordCompleter
 from prompt_toolkit.data_structures import Point
+from prompt_toolkit.document import Document as BufferDocument
 from prompt_toolkit.filters import Condition
-from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
 from prompt_toolkit.key_binding import DynamicKeyBindings, KeyBindings
 from prompt_toolkit.key_binding.vi_state import InputMode
 from prompt_toolkit.keys import Keys
@@ -32,26 +33,31 @@ from prompt_toolkit.layout import (
 )
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.menus import CompletionsMenu
+from prompt_toolkit.layout.processors import ConditionalProcessor
 from prompt_toolkit.lexers import DynamicLexer, Lexer, PygmentsLexer, SimpleLexer
 from prompt_toolkit.search import start_search
+from prompt_toolkit.selection import SelectionState
 from prompt_toolkit.styles import DynamicStyle, Style
 from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import SearchToolbar, TextArea
-from pygments.lexers import get_lexer_for_filename
+from pygments.lexers import get_lexer_by_name, get_lexer_for_filename
 from pygments.util import ClassNotFound
 
 from .browser import Browser, clickable, label
+from .common import PANELS, SETTINGS, VALUES, call
 from .config import Config, DEFAULTS, EDITOR_MODES, atomic_write
 from .console import ConsoleMouse
 from .demos import write_demos
 from .files import BinaryFile, Document, fuzzy
 from .fonts import ConsoleFonts
+from .key_input import COMPAT_ALIASES, EXTENDED, capture, stroke
+from .markdown import HEADING, LivePreview
 from .media import Playback, media_kind, media_list
 from .navigation import serve_paths
 from .terminal import Shell, TerminalControl
 from .services import SENDER, WALK, Services, address_letter, web_links
 from .tab_sessions import WindowSession
-from .yhwh import FolderRoot, Guest, Prefixes, World, home_key_bindings, save_home_key, save_setting
+from .yhwh import FolderRoot, Guest, KeyFile, Prefixes, World, home_key_bindings, save_home_key
 
 
 PANES = ("files", "editor", "terminal")
@@ -61,20 +67,11 @@ VIDEO_KEYS = [
     "If your terminal limits modifier keys, use h/l for 3s, j/k for 10s, H/L for 60s.",
     "Ctrl+Up/Down  Volume",
 ]
-MODIFIED_KEYS = {
-    "ctrl/alt/1": ("f13", "49;7"), "ctrl/alt/2": ("f14", "50;7"), "ctrl/alt/3": ("f15", "51;7"),
-    "ctrl/shift/e": ("f16", "101;6"), "ctrl/shift/n": ("f17", "110;6"),
-    "ctrl/alt/shift/k": ("f18", "107;8"), "ctrl/tab": ("f20", "9;5"), "ctrl/shift/tab": ("f21", "9;6"),
-}
 PANEL_KEYS = {
-    "terminal_expand": ("Terminal up", "ctrl/up", "up", False),
-    "terminal_collapse": ("Terminal down", "ctrl/down", "down", False),
-    "files_expand": ("File manager right", "ctrl/right", "right", False),
-    "files_collapse": ("File manager left", "ctrl/left", "left", False),
-    "terminal_grow": ("Resize terminal up", "ctrl/shift/up", "up", True),
-    "terminal_shrink": ("Resize terminal down", "ctrl/shift/down", "down", True),
-    "files_grow": ("Resize file manager right", "ctrl/shift/right", "right", True),
-    "files_shrink": ("Resize file manager left", "ctrl/shift/left", "left", True),
+    name: (panel["label"], panel["key"],
+           ("up" if panel["step"] > 0 else "down") if panel["panel"] == "terminal" else ("right" if panel["step"] > 0 else "left"),
+           panel.get("incremental", False))
+    for name, panel in PANELS.items()
 }
 THEMES = {
     "dark": {
@@ -105,16 +102,21 @@ THEMES = {
         "heading": "bold", "folder": "bold", "muted": "italic", "attention": "reverse",
     },
 }
-for rules in THEMES.values():
-    rules.update(h2="#6d9eeb bold", h3="#ffe599 bold")
+for theme, rules in THEMES.items():
+    headings = {
+        "dark": ("#e06666", "#6d9eeb", "#ffe599", "#93c47d", "#eeeeee", "#adadad"),
+        "light": ("#a6313c", "#305f9d", "#785518", "#4b682d", "#414d55", "#606b69"),
+        "console": ("ansibrightred", "ansibrightblue", "ansibrightyellow", "ansibrightgreen", "ansiwhite", "ansigray"),
+        "mono": ("",) * 6,
+    }
+    rules.update({f"h{index}": f"{color} bold".strip() for index, color in enumerate(headings[theme], 1)})
+    rules.update({"terminal-selection": "reverse", "md-code": "reverse", "md-link": "underline"})
 STYLES = {name: Style.from_dict(rules) for name, rules in THEMES.items()}
 
 
 def key_label(stroke):
-    extended = {value[0]: name for name, value in MODIFIED_KEYS.items()}
-    extended.update({"f23": "ctrl/f6", "f24": "ctrl/shift/f6"})
-    if stroke in extended:
-        return "+".join(part.upper() if re.fullmatch(r"f\d+", part) else part.capitalize() for part in extended[stroke].split("/"))
+    if combo := COMPAT_ALIASES.get(stroke):
+        return combo_label(combo)
     names = {"enter": "Enter", "space": "Space", "tab": "Tab", "pageup": "Page Up", "pagedown": "Page Down",
              "backspace": "Backspace", "escape": "Esc", "home": "Home", "end": "End"}
     parts = stroke.split()
@@ -135,14 +137,26 @@ def key_label(stroke):
     return "+".join([*modifiers, name])
 
 
+def combo_label(combo):
+    names = {"pageup": "Page Up", "pagedown": "Page Down", "escape": "Esc", "slash": "/", "backtick": "`", "comma": ","}
+    return "+".join(names.get(part, part.upper() if re.fullmatch(r"(?:f\d+|[a-z])", part) else part.capitalize()) for part in combo.split("/"))
+
+
+LEGACY_ACTIONS = {
+    "quick_open": "open-file", "new": "new-file", "close": "close-tab", "preview": "view-mode", "rename": "files-rename",
+    "trash": "files-trash", "toggle_tree": "toggle-files", "maximize_files": "expand-files", "clear_terminal": "location",
+    "reload": "refresh", "app_next": "next-tab", "app_previous": "previous-tab",
+}
+
+
 class MarkdownLexer(Lexer):
     def lex_document(self, document):
         other = PygmentsLexer(type(get_lexer_for_filename("file.md"))).lex_document(document)
 
         def line(index):
             text = document.lines[index]
-            if match := re.match(r"^(#{2,3})\s", text):
-                return [(f"class:h{len(match[1])}", text)]
+            if match := HEADING.match(text):
+                return [(f"class:h{len(match[2])}", text)]
             return other(index)
 
         return line
@@ -175,6 +189,11 @@ class Tab:
     shell_state: TemporaryDirectory | None = None
     guest_args: list[str] | None = None
     native_guest: bool = False
+    language: str = "plain"
+    document_type: dict = field(default_factory=dict)
+    markdown_mode: str = "live"
+    pane_path: list[str] = field(default_factory=list)
+    splits: tuple | None = None
 
     @property
     def dirty(self):
@@ -194,11 +213,14 @@ class Workspace:
         self.open_socket = ""
         self.window_session = None
         self.startup_media = None
+        self.startup_pdf = None
         self.playback = None
         document = Document()
         if file:
             kind = media_kind(file)
-            if not kind:
+            if file.suffix.lower() == ".pdf":
+                self.startup_pdf = file
+            elif not kind:
                 try:
                     document = self.load(file)
                 except (BinaryFile, UnicodeDecodeError):
@@ -216,6 +238,12 @@ class Workspace:
         self.upper_pane = "editor" if document.path or not self.tree_visible else "files"
         self.pane = "terminal" if self.terminal_visible and not file and config.yhwh.values.get("shell_first") == "true" else self.upper_pane
         self.columns, self.rows = 80, 24
+        self.editor_keys = {}
+        if config.yhwh.bridge:
+            try:
+                self.editor_keys = call(config.yhwh.bridge, "editor:keys")
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass  # The Python-only installation still has its native editing keys.
         self.message = next(iter(config.yhwh.warnings), "")
         self.question = ""
         self.answer_back = None
@@ -225,6 +253,7 @@ class Workspace:
         self.return_focus = None
         self.quoted = False
         self.tabs, self.tab_index = [], 0
+        self.recent_tabs = []
         self.closed = []
         self.shell_number = 0
         self.search = SearchToolbar()
@@ -234,22 +263,24 @@ class Workspace:
         self.reader_wrap = True
         self.level_aside_positions = {}
         self.reading = False
-        self.reader = TextArea(read_only=True, wrap_lines=Condition(lambda: self.reader_wrap),
+        self.reader = TextArea(read_only=True, wrap_lines=Condition(lambda: self.reader_wrap), search_field=self.search,
                                scrollbar=True, lexer=MarkdownLexer())
         self.help_return = None
         self.help_title = "Help & keys"
         self.help_page = TextArea(read_only=True, scrollbar=True, wrap_lines=True)
         self.add_tab(document)
+        self.tab.pane_path = [self.pane]
         if file:
             self.browser.tree.reveal(file)
-        self.answer = TextArea(height=1, multiline=False, prompt=lambda: f" {self.question} › ",
+        self.answer = TextArea(height=1, multiline=False, name="shaddai-prompt", prompt=lambda: f" {self.question} › ",
                                accept_handler=self.accept_answer, style="class:bar")
         self.answer.buffer.on_text_changed += self.answer_changed
+        mouse_enabled = lambda: self.answer_action is None
         self.terminal = TerminalControl(lambda: self.shell, lambda: self.focus("terminal"),
-                                        lambda: self.layout.current_control is self.terminal)
+                                        lambda: self.layout.current_control is self.terminal, mouse_enabled)
         self.program_controls = {
             pane: TerminalControl(lambda pane=pane: self.tab.programs.get(pane), partial(self.focus, pane),
-                                  lambda pane=pane: self.layout.current_control is self.program_controls[pane])
+                                  lambda pane=pane: self.layout.current_control is self.program_controls[pane], mouse_enabled)
             for pane in PANES
         }
         self.layout = Layout(self.containers(), focused_element=self.control(self.pane))
@@ -284,6 +315,11 @@ class Workspace:
         return {"files": self.browser.control, "editor": self.tab.editor.control,
                 "terminal": self.terminal}[pane]
 
+    def file_width(self):
+        if self.zoom == "files":
+            return max(30, self.columns * 2 // 5) if self.columns >= 66 else self.columns
+        return min(self.tree_width, self.columns - 30) if self.columns >= 56 else self.columns
+
     def containers(self):
         def when(container, predicate):
             return ConditionalContainer(container, filter=Condition(predicate))
@@ -301,12 +337,7 @@ class Workspace:
             return DynamicContainer(lambda: program if pane in self.tab.programs else normal)
 
         def file_columns():
-            expanded = self.zoom == "files"
-            return Dimension.exact(self.columns if self.columns < 56 else (
-                max(30, self.columns * 2 // 5) if expanded and self.columns >= 66
-                else self.columns if expanded
-                else min(self.tree_width, self.columns - 30)
-            ))
+            return Dimension.exact(self.file_width())
 
         places_visible = lambda: self.zoom == "files" and self.columns >= 96
         preview_visible = lambda: self.zoom == "files" and self.columns >= 66
@@ -333,7 +364,7 @@ class Workspace:
             DynamicContainer(lambda: self.tab.editor),
             self.search,
         ])
-        reader = HSplit([bar(self.reader_bar), self.reader])
+        reader = HSplit([bar(self.reader_bar), self.reader, self.search])
         editor = DynamicContainer(lambda: reader if self.reading else document)
         editor = with_program("editor", editor)
         terminal = HSplit([
@@ -377,26 +408,7 @@ class Workspace:
         return self.columns >= 56 or pane == self.upper_pane
 
     def run(self):
-        for letter, direction in zip("ABCD", ("up", "down", "right", "left")):
-            # Prompt Toolkit's default shifted chord mappings swap up and down.
-            ANSI_SEQUENCES[f"\x1b[1;6{letter}"] = Keys("c-s-" + direction)
-            ANSI_SEQUENCES[f"\x1b[1;4{letter}"] = (Keys.Escape, Keys("s-" + direction))
-            for code, modifiers in ((7, "c-"), (8, "c-s-")):
-                ANSI_SEQUENCES[f"\x1b[1;{code}{letter}"] = (Keys.Escape, Keys(modifiers + direction))
-        # Prompt Toolkit represents these extended keys as Meta+Control pairs.
-        for code in ("96;5", "96;6", "126;6"):
-            ANSI_SEQUENCES[f"\x1b[{code}u"] = (Keys.Escape, Keys.ControlAt)
-        for code in (96, 126):
-            ANSI_SEQUENCES[f"\x1b[27;5;{code}~"] = (Keys.Escape, Keys.ControlAt)
-            ANSI_SEQUENCES[f"\x1b[27;6;{code}~"] = (Keys.Escape, Keys.ControlAt)
-        for key, code in MODIFIED_KEYS.values():
-            symbol, modifiers = code.split(";")
-            ANSI_SEQUENCES[f"\x1b[{code}u"] = Keys(key)
-            ANSI_SEQUENCES[f"\x1b[27;{modifiers};{symbol}~"] = Keys(key)
-        ANSI_SEQUENCES["\x1b[69;6u"] = Keys.F16
-        ANSI_SEQUENCES["\x1b[17;5~"] = Keys.F23
-        ANSI_SEQUENCES["\x1b[17;6~"] = Keys.F24
-        mouse = Condition(lambda: self.config["ui"]["mouse"] and self.answer_action is None)
+        mouse = Condition(lambda: self.config["ui"]["mouse"])
         app = Application(layout=self.layout, key_bindings=DynamicKeyBindings(lambda: self.keys), full_screen=True,
                           mouse_support=mouse & ~Condition(lambda: self.fonts.console), min_redraw_interval=1 / 60,
                           style=DynamicStyle(self.style),
@@ -414,7 +426,13 @@ class Workspace:
             try:
                 if self.window_session:
                     app.create_background_task(self.watch_registered_tabs(app))
-                await app.run_async(pre_run=partial(self.open_media, *self.startup_media) if self.startup_media else None)
+                def open_initial():
+                    if self.startup_media:
+                        self.attempt(self.open_media, *self.startup_media)
+                    if self.startup_pdf:
+                        self.attempt(self.open_pdf, self.startup_pdf)
+
+                await app.run_async(pre_run=open_initial)
             finally:
                 if self.console_mouse:
                     self.console_mouse.close()
@@ -474,7 +492,11 @@ class Workspace:
             if isinstance(tree.world, Guest):
                 row["root"] = str(tree.world.root)
             rows.append(row)
-        self.window_session.update(rows, self.tab.identifier)
+        try:
+            self.window_session.update(rows, self.tab.identifier)
+        except OSError as error:
+            self.window_session = None
+            self.message = f"Could not publish tabs: {error}"
 
     async def watch_registered_tabs(self, app):
         while self.window_session:
@@ -486,8 +508,14 @@ class Workspace:
             await asyncio.sleep(0.2)
 
     def hint(self, action):
-        keys = self.config["keys"].get(action, [])
-        return key_label(keys[0]) if keys else ""
+        return next(iter(self.key_labels(action)), "")
+
+    def key_labels(self, action):
+        if not action:
+            return []
+        native = map(key_label, self.config["keys"].get(action, []))
+        command = LEGACY_ACTIONS.get(action, action.replace("_", "-"))
+        return list(dict.fromkeys([*native, *self.shared_hints.get(command, [])]))
 
     def workspace_bar(self):
         parts = [("class:heading", " Shaddai ")]
@@ -650,6 +678,8 @@ class Workspace:
 
     def shell_bar(self):
         parts = [("class:heading", " Terminal / " if self.tab.guest_args else " Terminal ")]
+        if self.config.yhwh.bridge:
+            parts.append(("", " Initial ", clickable(partial(self.attempt, self.initial_prompt))))
         for index, shell in enumerate(self.shells):
             style = "class:active" if shell is self.shell else ""
             mark = " (exited)" if shell.exited else ""
@@ -744,6 +774,9 @@ class Workspace:
         if pane != "terminal":
             self.upper_pane = pane
         self.pane = pane
+        if pane in self.tab.pane_path:
+            self.tab.pane_path.remove(pane)
+        self.tab.pane_path.insert(0, pane)
         self.message = ""
         self.quoted = False
         self.layout.focus(self.control(pane))
@@ -764,17 +797,40 @@ class Workspace:
         if shown:
             self.terminal_visible = False
             if self.pane == "terminal":
-                self.focus(self.upper_pane)
+                self.restore_pane()
         else:
             self.focus("terminal")
 
+    def restore_pane(self):
+        for pane in (*self.tab.pane_path, "editor", "files", "terminal"):
+            if self.visible(pane):
+                self.focus(pane)
+                return
+        self.focus("editor")
+
+    def toggle_navigation(self):
+        shown = self.tree_visible or self.terminal_visible
+        self.zoom = None
+        self.tree_visible = self.terminal_visible = not shown
+        self.focus("editor" if shown else "terminal")
+
     def clear_terminal(self):
         if self.visible("terminal"):
-            self.focus("terminal")
             if shell := self.tab.programs.get("terminal") or self.shell:
                 shell.write("\x0c")
         else:
             self.browser.location()
+
+    def terminal_clipboard(self, paste):
+        if paste:
+            if self.shell:
+                data = get_app().clipboard.get_data().text
+                if data:
+                    from prompt_toolkit.key_binding.key_processor import KeyPress
+                    self.shell.send_keys([KeyPress(Keys.BracketedPaste, data)])
+        elif text := self.terminal.selected_text():
+            get_app().clipboard.set_data(ClipboardData(text))
+            self.message = "Copied terminal selection"
 
     def maximize(self, pane=None):
         pane = pane or self.pane
@@ -809,6 +865,11 @@ class Workspace:
 
     def resize(self, direction):
         values = self.config.yhwh.values
+        try:
+            pixels = max(1, min(500, int(values.get("panel_resize_pixels", 24))))
+        except ValueError:
+            pixels = 24
+
         def delta(key, fallback):
             try:
                 return min(50, max(1, int(values.get(key, fallback))))
@@ -818,12 +879,12 @@ class Workspace:
         if direction in ("left", "right"):
             if self.tree_visible and self.columns >= 56 and self.zoom != "files":
                 width = min(self.tree_width, self.columns - 30)
-                step = delta("panel_resize_columns", 3)
+                step = delta("panel_resize_columns", max(1, round(pixels / 9)))
                 self.tree_width = min(self.columns - 30, max(12, width + (step if direction == "right" else -step)))
         elif self.terminal_visible and self.zoom is None:
             limit = max(3, self.rows - 6)
             height = min(self.terminal_height, limit)
-            step = delta("panel_resize_rows", 1)
+            step = delta("panel_resize_rows", max(1, round(pixels / 24)))
             self.terminal_height = min(limit, max(3, height + (step if direction == "up" else -step)))
 
     def move_split(self, direction, incremental=False):
@@ -850,30 +911,65 @@ class Workspace:
     def load(self, path):
         return Document.load(path, self.config["editor"]["max_file_bytes"])
 
-    def editor(self, document):
+    def editor(self, tab):
         config = self.config["editor"]
-        return TextArea(text=document.text, focus_on_click=True, search_field=self.search,
+        editor = TextArea(text=tab.document.text, focus_on_click=Condition(lambda: self.answer_action is None), search_field=self.search,
                         wrap_lines=Condition(lambda: self.config["editor"]["wrap"]),
                         line_numbers=config["line_numbers"],
-                        lexer=DynamicLexer(lambda: lexer(document.path.suffix.lower()) if document.path else lexer("")))
+                        lexer=DynamicLexer(lambda: self.editor_lexer(tab)))
+        editor.control.input_processors.append(ConditionalProcessor(LivePreview(),
+            Condition(lambda: tab.language == "markdown" and tab.markdown_mode == "live")))
+        return editor
+
+    def editor_lexer(self, tab):
+        if tab.language == "markdown":
+            return lexer(".md")
+        if tab.language == "plain":
+            return lexer("")
+        aliases = {"shell": "bash", "properties files": "ini", "c++": "cpp", "objective-c": "objective-c"}
+        try:
+            return PygmentsLexer(type(get_lexer_by_name(aliases.get(tab.language, tab.language))))
+        except ClassNotFound:
+            return lexer(tab.document.path.suffix.lower() if tab.document.path else "")
+
+    def document_type(self, document):
+        if not document.path:
+            return {"language": "plain", "mime": "text/plain"}
+        if self.config.yhwh.bridge:
+            try:
+                args = ["--global"] if isinstance(self.browser.tree.world, Guest) else []
+                return call(self.config.yhwh.bridge, "editor:detect", document.path, *args, data=document.text[:8192].encode())
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+        try:
+            language = get_lexer_for_filename(document.name, document.text[:8192]).aliases[0]
+        except ClassNotFound:
+            language = "plain"
+        return {"language": language, "mime": "text/plain"}
 
     def add_tab(self, document):
-        tab = Tab(document, self.editor(document), self.browser.snapshot(clone=True),
+        tab = Tab(document, None, self.browser.snapshot(clone=True),
                   self.config["ui"]["tree_visible"], self.config["ui"]["terminal_visible"],
                   autosave=self.autosave_for(document), anchor=self.browser.cwd,
                   guest_args=self.tab.guest_args if self.tabs else None,
                   native_guest=self.tab.native_guest if self.tabs else False)
+        tab.document_type = self.document_type(document)
+        tab.language = tab.document_type["language"]
+        tab.editor = self.editor(tab)
         tab.editor.buffer.on_text_changed += lambda _: self.schedule_save(tab)
         self.tabs.append(tab)
 
     def autosave_for(self, document):
-        if document.path and document.path.parent != self.config.cwd:
+        if document.path and document.path.parent != self.config.cwd and not isinstance(self.browser.tree.world, Guest):
             return Config(document.path.parent, self.config.prefix)["editor"]["autosave"]
         return self.config["editor"]["autosave"]
 
     def replace_document(self, document):
         tab = self.tab
-        tab.document, tab.editor = document, self.editor(document)
+        tab.document = document
+        tab.document_type = self.document_type(document)
+        tab.language = tab.document_type["language"]
+        tab.editor = self.editor(tab)
         tab.autosave, tab.save_paused = self.autosave_for(document), False
         tab.pending_save = None
         editor = tab.editor
@@ -881,17 +977,14 @@ class Workspace:
 
     def new_document(self):
         self.reading = False
-        if not self.tab.document.path and not self.tab.dirty:
-            self.focus("editor")
-            return
-        self.new_tab()
+        self.browser.create(directory=False)
 
     def new_tab(self):
         self.add_tab(Document())
         self.switch_tab(len(self.tabs) - 1)
         self.letter("covenant")
 
-    def open(self, path, *, reuse=False):
+    def open(self, path, *, reuse=True):
         path = Path(os.path.abspath(path))
         physical = self.browser.physical(path)
         if physical.is_dir():
@@ -899,7 +992,9 @@ class Workspace:
         if physical.is_file():
             if kind := media_kind(physical):
                 return self.open_media(physical, kind)
-            if physical.suffix.lower() in {".pdf", ".csv", ".tsv", ".mp3", ".wav", ".ods", ".xlsx", ".docx", ".odt"}:
+            if physical.suffix.lower() == ".pdf":
+                return self.open_pdf(physical)
+            if physical.suffix.lower() in {".csv", ".tsv", ".mp3", ".wav", ".ods", ".xlsx", ".docx", ".odt"}:
                 self.attempt(self.external, physical)
                 return True
         for index, tab in enumerate(self.tabs):
@@ -917,15 +1012,30 @@ class Workspace:
             self.message = str(error)
             return False
         self.flush_edits()
-        if (reuse or not self.tab.document.path) and not self.tab.dirty:
-            self.replace_document(document)
-            self.tab.view = self.browser.snapshot()
-            self.activate_tab(self.tab_index)
+        def opened():
+            if reuse:
+                self.replace_document(document)
+            else:
+                self.add_tab(document)
+                self.switch_tab(len(self.tabs) - 1)
+            self.reading = False
+            self.browser.tree.reveal(path)
+            self.focus("editor")
+            self.letter("house")
+
+        if reuse:
+            self.confirm_discard([self.tab], opened)
         else:
-            self.add_tab(document)
-            self.switch_tab(len(self.tabs) - 1)
-        self.letter("house")
+            opened()
         return True
+
+    def open_selected_tab(self, path):
+        if self.browser.physical(path).is_dir():
+            self.new_tab()
+            self.browser.navigate(path)
+            self.focus("files")
+        else:
+            self.open(path, reuse=False)
 
     def open_request(self, path, identifier):
         directory = path.is_dir()
@@ -953,7 +1063,19 @@ class Workspace:
         self.flush_edits()
         self.tab.view = self.browser.snapshot()
         self.tab.tree_visible, self.tab.terminal_visible = self.tree_visible, self.terminal_visible
+        self.tab.splits = self.tree_width, self.terminal_height, self.zoom, self.upper_pane
         self.activate_tab(index % len(self.tabs))
+
+    def focus_tab(self, number):
+        index = len(self.tabs) - 1 if number == 9 else number - 1
+        if 0 <= index < len(self.tabs):
+            self.switch_tab(index)
+
+    def move_tab(self, step):
+        position = min(len(self.tabs) - 1, max(0, self.tab_index + step))
+        self.tabs.insert(position, self.tabs.pop(self.tab_index))
+        self.tab_index = position
+        self.publish_tab_session()
 
     def activate_tab(self, index):
         self.reading = False
@@ -963,11 +1085,16 @@ class Workspace:
         self.browser.refresh()
         self.attempt(self.refresh_config, self.browser.cwd)
         self.tree_visible, self.terminal_visible = self.tab.tree_visible, self.tab.terminal_visible
+        self.tree_width, self.terminal_height, self.zoom, self.upper_pane = self.tab.splits or (
+            self.config["ui"]["tree_width"], self.config["ui"]["terminal_height"], None, "editor")
         if path := self.tab.document.path:
             if world := self.browser.tree.world:
                 path = world.directory(path) if path.is_relative_to(world.shared) else path
             self.browser.tree.reveal(path)
-        self.focus("editor")
+        self.restore_pane()
+        if self.tab.identifier in self.recent_tabs:
+            self.recent_tabs.remove(self.tab.identifier)
+        self.recent_tabs.insert(0, self.tab.identifier)
 
     def close_document(self):
         tab = self.tab
@@ -983,11 +1110,15 @@ class Workspace:
                 self.closed.append((tab.document.path, self.browser.snapshot(clone=True)))
                 del self.closed[:-20]
             self.tabs.remove(tab)
+            if tab.identifier in self.recent_tabs:
+                self.recent_tabs.remove(tab.identifier)
             if not self.tabs:
                 if isinstance(self.browser.tree.world, Guest):
                     self.browser.change_world(None)
                 self.add_tab(Document())
-            self.activate_tab(min(self.tab_index, len(self.tabs) - 1))
+            previous = self.recent_tabs[0] if self.recent_tabs else None
+            index = next((i for i, item in enumerate(self.tabs) if item.identifier == previous), 0)
+            self.activate_tab(index)
 
         self.flush_edits()
         self.confirm_discard([tab], close)
@@ -1054,6 +1185,7 @@ class Workspace:
     def schedule_save(self, tab):
         if tab.pending_save:
             tab.pending_save.cancel()
+            tab.pending_save = None
         if tab.document.path and tab.autosave and not tab.save_paused:
             tab.pending_save = asyncio.get_running_loop().call_later(0.7, self.autosave, tab)
 
@@ -1375,9 +1507,9 @@ class Workspace:
         lines = []
 
         def shortcut(action, description):
-            strokes = self.config["keys"][action]
+            strokes = self.key_labels(action)
             if strokes:
-                lines.append(f"{', '.join(map(key_label, strokes))}  {description}")
+                lines.append(f"{', '.join(strokes)}  {description}")
 
         lines.append("Get around")
         for pane in PANES:
@@ -1484,10 +1616,64 @@ class Workspace:
         else:
             text = self.tab.editor.text
             links = self.document_links()
-            if self.tab.document.path and self.tab.document.path.suffix.lower() in (".md", ".markdown"):
+            if self.tab.language == "markdown":
                 text = re.sub(r"\[([^\]\n]+)\]\([^\n)]+\)", r"\1", text)
                 text = re.sub(r"\[\[([^|\]\n]+)(?:\|([^\]\n]+))?\]\]", lambda item: item[2] or item[1], text)
-            self.show(self.tab.document.name, text, links)
+            self.show(f"{self.tab.document.name} · Reading", text, links)
+
+    def view_mode(self):
+        if self.reading or self.tab.language == "markdown":
+            self.preview()
+        elif self.tab.language in ("json", "html"):
+            self.edit_with_shared_editor("format")
+
+    def markdown_source(self):
+        if self.tab.language != "markdown":
+            return
+        self.tab.markdown_mode = "live" if self.tab.markdown_mode == "source" else "source"
+        if self.reading:
+            self.close_reader()
+        self.message = "Markdown Source" if self.tab.markdown_mode == "source" else "Markdown Live Preview"
+
+    def edit_with_shared_editor(self, key):
+        bridge = self.config.yhwh.bridge
+        if not bridge or not self.editor_keys:
+            raise ValueError("The shared CodeMirror commands need the YHWH JavaScript runtime.")
+        buffer = self.tab.editor.buffer
+        anchor = buffer.selection_state.original_cursor_position if buffer.selection_state else buffer.cursor_position
+        request = {"text": buffer.text, "anchor": anchor, "head": buffer.cursor_position,
+                   "key": key, "language": self.tab.language}
+        result = call(bridge, "editor:edit", data=json.dumps(request).encode())
+        head, anchor = (min(result[part], len(result["text"])) for part in ("head", "anchor"))
+        if result["text"] != buffer.text:
+            buffer.save_to_undo_stack()
+        buffer.document = BufferDocument(result["text"], head)
+        buffer.selection_state = SelectionState(anchor) if anchor != head else None
+
+    def choose_language(self):
+        tab = self.tab
+        def choose(language):
+            tab.language = tab.document_type["language"] if language == "auto" else language
+            self.message = f"Syntax highlighting: {tab.language}"
+
+        bridge = self.config.yhwh.bridge
+        if bridge and self.editor_keys:
+            languages = call(bridge, "editor:languages")
+        else:
+            from pygments.lexers import get_all_lexers
+            languages = {aliases[0]: name for name, aliases, _, _ in get_all_lexers() if aliases}
+        self.pick("Syntax highlighting", {"Auto": partial(choose, "auto"), "Plain Text": partial(choose, "plain"),
+                  **{name: partial(choose, key) for key, name in sorted(languages.items(), key=lambda item: item[1])}})
+
+    def follow_cursor_link(self):
+        line = self.tab.editor.document.current_line
+        column = self.tab.editor.document.cursor_position_col
+        links = self.document_links()
+        for match in re.finditer(r"\[([^\]\n]+)\]\(([^\n)]+)\)|\[\[([^|\]\n]+)(?:\|([^\]\n]+))?\]\]|https?://[^\s<>]+", line):
+            if match.start() <= column <= match.end():
+                target = links.get(match[4] or match[3] or match[1] or match[0], match[2] or match[0])
+                return self.open(target) if isinstance(target, Path) else self.external(target)
+        self.message = "Place the cursor on a Markdown link."
 
     def document_links(self):
         text = self.tab.editor.text
@@ -1511,7 +1697,7 @@ class Workspace:
         if not links:
             self.message = "No web links on this page"
             return
-        self.pick("Open link", {label(name): partial(self.open if isinstance(url, Path) else self.external, url)
+        self.pick("Open link", {label(name): url if callable(url) else partial(self.open if isinstance(url, Path) else self.external, url)
                                 for name, url in links.items()})
 
     def tty_command(self, argv, *, pause=False, directory=None, finished=None):
@@ -1534,6 +1720,32 @@ class Workspace:
 
     def open_media(self, path, kind):
         return self.open_playlist([path], video=kind == "video")
+
+    def open_pdf(self, path):
+        other = partial(self.external, path)
+
+        def preview():
+            if program := shutil.which("pdftotext"):
+                result = subprocess.run([program, "-layout", str(path), "-"], stdin=subprocess.DEVNULL,
+                                        capture_output=True, timeout=10)
+                if result.returncode:
+                    raise ValueError(result.stderr.decode(errors="replace").strip() or "Could not read PDF.")
+                pages = result.stdout.decode(errors="replace").rstrip("\f").split("\f")
+                text = "\n\n".join(f"Page {index}\n\n{page.strip()}" for index, page in enumerate(pages, 1))
+                if not any(page.strip() for page in pages):
+                    text = "This PDF has no selectable text. Open it in a PDF viewer to see the pages."
+            else:
+                text = "Install pdftotext (Poppler) to read PDF text here."
+            self.show(path.name, text, links={"Open in system app": other}, wrap=False)
+
+        preference = self.config.yhwh.values.get("pdf_open", "preview")
+        if preference == "ask":
+            self.pick("Open PDF", {"Preview here": preview, "System app": other})
+        elif preference == "external":
+            other()
+        else:
+            preview()
+        return True
 
     def open_playlist(self, paths, *, video, cleanup=None):
         if self.playback and not self.playback.finished:
@@ -1832,6 +2044,16 @@ class Workspace:
     def refresh(self):
         self.refresh_config()
         self.browser.refresh()
+        policies = {self.config.cwd: self.config["editor"]["autosave"]}
+        for tab in self.tabs:
+            directory = tab.document.path.parent if tab.document.path else (self.browser.cwd if tab is self.tab else tab.view[0].root)
+            if tab.guest_args:
+                directory = Path.home()
+            if directory not in policies:
+                policies[directory] = Config(directory, self.config.prefix)["editor"]["autosave"]
+            tab.autosave = policies[directory]
+            if tab.dirty or tab.pending_save:
+                self.schedule_save(tab)
         if self.config.yhwh.warnings:
             self.message = self.config.yhwh.warnings[0]
 
@@ -1854,35 +2076,29 @@ class Workspace:
                 raise ValueError("Enter a number from 0 to 100.")
             if validate:
                 value = validate(value)
-
-            def apply(scope):
-                save_setting(scope, key, value)
-                self.refresh()
-                config = self.config
-                if key == "file_manager" and config["ui"]["tree_visible"] != self.tree_visible:
-                    self.toggle_files()
-                elif key == "terminal" and config["ui"]["terminal_visible"] != self.terminal_visible:
-                    self.toggle_terminal()
-                elif key == "autosave":
-                    for tab in self.tabs:
-                        tab.autosave = self.autosave_for(tab.document)
-                        self.autosave(tab)
-                if not self.message:
-                    self.message = f"Saved {key} in {config.yhwh.user / 'rc'}"
-
-            self.pick("Apply settings to", {
-                label(self.browser.cwd): partial(apply, self.browser.cwd),
-                "Everywhere (/)": partial(apply, Path("/")),
-            })
+            self.apply_shared_setting(key, value)
 
         current = self.config.yhwh.values.get(key, default)
         self.ask(title, select, current, choices=choices)
 
+    def apply_shared_setting(self, key, value):
+        def apply(scope):
+            self.config.yhwh.save(scope, key, value)
+            self.refresh()
+            if not self.message:
+                self.message = f"Saved {key}"
+
+        self.pick("Apply settings to", {
+            label(self.browser.cwd): partial(apply, self.browser.cwd),
+            "Everywhere (/)": partial(apply, Path("/")),
+        })
+
     def configuration_paths(self):
         shared = "\n".join(f"{prefix}  (etc/profile, rc)" for prefix, _ in self.config.yhwh.locations)
+        sources = "\n".join(map(str, self.config.yhwh.files))
         local = "\n".join(str(path) for path in self.config.paths)
         warnings = "\n".join(self.config.yhwh.warnings)
-        self.show("Configuration paths", f"YHWH prefixes\n{shared}\n\nShaddai overlays\n{local}\n\n{warnings}")
+        self.show("Configuration paths", f"YHWH prefixes\n{shared}\n\nActive shell settings\n{sources}\n\nShaddai overlays\n{local}\n\n{warnings}")
 
     def console_fonts(self):
         if not self.fonts.console:
@@ -1927,7 +2143,7 @@ class Workspace:
         def save(value):
             if value and not (Path.home() / Path(value).expanduser()).is_dir():
                 raise ValueError("Choose an existing default directory.")
-            save_setting(Path("/"), "default_directory", value)
+            self.config.yhwh.save(Path("/"), "default_directory", value)
             self.refresh()
             self.message = "Saved default directory for launcher starts."
 
@@ -1935,35 +2151,45 @@ class Workspace:
         self.ask("Default directory for launcher starts (blank for home)", save, current)
 
     def panel_key_settings(self):
-        def size(value):
-            if not value.isdecimal() or not 1 <= int(value) <= 50:
-                raise ValueError("Enter a whole number from 1 to 50.")
-            return value
-
         options = {
             "Help & keys": self.show_help,
-            "File manager resize step (columns)": partial(self.shared_setting, "panel_resize_columns", "Columns per keypress", "3", validate=size),
-            "Terminal resize step (rows)": partial(self.shared_setting, "panel_resize_rows", "Rows per keypress", "1", validate=size),
+            **self.common_settings("keys"),
         }
         for name, (title, default, _, _) in PANEL_KEYS.items():
             options[title] = partial(self.shared_setting, "key_" + name, f"{title} (e.g. Ctrl+Up or off)", default,
                                      validate=partial(self.validate_panel_key, name))
         self.pick("Keys", options)
 
+    def common_settings(self, group):
+        def action(key, spec):
+            if choices := spec.get("choices"):
+                return partial(self.pick, spec["label"], {
+                    label: partial(self.apply_shared_setting, key, value) for value, label in choices.items()})
+            if spec.get("type") == "boolean":
+                return partial(self.shared_setting, key, spec["label"], VALUES[key], ("true", "false"))
+            def validate(value):
+                if not value.isdecimal() or not spec["min"] <= int(value) <= spec["max"]:
+                    raise ValueError(f'Enter a whole number from {spec["min"]} to {spec["max"]}.')
+                return value
+            return partial(self.shared_setting, key, spec["label"], VALUES[key], validate=validate)
+
+        return {spec["label"]: action(key, spec) for key, spec in SETTINGS[group].items()}
+
     def validate_panel_key(self, name, value):
         value = value.lower().replace(" ", "").replace("+", "/") or PANEL_KEYS[name][1]
         if value == "off":
             return value
-        *mods, key = value.split("/")
-        key = key.removeprefix("arrow") if key in ("arrowup", "arrowdown", "arrowleft", "arrowright") else key
-        modifiers = ("ctrl", "alt", "shift")
-        if len(set(mods)) != len(mods) or any(mod not in modifiers for mod in mods):
-            raise ValueError("Use a terminal key combination such as Ctrl+Up.")
-        combo = "/".join([*(mod for mod in modifiers if mod in mods), key])
-        stroke = self.prefix_key(combo)
-        KeyBindings().add(*stroke)(lambda event: None)  # Validate against supported terminal keys.
+        if self.config.yhwh.bridge:
+            combo = call(self.config.yhwh.bridge, "key:canonical", value)
+        else:
+            *mods, key = value.split("/")
+            key = key.removeprefix("arrow") if key in ("arrowup", "arrowdown", "arrowleft", "arrowright") else key
+            modifiers = ("ctrl", "alt", "shift", "meta")
+            if len(set(mods)) != len(mods) or set(mods) - set(modifiers) or key in modifiers or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key):
+                raise ValueError("Enter a key combination such as Ctrl+Up.")
+            combo = "/".join([*(mod for mod in modifiers if mod in mods), key])
         values = self.config.yhwh.values
-        if any(other != name and stroke == self.prefix_key(values.get("key_" + other) or default)
+        if any(other != name and combo == (values.get("key_" + other) or default)
                for other, (_, default, _, _) in PANEL_KEYS.items()):
             raise ValueError("That combination is already assigned to a panel shortcut.")
         return combo
@@ -1978,7 +2204,6 @@ class Workspace:
             self.config.save("ui", "mouse", enabled)
             self.message = "Mouse on" if enabled else "Mouse off"
 
-        booleans = ("true", "false")
         self.pick("Settings", {
             "Appearance": lambda: self.pick("Appearance", {
                 "Console fonts": self.font_settings,
@@ -1988,24 +2213,19 @@ class Workspace:
             "YHWH-ness": self.levels,
             "Files and editor": lambda: self.pick("Files and editor", {
                 "Default directory": self.default_directory,
-                "Confirm cwat": partial(self.shared_setting, "ask_at", "Confirm cwat", "false", booleans),
-                "Show hidden files": partial(self.shared_setting, "show_hidden", "Show hidden files", "false", booleans),
-                "Show file manager": partial(self.shared_setting, "file_manager", "Show file manager", "true", booleans),
-                "Autosave": partial(self.shared_setting, "autosave", "Autosave", "true", booleans),
+                **self.common_settings("files"),
                 "Editor keys": self.editor_modes,
             }),
             "Keys": self.panel_key_settings,
             "Terminal": lambda: self.pick("Shell", {
                 "Shell & installation": self.manage_bshrc,
-                "Show terminal at startup": partial(self.shared_setting, "terminal", "Show terminal at startup", "false", booleans),
-                "Focus shell at startup": partial(self.shared_setting, "shell_first", "Focus shell at startup", "false", booleans),
+                **self.common_settings("terminal"),
                 "--prefix": self.prefix_menu,
             }),
             "Presence": lambda: self.pick("Presence", {
                 "Amount of YHWH (0–100)": partial(self.shared_setting, "energy", "Amount of YHWH", "100"),
-                "Inbox letters": partial(self.shared_setting, "inbox", "Inbox letters", "true", booleans),
-                "Take a walk": self.walk,
-                "Enable the walk": partial(self.shared_setting, "narrative", "Take a walk", "false", booleans),
+                **self.common_settings("presence"),
+                "Continue the walk": self.walk,
             }),
             "Browse console fonts": self.console_fonts,
             "Configuration paths": self.configuration_paths,
@@ -2365,6 +2585,80 @@ class Workspace:
             return
         self.shell.run_command(source)
 
+    def initial_prompt(self):
+        world = self.browser.tree.world
+        bridge = self.config.yhwh.bridge
+        if not bridge or not self.editor_keys:
+            raise ValueError("The Initial needs the YHWH JavaScript runtime.")
+        if isinstance(world, (Guest, World)):
+            raise ValueError("Open the Initial from an ordinary host or folder tab.")
+
+        def invoke(source=None):
+            request = {"home": str(Path.home()), "cwd": str(self.browser.cwd), "root": str(self.shell_root) if self.shell_root != Path("/") else None,
+                       "anchor": str(self.tab.anchor), "commands": [command for command in self.key_actions() if command != "initial"]}
+            if source is not None:
+                request["source"] = source
+            return call(bridge, "initial", data=json.dumps(request).encode())
+
+        def execute(source):
+            if not source.strip():
+                return
+            result = invoke(source)
+            self.browser.refresh()
+            for event in result.get("events", []):
+                action, value = event["action"], event.get("value")
+                if action == "navigate":
+                    self.browser.navigate(Path(value))
+                elif action == "open":
+                    self.open(Path(value))
+                elif action == "view":
+                    if value["kind"] == "live":
+                        self.open_selected_tab(Path(value["path"]))
+                    else:
+                        self.initial_output(value)
+                elif action == "anchor":
+                    self.set_anchor(Path(value))
+                elif action == "root":
+                    self.browser.change_world(FolderRoot(Path(value)) if value else None)
+                elif action == "reload-shell":
+                    self.run_shell("cwat --reload")
+                elif action == "universe":
+                    self.initial_universe(value)
+                elif action == "move":
+                    source, target = map(Path, value)
+                    self.file_moved(source, target, source)
+                elif action == "command":
+                    self.attempt(self.key_actions()[value])
+            if error := result.get("error"):
+                raise ValueError(error)
+            self.initial_output(result["output"])
+
+        catalog = invoke()["catalog"]
+        self.ask("Initial", execute, choices=list(dict.fromkeys(item["name"] for item in catalog)),
+                 hints={item["name"]: item["kind"] + " · " + item["label"] for item in catalog})
+
+    def initial_output(self, output):
+        if "entries" in output:
+            entries = output["entries"]
+            self.show("Initial · Files", "\n".join(entry["path"] for entry in entries),
+                      links={entry["path"]: Path(entry["path"]) for entry in entries})
+        elif text := output.get("text"):
+            self.show("Initial · Output", text)
+
+    def initial_universe(self, args):
+        command, *paths = args
+        target = Path(paths[0]) if paths else None
+        if command == "cd":
+            self.enter_universe(target)
+        elif command == "go":
+            self.chroot_universe(target=target)
+        elif command == "new" and not target:
+            self.new_universe()
+        elif command:
+            self.tty_command(self.universe_command("un", *args), pause=True, finished=self.browser.refresh)
+        else:
+            self.universe_menu()
+
     def command_line(self):
         def run(line):
             typed = line.lstrip()
@@ -2377,6 +2671,8 @@ class Workspace:
                 self.palette()
             elif command == "settings" and not argument:
                 self.settings()
+            elif command == "initial":
+                self.initial_prompt()
             elif command in ("q", "quit") and not argument:
                 self.quit()
             elif command == "cd":
@@ -2425,7 +2721,7 @@ class Workspace:
                     self.run_shell(line)
             elif command == "set" and "=" in argument:
                 key, value = argument.split("=", 1)
-                save_setting(self.browser.cwd, key.strip(), value.strip())
+                self.config.yhwh.save(self.browser.cwd, key.strip(), value.strip())
                 self.refresh()
             elif command.startswith("!"):
                 self.run_shell(line.lstrip()[1:])
@@ -2438,7 +2734,9 @@ class Workspace:
         aliases = {
             "help": self.show_help,
             "palette": self.palette, "settings": self.settings, "refresh": self.refresh,
-            "save": self.save, "save-as": partial(self.save, as_new=True), "view-mode": self.preview,
+            "initial": self.initial_prompt, "language": self.choose_language,
+            "save": self.save, "save-as": partial(self.save, as_new=True), "view-mode": self.view_mode,
+            "markdown-source": self.markdown_source, "follow-editor-link": self.follow_cursor_link,
             "new-tab": self.new_tab, "close-tab": self.close_document, "reopen-tab": self.reopen_tab,
             "open-file": self.quick_open,
             "new-file": self.new_document, "open-directory": self.browser.location,
@@ -2446,24 +2744,29 @@ class Workspace:
             "focus-editor": partial(self.focus, "editor"), "focus-files": partial(self.focus, "files"),
             "focus-terminal": partial(self.focus, "terminal"), "toggle-terminal": self.toggle_terminal,
             "expand-files": partial(self.maximize, "files"), "expand-terminal": partial(self.maximize, "terminal"),
+            "toggle-navigation": self.toggle_navigation,
             "toggle-files": self.toggle_files, "toggle-hidden": self.browser.toggle_hidden,
             "location": self.clear_terminal, "parent": lambda: self.browser.navigate(self.browser.cwd.parent),
             "back": self.back, "forward": partial(self.browser.step_history, 1),
             "previous-tab": lambda: self.switch_tab(self.tab_index - 1),
             "next-tab": lambda: self.switch_tab(self.tab_index + 1),
+            "move-tab-left": partial(self.move_tab, -1), "move-tab-right": partial(self.move_tab, 1),
+            "files-select-all": self.browser.select_all,
+            "files-view-icons": partial(self.browser.set_view, "icons"),
+            "files-view-list": partial(self.browser.set_view, "list"),
             "files-rename": self.browser.rename, "files-trash": self.browser.trash,
             "files-copy": partial(self.browser.copy, cut=False), "files-cut": partial(self.browser.copy, cut=True),
             "files-paste": self.browser.paste, "hotkeys": self.capture_binding,
+            "terminal-copy": partial(self.terminal_clipboard, False), "terminal-paste": partial(self.terminal_clipboard, True),
         }
+        for index in range(1, 10):
+            aliases[f"tab-{index}"] = partial(self.focus_tab, index)
         for direction in ("left", "down", "up", "right"):
             aliases[f"focus-{direction}"] = partial(self.direction, direction)
             aliases[f"resize-{direction}"] = partial(self.resize, direction)
         for name, (_, _, direction, incremental) in PANEL_KEYS.items():
             aliases[name.replace("_", "-")] = partial(self.move_split, direction, incremental)
         return {**{name.replace("_", "-"): run for name, _, run, _ in self.commands if name}, **aliases}
-
-    def prefix_command(self, binding):
-        return self.key_actions().get(binding.command)
 
     def go_home(self):
         self.browser.navigate(Path("/") if self.tab.guest_args else Path.home())
@@ -2474,31 +2777,7 @@ class Workspace:
         else:
             self.browser.step_history(-1)
 
-    @staticmethod
-    def captured_combo(stroke):
-        special = {value[0]: name for name, value in MODIFIED_KEYS.items()}
-        special.update({"f23": "ctrl/f6", "f24": "ctrl/shift/f6"})
-        if len(stroke) == 1 and stroke[0] in special:
-            return special[stroke[0]]
-        alt = len(stroke) == 2 and stroke[0] == "escape"
-        key = {"c-h": "backspace", "c-i": "tab", "c-m": "enter", "c-@": "c-space"}.get(stroke[-1], stroke[-1])
-        if alt and key == "c-space":
-            return "ctrl/backtick"
-        modifiers = {"alt"} if alt else set()
-        while key.startswith(("c-", "s-")):
-            modifiers.add("ctrl" if key[0] == "c" else "shift")
-            key = key[2:]
-        if len(key) == 1 and key.isupper():
-            modifiers.add("shift")
-            key = key.lower()
-        if key == "?":
-            modifiers.add("shift")
-            key = "/"
-        key = {" ": "space", "`": "backtick", ",": "comma", "/": "slash", ".": "period",
-               "\\": "backslash", "+": "plus", "?": "question", "-": "minus"}.get(key, key)
-        if re.fullmatch(r"[a-z0-9][a-z0-9_-]*", key):
-            return "/".join([*(name for name in ("ctrl", "alt", "shift") if name in modifiers), key])
-        return None
+    captured_combo = staticmethod(capture)
 
     def capture_binding(self):
         if self.tab.guest_args:
@@ -2544,28 +2823,31 @@ class Workspace:
         self.show("YHWH keyboard files", "\n".join(lines) or "No prefix key files found.")
 
     def run_key_file(self, binding):
-        selected = self.browser.selected
         context = [("cwd", self.browser.cwd), ("file", self.tab.document.path or "")]
-        if selected:
-            context.append(("selected", self.browser.physical(selected)))
+        context.extend(("selected", self.browser.physical(path)) for path in self.browser.selection())
         data = ("\n".join(f"{key}\t{val}" for key, val in context) + "\n").encode(errors="surrogateescape")
         env = {**self.config.yhwh.environment, "YHWH_KEY": binding.name, "YHWH_PREFIX": str(binding.prefix),
                "YHWH_TAB": self.tab.identifier, "YHWH_INTERFACE": "tty", "YHWH_TTY_SOCKET": self.open_socket,
+               "YHWH_TAB_ANCHOR": str(self.anchor_file(self.tab)),
                **{f"YHWH_{key.upper()}": str(value) for key, value in context}}
         cwd = self.browser.physical(self.browser.cwd)
+        bridge = self.config.yhwh.bridge
+        args = [*bridge, "key:run", binding.path] if bridge else [binding.path]
 
         async def run():
             child = None
             try:
-                child = await asyncio.create_subprocess_exec(binding.path, cwd=cwd, env=env,
+                child = await asyncio.create_subprocess_exec(*args, cwd=cwd, env=env,
                              stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-                out, errors = await asyncio.wait_for(child.communicate(data), 30)
-                text = (errors if child.returncode else out).decode(errors="replace").strip()
-                if child.returncode:
-                    self.message = f"{binding.name} exited {child.returncode}. {text[:500]}"
-                elif text:
-                    self.show(binding.name, text)
-            except (OSError, TimeoutError) as error:
+                out, errors = await asyncio.wait_for(child.communicate(data), 32 if bridge else 30)
+                if bridge and child.returncode == 0:
+                    result = json.loads(out)
+                    text, code = result["stdout"] + result["stderr"], result["code"]
+                else:
+                    text, code = (out + errors).decode(errors="replace"), child.returncode
+                if text or code:
+                    self.show(f"Key command · {binding.name}", text.rstrip() + (f"\nExit {code}" if code else ""))
+            except (OSError, ValueError, TimeoutError) as error:
                 self.message = str(error) or f"{binding.name} timed out"
             finally:
                 if child and child.returncode is None:
@@ -2575,28 +2857,7 @@ class Workspace:
 
         get_app().create_background_task(run())
 
-    @staticmethod
-    def prefix_key(name):
-        if name in MODIFIED_KEYS:
-            return (MODIFIED_KEYS[name][0],)
-        if name in ("ctrl/backtick", "ctrl/shift/backtick"):
-            return ("escape", "c-@")
-        if name in ("ctrl/f6", "ctrl/shift/f6"):
-            return ("f23" if name == "ctrl/f6" else "f24",)
-        *modifiers, key = name.split("/")
-        if name == "off" or "meta" in modifiers:
-            return ()
-        if key == "slash" and "shift" in modifiers and "ctrl" not in modifiers:
-            return ("escape", "?") if "alt" in modifiers else ("?",)
-        if "ctrl" in modifiers and "shift" in modifiers and key in ("left", "right", "up", "down", "pageup", "pagedown"):
-            return ("escape", "c-s-" + key) if "alt" in modifiers else ("c-s-" + key,)
-        key = {"backtick": "`", "comma": ",", "slash": "/", "plus": "+", "period": ".",
-               "backslash": "\\", "space": " ", "question": "?", "minus": "-"}.get(key, key)
-        if "ctrl" in modifiers:
-            key = "c-" + key
-        if "shift" in modifiers:
-            key = key.upper() if len(key) == 1 and key.isalpha() else "s-" + key
-        return ("escape", key) if "alt" in modifiers else (key,)
+    prefix_key = staticmethod(stroke)
 
     def workspace_commands(self):
         return [
@@ -2646,11 +2907,13 @@ class Workspace:
             (None, "un go · Open as /", self.chroot_universe, False),
             (None, "--prefix · bin lib etc", self.prefix_menu, True),
             (None, "Manage ~/.bshrc", self.manage_bshrc, True),
+            *([(None, "Initial · commands and pipelines", self.initial_prompt, True)] if self.editor_keys else []),
             ("rename", "Rename selected file", self.browser.rename, False),
             ("trash", "Move selected file to Trash", self.browser.trash, False),
             ("toggle_hidden", "Toggle hidden files", self.browser.toggle_hidden, False),
             ("settings", "Settings", self.settings, True),
             ("preview", "Toggle source / reading", self.preview, False),
+            (None, "Syntax highlighting", self.choose_language, False),
             ("follow_link", "Follow link", self.follow_link, False),
             ("inbox", "Inbox · letters from YHWH", self.inbox, True),
             (None, "Poke YHWH", partial(self.poke_mail, True), True),
@@ -2684,7 +2947,25 @@ class Workspace:
 
     def find(self):
         self.focus("editor")
-        start_search(self.tab.editor.control)
+        start_search(self.reader.control if self.reading else self.tab.editor.control)
+
+    def effective_keys(self, context, bindings):
+        prefix = self.config.yhwh
+        if prefix.dispatch is not None:
+            return prefix.dispatch[context]
+        pane = "editor" if context == "markdown" else context
+        effective = {combo: binding for combo, binding in bindings.items() if not binding.when or binding.when == pane}
+        if context == "markdown" and (binding := effective.get("ctrl/b")) and not binding.when and binding.command == "toggle-terminal":
+            del effective["ctrl/b"]
+        for key, spec in PANELS.items():
+            custom = prefix.values.get("key_" + key)
+            for combo in (custom or spec["key"], not custom and spec.get("alternate")):
+                if not combo or combo == "off":
+                    continue
+                binding = effective.get(combo)
+                if not binding or (custom and binding.path.name != ".bshrc"):
+                    effective[combo] = KeyFile(combo, Path(), Path(), 0, "panel", action=key.replace("_", "-"))
+        return list(effective.values())
 
     def workspace_keys(self):
         keys = KeyBindings()
@@ -2698,6 +2979,7 @@ class Workspace:
         browsing = Condition(lambda: self.layout.current_control is self.browser.control)
         reading = Condition(lambda: self.reading and self.layout.current_control is self.reader.control)
         editing = Condition(lambda: self.layout.current_control is self.tab.editor.control)
+        markdown = Condition(lambda: self.tab.language == "markdown")
         emacs = editing & Condition(lambda: self.config.preferred_editor == "emacs")
         nano = editing & Condition(lambda: self.config.preferred_editor == "nano")
         vim = editing & Condition(lambda: self.config.preferred_editor == "vim")
@@ -2791,16 +3073,28 @@ class Workspace:
             keys.add(key, filter=in_pty & Condition(lambda: self.quoted), eager=True)(send)
 
         prefix_keys = self.config.yhwh.keys()
-        by_stroke = {stroke: binding for name, binding in prefix_keys.items()
-                     if binding.path.name == ".bshrc" and (stroke := self.prefix_key(name))
-                     and (binding.kind == "disabled" or self.prefix_command(binding))}
+        contexts = {"files": browsing, "editor": editing & ~markdown, "markdown": editing & markdown,
+                    "document": reading | helping, "terminal": terminal | program}
+        effective = {context: self.effective_keys(context, prefix_keys) for context in contexts}
+        self.shared_hints = {}
+        for context, bindings in effective.items():
+            for binding in bindings:
+                if stroke(binding.name) and (command := binding.command_for(context)):
+                    self.shared_hints.setdefault(command, []).append(combo_label(binding.name))
+        reserved = {}
+        for context, active in contexts.items():
+            for combo in {binding.name for binding in effective[context]} | ({"ctrl/b", "alt/up"} if context == "markdown" else set()):
+                if combination := stroke(combo):
+                    reserved[combination] = reserved.get(combination, Condition(lambda: False)) | active
 
-        def default_key(stroke, active, handler):
-            if binding := by_stroke.get(tuple(stroke)):
-                if not binding.when:
-                    return
-                active &= ~Condition(lambda: self.pane == binding.when)
-            keys.add(*stroke, filter=active)(handler)
+        # Unbound modified bytes are terminal events and should never become text.
+        for symbol in EXTENDED.values():
+            keys.add(symbol, filter=~in_pty & ~capturing)(lambda event: None)
+        keys.add(*stroke("ctrl/h"), filter=editing)(lambda event: event.current_buffer.delete_before_cursor())
+
+        def default_key(combination, active, handler):
+            active &= ~reserved.get(tuple(combination), Condition(lambda: False))
+            keys.add(*combination, filter=active)(handler)
 
         def bind(action, handler, available_in_shell=False):
             active = ~Condition(lambda: self.quoted)
@@ -2815,7 +3109,7 @@ class Workspace:
             }:
                 active &= ~program
             for key in self.config["keys"][action]:
-                if key in {"c-b", "c-d", "c-f", "c-n", "c-p", "c-w", "c-y", "c-o", "c-r"}:
+                if key in {"c-b", "c-d", "c-f", "c-n", "c-p", "c-w", "c-y", "c-o", "c-r", "c-e"}:
                     key_active = active & ~emacs
                 else:
                     key_active = active
@@ -2827,7 +3121,10 @@ class Workspace:
                     key_active &= browsing
                 if action == "settings" and key == "f2":
                     key_active &= ~browsing
-                default_key([{"c-tab": "f20", "s-c-tab": "f21"}.get(part, part) for part in key.split()], key_active, handler)
+                combo = {"c-tab": "ctrl/tab", "s-c-tab": "ctrl/shift/tab"}.get(key) or COMPAT_ALIASES.get(key)
+                combination = stroke(combo) if combo else tuple(key.split())
+                if combination:
+                    default_key(combination, key_active, handler)
 
         for action, _, run, in_shell in self.commands:
             if action:
@@ -2848,45 +3145,52 @@ class Workspace:
         for key, action in (("c-c", partial(self.browser.copy, cut=False)), ("c-x", partial(self.browser.copy, cut=True)),
                             ("c-v", self.browser.paste)):
             default_key((key,), file_focus, lambda event, action=action: self.attempt(action))
+        for group, combos in self.editor_keys.items():
+            for combo in combos:
+                if combination := stroke(combo):
+                    active = editing & ~answering & ~helping
+                    if combo in ("ctrl/b", "ctrl/k"):
+                        active &= ~emacs
+                    if group == "markdown":
+                        active &= markdown
+                    keys.add(*combination, filter=active)(lambda event, combo=combo: self.attempt(self.edit_with_shared_editor, combo))
         for key, step in (("font_smaller", -1), ("font_larger", 1)):
             bind(key, lambda event, step=step: self.attempt(self.fonts.step, step, self.config["fonts"]), True)
-        for name, binding in prefix_keys.items():
-            if binding.kind == "module":
-                continue
-            handler = self.prefix_command(binding) if binding.kind == "command" else None
-            if binding.kind == "exec":
-                handler = partial(self.run_key_file, binding)
-            if handler and (stroke := self.prefix_key(name)):
-                active = ~answering & ~helping & ~program & ~Condition(lambda: self.quoted)
-                if binding.when:
-                    active &= Condition(lambda pane=binding.when: self.pane == pane)
-                try:
-                    if binding.path.name != ".bshrc" and stroke in {("c-b",), ("c-d",), ("c-f",), ("c-n",), ("c-p",), ("c-w",), ("c-y",), ("c-o",), ("c-r",)}:
-                        active &= ~emacs
-                    if binding.path.name != ".bshrc" and stroke == ("c-r",):
-                        active &= ~vim
-                    keys.add(*stroke, filter=active)(lambda event, handler=handler: self.attempt(handler))
-                except ValueError:
-                    continue  # The outer terminal has no prompt-toolkit key for this chord.
-        panel_overrides = {name: self.config.yhwh.values.get("key_" + name) for name in PANEL_KEYS}
-        panel_combos = {name: panel_overrides[name] or spec[1] for name, spec in PANEL_KEYS.items()}
-        for name, (_, default, direction, incremental) in PANEL_KEYS.items():
-            def move(event, direction=direction, incremental=incremental):
-                self.move_split(direction, incremental)
-
-            combos = [panel_combos[name]]
-            if incremental and not panel_overrides[name]:
-                alternate = default.replace("ctrl/shift/", "ctrl/alt/shift/")
-                if alternate not in panel_combos.values():
-                    combos.append(alternate)
-            for combo in combos:
-                if combo in prefix_keys:
+        actions = self.key_actions()
+        files_strokes = {part for strokes, _, _ in self.browser.shortcuts() for part in strokes.split()}
+        pty_commands = {"help", "hotkeys", "quit", "maximize", "focus-files", "focus-editor", "focus-terminal",
+                        "focus-next", "focus-previous", "palette", "next-tab", "previous-tab"}
+        emacs_keys = {"ctrl/b", "ctrl/d", "ctrl/e", "ctrl/f", "ctrl/h", "ctrl/n", "ctrl/o", "ctrl/p",
+                      "ctrl/r", "ctrl/w", "ctrl/x", "ctrl/y"}
+        for context, bindings in effective.items():
+            for binding in bindings:
+                combination = stroke(binding.name)
+                if not combination or binding.kind == "disabled":
                     continue
-                if stroke := self.prefix_key(combo):
-                    try:
-                        keys.add(*stroke, filter=~answering & ~helping & ~program & ~Condition(lambda: self.quoted))(move)
-                    except ValueError:
-                        continue
+                command = binding.command_for("editor" if context == "markdown" else context)
+                handler = actions.get(command)
+                if binding.kind == "exec":
+                    handler = partial(self.run_key_file, binding)
+                elif not handler:
+                    message = (f"{command} is unavailable in Shaddai." if command else
+                               f"{binding.path} needs a graphical JavaScript host or an executable key file.")
+                    handler = partial(setattr, self, "message", message)
+                active = contexts[context] & ~answering & ~Condition(lambda: self.quoted)
+                if command not in ("help", "quit"):
+                    active &= ~helping
+                if command not in pty_commands:
+                    active &= ~program
+                if binding.path.name != ".bshrc" and binding.name in emacs_keys:
+                    active &= ~emacs
+                if binding.name == "shift/slash" and context in {"editor", "markdown", "terminal"}:
+                    continue
+                keys.add(*combination, filter=active)(lambda event, handler=handler: self.attempt(handler))
+                if binding.when and context != "markdown":
+                    fallback = ~editing & ~in_pty & ~answering & ~helping & ~reserved[combination]
+                    fallback &= Condition(lambda pane=binding.when: self.visible(pane))
+                    if len(combination) == 1 and combination[0] in files_strokes:
+                        fallback &= ~browsing
+                    keys.add(*combination, filter=fallback)(lambda event, handler=handler: self.attempt(handler))
         def cut_line(event):
             buffer = self.tab.editor.buffer
             document = buffer.document
@@ -2905,8 +3209,8 @@ class Workspace:
             ("escape", "u"): lambda: self.tab.editor.buffer.undo(),
             ("escape", "e"): lambda: self.tab.editor.buffer.redo(),
         }
-        for stroke, handler in nano_actions.items():
-            keys.add(*stroke, filter=nano)(lambda event, handler=handler: self.attempt(handler))
+        for combination, handler in nano_actions.items():
+            keys.add(*combination, filter=nano)(lambda event, handler=handler: self.attempt(handler))
         keys.add("c-k", filter=nano)(cut_line)
 
         typing = ~vim | Condition(lambda: get_app().vi_state.input_mode == InputMode.INSERT)
@@ -2914,6 +3218,9 @@ class Workspace:
         @keys.add("tab", filter=editing & typing)
         def indent(event):
             buffer = event.current_buffer
+            if self.tab.language in ("markdown", "makefile"):
+                buffer.insert_text("\t")
+                return
             size = self.config["editor"]["tab_size"]
             width = get_cwidth(buffer.document.current_line_before_cursor.expandtabs(size))
             buffer.insert_text(" " * (size - width % size))

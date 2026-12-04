@@ -16,7 +16,7 @@ const mimeLanguages = {
 };
 const extensionMimes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', heif: 'image/heif', jxl: 'image/jxl', pdf: 'application/pdf', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime', mkv: 'video/x-matroska', avi: 'video/x-msvideo', mpeg: 'video/mpeg', mpg: 'video/mpeg', wmv: 'video/x-ms-wmv', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', ods: 'application/vnd.oasis.opendocument.spreadsheet', csv: 'text/csv', tsv: 'text/tab-separated-values' };
 const mediaViewer = type => type === 'image' || type === 'video';
-const shellFilename = /^(?:rc|\.?profile|\.?bash(?:rc|_profile|_login|_logout)|\.?zsh(?:rc|env|profile|login|logout)|\.xinitrc|\.xprofile|\.env(?:\..+)?)$/;
+const shellFilename = /^(?:rc|\.?profile|\.?bshrc|\.?bash(?:rc|_profile|_login|_logout)|\.?zsh(?:rc|env|profile|login|logout)|\.xinitrc|\.xprofile|\.env(?:\..+)?)$/;
 
 function byMime(mime) {
   if (Object.hasOwn(mimeLanguages, mime)) return mimeLanguages[mime];

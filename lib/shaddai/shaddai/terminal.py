@@ -147,6 +147,8 @@ class Shell:
         self.pending = bytearray()
         self.error = ""
         self.scroll_offset = 0
+        self.selection = None
+        self.selecting = False
 
     @property
     def screen(self):
@@ -365,6 +367,7 @@ class Shell:
             return
         screen = self.screen
         self.scroll_offset = 0
+        self.selection = None
         for key in sequence:
             data = key.data
             if key.key == Keys.BracketedPaste:
@@ -430,8 +433,9 @@ def cell_style(fg, bg, bold, italic, underline, strike, reverse, blink):
 
 
 class TerminalControl(UIControl):
-    def __init__(self, shell, focus, focused):
+    def __init__(self, shell, focus, focused, mouse_enabled):
         self.shell, self.focus, self.focused = shell, focus, focused
+        self.mouse_enabled = mouse_enabled
         self.size = None
 
     def is_focusable(self):
@@ -448,11 +452,11 @@ class TerminalControl(UIControl):
         offset = shell.scroll_offset if screen is shell.terminal.normal else 0
 
         def line(y):
-            y -= offset
-            row = screen.history.top[y] if y < 0 else screen.buffer[y]
-            cells = (row[x] for x in range(min(width, screen.columns)))
-            return [(style, "".join(cell.data for cell in group))
-                    for style, group in groupby(cells, lambda cell: cell_style(*cell[1:]))]
+            row = self.row(screen, y - offset)
+            first, last = self.selected_columns(shell, y - offset)
+            cells = ((cell_style(*row[x][1:]) + (" class:terminal-selection" if first <= x < last else ""), row[x].data)
+                     for x in range(min(width, screen.columns)))
+            return [(style, "".join(text for _, text in group)) for style, group in groupby(cells, lambda cell: cell[0])]
 
         cursor = screen.cursor
         x = min(cursor.x, screen.columns - 1)
@@ -462,15 +466,55 @@ class TerminalControl(UIControl):
                          show_cursor=self.focused() and not (cursor.hidden or shell.exited or offset))
 
     def mouse_handler(self, event):
+        if not self.mouse_enabled():
+            return NotImplemented
         shell = self.shell()
-        if shell and shell.send_mouse(event):
+        if shell and not shell.selecting and MouseModifier.SHIFT not in event.modifiers and shell.send_mouse(event):
             if event.event_type == MouseEventType.MOUSE_DOWN and not self.focused():
                 self.focus()
             return
-        if event.event_type == MouseEventType.MOUSE_UP:
+        if not shell or not shell.screen:
+            return NotImplemented
+        point = (event.position.y - shell.scroll_offset, event.position.x)
+        if event.button == MouseButton.LEFT and event.event_type == MouseEventType.MOUSE_DOWN:
+            self.focus()
+            shell.selection = (point, point)
+            shell.selecting = True
+        elif shell.selecting and event.event_type in (MouseEventType.MOUSE_MOVE, MouseEventType.MOUSE_UP):
+            shell.selection = (shell.selection[0], point)
+            shell.selecting = event.event_type == MouseEventType.MOUSE_MOVE
+        elif event.event_type == MouseEventType.MOUSE_UP:
             self.focus()
         elif event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
             if shell:
                 shell.scroll(event.event_type == MouseEventType.SCROLL_UP)
         else:
             return NotImplemented
+
+    @staticmethod
+    def row(screen, index):
+        if index < 0 and hasattr(screen, "history") and index >= -len(screen.history.top):
+            return screen.history.top[index]
+        return screen.buffer[index]
+
+    @staticmethod
+    def selected_columns(shell, row):
+        if not shell.selection or shell.selection[0] == shell.selection[1]:
+            return 0, 0
+        (first_row, first_column), (last_row, last_column) = sorted(shell.selection)
+        if row < first_row or row > last_row:
+            return 0, 0
+        return (first_column if row == first_row else 0,
+                last_column + 1 if row == last_row else shell.screen.columns)
+
+    def selected_text(self):
+        shell = self.shell()
+        if not shell or not shell.selection or shell.selection[0] == shell.selection[1]:
+            return ""
+        start, end = sorted(shell.selection)
+        lines = []
+        for index in range(start[0], end[0] + 1):
+            row = self.row(shell.screen, index)
+            first, last = self.selected_columns(shell, index)
+            lines.append("".join(row[x].data for x in range(first, min(last, shell.screen.columns))).rstrip())
+        return "\n".join(lines)

@@ -4,21 +4,31 @@ From the repository root, `make tty` opens the Python workspace in your
 terminal. Use `make tty OPEN=PATH` to open a directory or file, `make tty-build`
 to build the console diagnostic, and `make tty-check` to run the PTY tests.
 
-**F1 Help** opens the scrollable key guide from any pane. In Files, `?`,
-`:help`, and `:keys` open the same guide. Esc returns to where you were.
+**F1 Help** opens the scrollable key guide from any pane. In Files, `:help`
+and `:keys` open the same guide, and `?` captures a key binding. Esc returns
+to where you were.
 **Alt+P Commands** searches workspace actions from any pane. Type part of an
-action's name, choose with the arrow keys, and press Enter. **F2** opens
+action's name, choose with the arrow keys, and press Enter. **Ctrl+,** opens
 Settings. **F10**, **Ctrl+Q**, or **Quit** in the header exits Shaddai. In
 Files, `q` and `:quit` also work.
 
 - **Files.** Use the arrow keys or `h/j/k/l` to browse, Enter to open a file or
   enter a directory, Space to unfold a folder, and `/` to filter the listing.
+  Ctrl+1 selects icons and Ctrl+2 returns to the list. Ctrl+A selects visible
+  files and folders. Enter opens a multiple selection in separate tabs.
   Press `e` to open the selected file in Vim in Files. The built-in editor
   defaults to Vim keys.
-- **Focus.** Use Alt+arrows or Alt+`h/j/k/l` to move between panes, or Alt+1,
+- **Focus.** Use Alt+`h/j/k/l` to move between panes, or Alt+1,
   Alt+2, and Alt+3 to open and focus Files, Editor, and Terminal. Tab in Files
   cycles forward. Shift+Tab cycles back. Plain Tab in the shell completes
-  commands and paths.
+  commands and paths. Ctrl+Alt+1/2/3 opens Editor, Files, or Terminal as it does
+  on desktop.
+- **Tabs and editing.** Ctrl+T opens a tab, Ctrl+W closes it, and
+  Ctrl+Shift+T reopens a closed document tab. Ctrl+O opens a file into the
+  active tab. Ctrl+S saves and Ctrl+Shift+S opens Save As. In Markdown,
+  Ctrl+E switches Source and Live Preview and Ctrl+R opens or leaves Reading.
+  Markdown formatting and line movement use the desktop's CodeMirror
+  commands when the shared JavaScript dependencies are installed.
 - **Layout.** F3 toggles Files, F4 toggles Terminal, and F6 maximizes or restores
   the focused pane. A hidden shell keeps running. Alt+Shift+T opens another
   shell, and Alt+`[` and Alt+`]` switch shell tabs while Terminal has focus.
@@ -34,13 +44,20 @@ The expanded file manager shows a Ranger-style listing with a file preview and
 a Places column when the terminal is wide enough. Use
 Ctrl+Up/Down for the terminal and Ctrl+Right/Left for the file manager to step
 between hidden, split and maximized. Add Shift for smaller moves. Alt+Shift
-still works with the default bindings. Set the key combinations and step in
-rows or columns under **Settings → Keys**. These
-shortcuts depend on the outer terminal sending the modified arrow keys.
+still works with the default bindings. **Settings → Keys** uses the same
+step in pixels as desktop. Shaddai rounds it to cells. The keyboard guide
+shows the bindings, and the outer terminal supplies the actual key sequences.
 A mouse click opens a file or unfolds and selects a directory. A second click
-on the same directory or Enter enters it. Start the host's GPM service for
-mouse support on a numbered Linux console. Settings → Appearance can toggle
-mouse input and change the theme.
+on the same directory or Enter enters it. Ctrl-click toggles a selection,
+Shift-click selects a range, and right-click opens the row menu. The editor
+and shell support drag selection. A numbered console uses the host's GPM
+service. A PTY uses the outer terminal's mouse protocol. Settings → Appearance
+can toggle mouse input and change the theme.
+
+The Terminal header's **Initial** opens the shared interpreter with a typed
+command prompt. `:initial` opens it from Files. It reads `~/.initialrc` and
+Logos in `~/bin`, and runs the same pipelines as the graphical Initial.
+PDFs can open in the system viewer or show selectable text through `pdftotext`.
 
 ## Video and pixel demos
 
@@ -103,9 +120,14 @@ The package also provides the `el-shaddai` launcher.
 The prefix includes `yhwh-tty`. Use `yhwh tty [PATH]` or
 `YHWH_INTERFACE=tty yhwh open [PATH]`.
 
-Clients share ordinary directories, YHWH prefix files and executable
-[key bindings](keys.md). Keep those formats usable from a shell and from
-other languages. From a Shaddai shell, `shaddai PATH` sends the path back
+Clients share YHWH prefix files and executable [key bindings](keys.md).
+Use ordinary Bash assignments such as `yhwh_autosave=true` in `~/.bshrc` or
+`etc/profile`. To use an existing Bash startup file from every Unix client,
+set `yhwh_bashrc_file="$HOME/src/exec/etc/bashrc"` in a prefix profile.
+Shaddai-specific settings such as console fonts can still use
+`~/.config/shaddai/etc/config.toml`.
+
+From a Shaddai shell, `shaddai PATH` sends the path back
 to the current tab through `YHWH_TTY_SOCKET`. With YHWH available, `yhwh open PATH`
 uses the same route.
 

@@ -42,8 +42,9 @@ function sections(text) {
 // config output (including arbitrary commands) separate from returned values.
 function shell(code, { cwd, env }) {
   return new Promise((resolve, reject) => {
+    const { BASH_ENV, ...environment } = env;
     const child = spawn(process.env.YHWH_BASH || 'bash', ['--noprofile', '--norc', '-c', code], {
-      cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
+      cwd, env: environment, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], windowsHide: true,
     });
     let data = '', errors = '', bytes = 0, settled = false;
     const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve(value); };
@@ -117,27 +118,46 @@ async function scopedSettings(filename, directory, name, target, base, env, file
 
 async function resolveConfig(target, options = {}) {
   target = path.resolve(target);
-  const values = { ...defaults, keys_directory: 'etc/keys', bashrc_file: 'etc/bashrc', completions_directory: 'lib/bash/completions' }, origins = {}, files = [], warnings = [];
+  const values = { ...defaults }, origins = {}, files = [], warnings = [];
   if (options.terminalFontSize) values.terminal_font_size = options.terminalFontSize;
   let environment = { ...process.env, ...options.env };
+  const parseEnvironment = output => Object.fromEntries(output.split('\0').filter(Boolean).map(item => {
+    const i = item.indexOf('='); return [item.slice(0, i), item.slice(i + 1)];
+  }));
+  const home = os.homedir();
+  const homeRc = path.join(home, '.bshrc');
+  if (process.platform !== 'win32' && environment.YHWH_NO_SHELL_RC !== '1') try {
+    if (await readableRc(homeRc)) {
+      files.push(homeRc);
+      const output = await shell(`set -a\n. ${quote(homeRc)}\ncommand env -0 >&3`, { cwd: home, env: { ...environment, YHWH_CONFIG_ONLY: '1' } });
+      for (const [key, value] of Object.entries(parseEnvironment(output))) {
+        if (key.startsWith('yhwh_') && value !== environment[key]) { values[key.slice(5)] = value; origins[key.slice(5)] = home; }
+      }
+    }
+  } catch (error) { warnings.push(`${homeRc}: ${error.message}`); }
   const locations = await configLocations(target, options);
   for (const { directory, base } of locations) {
-    for (const name of options.variant === 'three' ? ['etc/profile', 'rc', 'rc.three'] : ['etc/profile', 'rc']) {
+    for (const name of ['etc/profile', 'rc']) {
       const filename = path.join(directory, name);
       try {
         if (name === 'etc/profile') {
           if (!await readableRc(filename)) continue;
           files.push(filename);
-          const output = await shell(`set -ae\n. ${quote(filename)}\nenv -0 >&3`, { cwd: base, env: { ...environment, YHWH_PREFIX: directory } });
-          const next = Object.fromEntries(output.split('\0').filter(Boolean).map(item => { const i = item.indexOf('='); return [item.slice(0, i), item.slice(i + 1)]; }));
+          const output = await shell(`set -ae\n. ${quote(filename)}\ncommand env -0 >&3`, { cwd: base, env: { ...environment, YHWH_PREFIX: directory } });
+          const next = parseEnvironment(output);
           for (const [key, value] of Object.entries(next)) if (value !== environment[key] && !['PWD', 'OLDPWD', 'SHLVL', '_', 'YHWH_PREFIX'].includes(key)) { const setting = key.replace(/^yhwh_/, ''); values[setting] = value; origins[setting] = directory; }
           environment = next;
           continue;
         }
-        const matching = await scopedSettings(filename, directory, name, target, base, environment, files, warnings);
+        const shared = await scopedSettings(filename, directory, name, target, base, environment, files, warnings);
+        const matching = options.variant === 'three'
+          ? [...shared.filter(entry => !entry.source),
+            ...await scopedSettings(path.join(directory, 'rc.three'), directory, 'rc.three', target, base, environment, files, warnings),
+            ...shared.filter(entry => entry.source)].sort((a, b) => a.scope.length - b.scope.length)
+          : shared;
         if (!matching.length) continue;
-        const output = await shell(`set -ae\n${matching.flatMap(entry => entry.source ? `. ${quote(entry.source)}` : entry.lines).join('\n')}\nenv -0 >&3`, { cwd: base, env: environment });
-        const next = Object.fromEntries(output.split('\0').filter(Boolean).map(item => { const i = item.indexOf('='); return [item.slice(0, i), item.slice(i + 1)]; }));
+        const output = await shell(`set -ae\n${matching.flatMap(entry => entry.source ? `. ${quote(entry.source)}` : entry.lines).join('\n')}\ncommand env -0 >&3`, { cwd: base, env: environment });
+        const next = parseEnvironment(output);
         const assigned = new Set(matching.flatMap(entry => entry.lines).map(line => line.match(/^\s*(?:export\s+)?([a-zA-Z_][a-zA-Z0-9_]*)=/)?.[1]).filter(Boolean));
         // Keep shell variables available for later files. Only changed variables
         // become settings, so the host's PATH, HOME, etc. remain ordinary env vars.
@@ -174,10 +194,15 @@ async function saveSettings(values, scope = path.parse(os.homedir()).root, optio
     if (/[\0\r\n]/.test(String(value))) throw new Error('Use the rc editor for multiline settings.');
     return `${key}=${quote(value)}`;
   });
-  const filename = settingsFile(directory, scope, options.variant === 'three' ? 'rc.three' : 'rc');
-  await fs.mkdir(path.dirname(filename), { recursive: true, mode: 0o700 });
-  await readableRc(filename);
-  await fs.appendFile(filename, `\n${lines.join('\n')}\n`, { mode: 0o600 });
+  for (const name of options.variant === 'three' ? ['rc', 'rc.three'] : ['rc']) {
+    const selected = options.variant === 'three' ? lines.filter(line =>
+      /^(?:spatial_effects|spatial_strength|motion)=/.test(line) === (name === 'rc.three')) : lines;
+    if (!selected.length) continue;
+    const filename = settingsFile(directory, scope, name);
+    await fs.mkdir(path.dirname(filename), { recursive: true, mode: 0o700 });
+    await readableRc(filename);
+    await fs.appendFile(filename, `\n${selected.join('\n')}\n`, { mode: 0o600 });
+  }
 }
 
 module.exports = { defaults, sections, resolveConfig, configLocations, userDirectory, saveSettings, ancestors, settingsFile, quote, within };

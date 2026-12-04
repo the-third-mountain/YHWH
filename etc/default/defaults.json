@@ -11,11 +11,15 @@
   "default_directory": "",
   "file_manager": "true",
   "terminal": "false",
+  "shell_first": "false",
   "autosave": "true",
   "pdf_open": "preview",
   "settings_fields": "theme,energy,font_size,show_hidden,bg,stylesheet,plugins",
   "ui_font_size": "16",
   "terminal_font_size": "15",
   "narrative": "false",
-  "inbox": "true"
+  "inbox": "true",
+  "keys_directory": "etc/keys",
+  "bashrc_file": "etc/bashrc",
+  "completions_directory": "lib/bash/completions"
 }

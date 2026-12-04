@@ -1,0 +1,20 @@
+{
+  "files": {
+    "show_hidden": { "label": "Hidden files", "description": "Show names beginning with a dot.", "type": "boolean" },
+    "ask_at": { "label": "Confirm bookmark changes", "description": "Ask before setting the working bookmark in Files.", "type": "boolean" },
+    "file_manager": { "label": "Show file manager at startup", "description": "Open new tabs with Files visible.", "type": "boolean" },
+    "autosave": { "label": "Autosave", "description": "Save edits after a short pause. Conflicts pause autosave for review.", "type": "boolean" },
+    "pdf_open": { "label": "Open PDFs", "description": "Choose once for all PDFs, or ask each time.", "choices": { "ask": "Ask each time", "preview": "Preview here", "external": "System app" } }
+  },
+  "terminal": {
+    "terminal": { "label": "Show terminal at startup", "description": "Open new tabs with the shell visible.", "type": "boolean" },
+    "shell_first": { "label": "Focus shell at startup", "description": "Start typing in the shell when it opens with a new tab.", "type": "boolean" }
+  },
+  "presence": {
+    "inbox": { "label": "Inbox messages", "description": "Occasional letters while you work. No popups.", "type": "boolean" },
+    "narrative": { "label": "Take a walk", "description": "An optional story through files, shell, and the world underneath.", "type": "boolean" }
+  },
+  "keys": {
+    "panel_resize_pixels": { "label": "Resize step", "description": "Pixels per keypress. Shaddai rounds the step to terminal cells.", "min": 1, "max": 500 }
+  }
+}

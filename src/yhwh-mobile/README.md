@@ -214,7 +214,7 @@ shares only workspace files and cache files; no storage-wide permission is neede
 | Offerings | Piece Offering prepares an email draft in the device’s mail app for a file in the workspace. Attach the file yourself. Burnt Offering shows the shared setup guide. Set a public Stripe Payment Link in Settings → Advanced to open checkout from Burnt Offering or Seed funding. |
 | Nietzsche Family Circus | The shared panel sits beside the top-right document controls. Native builds fetch and decode the next pairing over HTTPS in the background. The browser preview links to the original site. |
 | Desktop source-copy editing and process quit/reveal | Require desktop services/files, with explicit unavailable results or mobile equivalents |
-| Three / Shaddai / company rehearsal | Separate clients. Shaddai uses a host terminal and Python with local Unix process and filesystem access. |
+| Three / Shaddai / company rehearsal | Three uses the shared graphical renderer. Shaddai presents the shared Unix settings, bindings, and editing commands through the host terminal. Company rehearsal has its own interface. |
 
 Mobile opens at `/`, with **Settings → Files & editor → Default directory** for
 starting in a subfolder. On fresh installs `/` is the app’s external files
@@ -274,9 +274,9 @@ in `/.bshrc` at the workspace root. Enable hidden files to edit it directly.
 Shell pipelines, executable bindings, and external prefix files require a
 desktop host. The last mobile tab remains a usable blank tab.
 
-The Initial’s gesture and tile UI is shared with desktop/Three. TTY and the
-Obsidian plugin do not yet host its interpreter; their existing command interfaces
-and ordinary text editing remain. See [the Initial guide](../../doc/initial.md)
-for syntax, deliberate limits and persistence behavior.
+The Initial’s gesture and tile UI is shared with desktop/Three. Shaddai uses
+the same interpreter with a typed prompt. Obsidian uses its own command
+interface. See [the Initial guide](../../doc/initial.md) for syntax, limits,
+and persistence behavior.
 
 Mobile universes can start as ordinary app-storage directories. The provider menu describes the desktop host requirement for Lord’s Unix executables and clone fallback.

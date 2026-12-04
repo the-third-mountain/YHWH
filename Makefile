@@ -50,6 +50,9 @@ test: verify-deps
 	npm --prefix src/yhwh-obsidian run check
 	npm --prefix src/yhwh-obsidian test
 	$(MAKE) company-check
+ifeq ($(shell uname -s),Linux)
+	$(MAKE) tty-check
+endif
 test-ui: build
 	$(NODE) src/yhwh-default/test/ui.cjs
 	$(NODE) src/yhwh-default/test/keys-ui.cjs

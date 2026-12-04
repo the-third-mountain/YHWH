@@ -8,6 +8,7 @@ from time import time
 import unittest
 
 from test_workspace import LAUNCHER, REPO, WorkspaceTTY, F10
+from shaddai.services import process_confined
 from shaddai.yhwh import settings_file
 
 
@@ -85,6 +86,7 @@ class YhwhTTYTests(unittest.TestCase):
         self.assertEqual({key: item["read"] for key, item in json.loads(inbox.read_text())["letters"].items()},
                          {"covenant": True, "qohelet": True})
 
+    @unittest.skipIf(process_confined(), "Genesis host mode is unavailable in a Samuel sandbox")
     def test_dave_letter_can_arrive_during_genesis_work(self):
         defaults = REPO / "etc/default"
         library = self.data / "etc/default"
@@ -109,6 +111,7 @@ class YhwhTTYTests(unittest.TestCase):
         self.assertEqual(received["letters"]["samuel-return-shipping"]["verse"], "Genesis 15:5")
         self.assertEqual(received["last_misdelivery"], received["last"])
 
+    @unittest.skipIf(process_confined(), "Exodus host mode is unavailable in a Samuel sandbox")
     def test_mode_song_opens_the_active_youtube_link(self):
         source = REPO / "etc/default/levels.json"
         (self.data / "etc/default/levels.json").symlink_to(source)
@@ -124,11 +127,11 @@ class YhwhTTYTests(unittest.TestCase):
         put(self.work / "elsewhere/away-marker.txt", "away\n")
         tty = self.launch()
         tty.send(b":")
-        tty.shows("sh")
+        tty.shows("Command (help for keys)")
         tty.send(b"cwat prefix\r")
         tty.shows("prefix")
         tty.send(b":")
-        tty.shows("sh")
+        tty.shows("Command (help for keys)")
         tty.send(b"cd elsewhere\r")
         tty.shows("away-marker.txt")
         tty.send(b"@")
@@ -160,8 +163,9 @@ class YhwhTTYTests(unittest.TestCase):
         tty.shows("YHWH sent you a letter.")
         delivered = json.loads(inbox.read_text())
         self.assertNotIn("poke_due_at", delivered)
-        self.assertEqual(list(delivered["letters"]), ["qohelet"])
-        self.assertFalse(delivered["letters"]["qohelet"]["read"])
+        letter = "samuel-first-knock" if process_confined() else "qohelet"
+        self.assertEqual(list(delivered["letters"]), [letter])
+        self.assertFalse(delivered["letters"][letter]["read"])
 
         tty.quit()
         put(inbox, json.dumps({**delivered, "poke_due_at": time() - 1}))
@@ -245,6 +249,7 @@ class YhwhTTYTests(unittest.TestCase):
         self.command(tty, "Close document tab")
         tty.shows("outside.txt")
 
+    @unittest.skipIf(process_confined(), "Edition selection is unavailable in a Samuel sandbox")
     def test_level_preview_can_be_unlocked_and_relocked_across_restarts(self):
         source = REPO / "etc/default/levels.json"
         put(self.data / "etc/default/levels.json", source.read_text())
@@ -375,14 +380,14 @@ class YhwhTTYTests(unittest.TestCase):
         self.command(tty, "Settings")
         tty.shows("Files and editor")
         tty.send(b"Files and editor\r")
-        tty.shows("Show hidden files")
-        tty.send(b"Show hidden files\r")
-        tty.shows("Show hidden files")
+        tty.shows("Hidden files")
+        tty.send(b"Hidden files\r")
+        tty.shows("Hidden files")
         tty.send(b"\x15true\r")
         tty.shows("Apply settings to")
         tty.send(os.fsencode(self.work) + b"\r")
         tty.shows(note.name)
-        self.assertIn("\nshow_hidden=true\n", settings_file(self.user, self.work).read_text())
+        self.assertIn("\nshow_hidden='true'\n", settings_file(self.user, self.work).read_text())
         self.assertEqual((self.user / "rc").read_text(), '/\n    show_hidden=false\n')
         self.command(tty, "Conversation")
         tty.shows("Write to YHWH")
@@ -390,7 +395,8 @@ class YhwhTTYTests(unittest.TestCase):
         tty.shows("Message")
         tty.send(b"Hello Abe\r")
         tty.shows("Reply received")
-        self.assertIn("\nHello Abe\n", (self.user / "bin/ha").read_text())
+        if not process_confined():
+            self.assertIn("\nHello Abe\n", (self.user / "bin/ha").read_text())
         self.command(tty, "Conversation")
         tty.send(b"Read conversation\r")
         tty.shows("Reply for work")

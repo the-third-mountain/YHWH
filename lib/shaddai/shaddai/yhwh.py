@@ -11,6 +11,8 @@ from stat import S_ISREG
 import subprocess
 from tempfile import TemporaryFile
 
+from .common import DEFAULTS, VALUES, call, runtime
+
 
 def config_home():
     return Path(os.environ.get("YHWH_CONFIG_HOME") or
@@ -156,6 +158,23 @@ class Prefixes:
     def __init__(self, path, *, global_only=False):
         self.user = user_prefix()
         config = config_home()
+        self.bridge = runtime()
+        self.dispatch = None
+        self.files, self.warnings = [], []
+        if self.bridge:
+            try:
+                result = call(self.bridge, "config", path, *(["--global"] if global_only else ()))
+                self.locations = [(Path(item["directory"]), Path(item["base"])) for item in result["locations"]]
+                self.target, self.values, self.environment = path, result["values"], result["environment"]
+                self.files = list(map(Path, result["files"]))
+                self.warnings = result["warnings"]
+                self.bindings = {item["combo"]: KeyFile.from_json(item) for item in result["keys"]}
+                self.dispatch = {pane: [KeyFile.from_json(item) for item in bindings]
+                                 for pane, bindings in result["dispatch"].items()}
+                return
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                self.warnings.append(f"YHWH workspace service: {error}")
+                self.bridge = None
         system = Path(os.environ.get("YHWH_SYSTEM_CONFIG") or "/etc/yhwh").absolute()
         self.locations = [(prefix, prefix) for prefix in dict.fromkeys((system, config, self.user))]
         if not global_only:
@@ -168,8 +187,19 @@ class Prefixes:
                     self.locations.append((parent / ".yhwh", parent))
         self.target = path
         self.environment = dict(os.environ)
-        self.values = {}
-        self.files, self.warnings = [], []
+        self.values = VALUES.copy()
+        home = Path.home() / ".bshrc"
+        try:
+            if os.environ.get("YHWH_NO_SHELL_RC") != "1" and trusted_file(home):
+                self.files.append(home)
+                output = shell_output(f"set -a\n. {quote(str(home))}\ncommand env -0 >&__OUTPUT__", home.parent,
+                                      {**self.environment, "YHWH_CONFIG_ONLY": "1"})
+                for item in output:
+                    key, _, value = item.partition("=")
+                    if key.startswith("yhwh_") and value != self.environment.get(key):
+                        self.values[assignment_name(key)] = value
+        except (OSError, ValueError) as error:
+            self.warnings.append(f"{home}: {error}")
         for prefix, base in self.locations:
             self.read(prefix / "etc/profile", base, profile=True)
             self.read(prefix / "rc", base)
@@ -179,30 +209,35 @@ class Prefixes:
 
     @property
     def active(self):
-        return bool(self.files or self.values or any(prefix.is_dir() for prefix, _ in self.locations))
+        return (any(path.name != ".bshrc" for path in self.files)
+                or any(VALUES.get(key) != value for key, value in self.values.items())
+                or any(prefix.is_dir() for prefix, _ in self.locations))
 
     def interactive(self):
-        lines = []
+        lines, seen = [], set()
         for prefix, _ in self.locations:
             profile = prefix / "etc/profile"
             bashrc = prefix / self.values.get("bashrc_file", "etc/bashrc")
             completions = prefix / self.values.get("completions_directory", "lib/bash/completions")
             for path in (profile, bashrc, *sorted(completions.glob("*"))):
                 try:
-                    if trusted_file(path):
+                    if path not in seen and trusted_file(path):
+                        seen.add(path)
                         lines.extend([f"export YHWH_PREFIX={quote(str(prefix))}", f". {quote(str(path))}"])
                 except OSError as error:
                     self.warnings.append(str(error))
         return lines
 
     def keys(self):
+        if self.dispatch is not None:
+            return self.bindings
         directory = self.values.get("keys_directory", "etc/keys")
         effective = {}
-        for prefix, _ in self.locations:
+        for folder, prefix in [(DEFAULTS / "keys", DEFAULTS), *((prefix / directory, prefix) for prefix, _ in self.locations)]:
             layer = {}
-            for binding in key_files(prefix / directory, prefix):
+            for binding in key_files(folder, prefix):
                 previous = layer.get(binding.name)
-                if previous is None or binding.priority > previous.priority:
+                if previous is None or binding.priority >= previous.priority:
                     layer[binding.name] = binding
             effective.update(layer)
         home = Path.home() / ".bshrc"
@@ -212,6 +247,11 @@ class Prefixes:
         except (OSError, ValueError) as error:
             self.warnings.append(f"{home}: {error}")
         return effective
+
+    def save(self, scope, key, value):
+        if self.bridge:
+            return call(self.bridge, "settings:save", scope, key, value)
+        return save_setting(scope, key, value)
 
     def read(self, filename, base, profile=False):
         try:
@@ -271,6 +311,16 @@ class KeyFile:
     kind: str
     command: str = ""
     when: str = ""
+    action: str = ""
+    files_action: str = ""
+
+    @classmethod
+    def from_json(cls, item):
+        return cls(item["combo"], Path(item.get("filename") or "."), Path(item.get("prefix") or "."),
+                   0, item["kind"], item.get("command", ""), item.get("when", ""), item.get("action", ""))
+
+    def command_for(self, context):
+        return self.action or (self.files_action if context == "files" else "") or (self.command if self.kind == "command" else "")
 
 
 def key_files(folder, prefix, relative=Path(), ancestors=frozenset()):
@@ -304,13 +354,14 @@ def key_files(folder, prefix, relative=Path(), ancestors=frozenset()):
             elif info.st_size == 0:
                 yield KeyFile(name, path, prefix, 0 if ext else 2, "disabled")
             elif path.suffix == ".js" and info.st_size <= 1024 * 1024:
-                # The binding editor's literal api.run form is a command reference.
-                # General JavaScript modules belong to their host.
                 source = path.read_text().splitlines()
                 command = re.fullmatch(r"// command: ([a-z0-9-]+)", source[0]) if source else None
                 when = re.fullmatch(r"// when: (files|terminal|editor)", source[1]) if len(source) > 1 else None
                 if command and source[2 if when else 1:] == [f"export default api => api.run('{command[1]}');"]:
                     yield KeyFile(name, path, prefix, 0, "command", command[1], when[1] if when else "")
+                elif command and len(source) == 2 and (dispatch := re.fullmatch(
+                        rf"export default api => api\.run\(api\.keyContext === 'files' \? '([a-z0-9-]+)' : '{command[1]}'\);", source[1])):
+                    yield KeyFile(name, path, prefix, 0, "command", command[1], files_action=dispatch[1])
                 else:
                     yield KeyFile(name, path, prefix, 0, "module")
         except (OSError, ValueError):

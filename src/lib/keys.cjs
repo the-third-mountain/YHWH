@@ -54,19 +54,15 @@ async function seed(prefix, keysDirectory = 'etc/keys') {
   catch (error) { if (error.code !== 'EEXIST') throw error; }
   try { await fs.mkdir(destination, { recursive: true }); }
   catch { return; }
-  // Missing defaults are copied with exclusive creation; custom files are never overwritten.
-  // The shipped tree also remains the lowest-priority layer; an empty file masks it.
-  for (const item of await scan(defaults)) {
-    const relative = path.relative(defaults, item.filename), target = path.join(destination, relative);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    try { await fs.copyFile(item.filename, target, require('node:fs').constants.COPYFILE_EXCL); }
-    catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      const legacy = retiredDefaults[relative.split(path.sep).join('/')];
-      if (!legacy) continue;
-      const stat = await fs.lstat(target);
-      if (stat.isFile() && !(stat.mode & 0o111) && await fs.readFile(target, 'utf8') === legacy) await fs.copyFile(item.filename, target);
-    }
+  // Existing unmodified retired bindings still get their compatibility update.
+  // New profiles inherit defaults directly so upgrades need no copying.
+  for (const [relative, legacy] of Object.entries(retiredDefaults)) {
+    const target = path.join(destination, relative);
+    const stat = await fs.lstat(target).catch(error => {
+      if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error;
+    });
+    if (stat?.isFile() && !(stat.mode & 0o111) && await fs.readFile(target, 'utf8') === legacy)
+      await fs.copyFile(path.join(defaults, relative), target);
   }
 }
 async function load(config) {

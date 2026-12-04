@@ -8,9 +8,11 @@ import stat
 import subprocess
 
 from prompt_toolkit.data_structures import Point
+from prompt_toolkit.application import get_app
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout.controls import FormattedTextControl
-from prompt_toolkit.mouse_events import MouseEventType
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType, MouseModifier
+from prompt_toolkit.utils import get_cwidth
 
 from .files import Document, FileTree, copy_path, move_path
 from .media import MEDIA_SUFFIXES, media_kind
@@ -22,7 +24,8 @@ def label(text):
 
 def clickable(action):
     def handle(event):
-        if event.event_type == MouseEventType.MOUSE_UP:
+        if (get_app().current_buffer.name != "shaddai-prompt" and event.event_type == MouseEventType.MOUSE_UP
+                and event.button in {MouseButton.LEFT, MouseButton.NONE}):
             action()
         else:
             return NotImplemented
@@ -40,9 +43,10 @@ class Browser:
         self.clipboard = None
         self.last_click = None
         self.preview_cache = None
+        self.columns = 1
         self.control = FormattedTextControl(
             self.rows, focusable=True, show_cursor=False, key_bindings=self.keys(),
-            get_cursor_position=lambda: Point(0, self.tree.selected),
+            get_cursor_position=self.cursor,
         )
 
     @property
@@ -52,6 +56,18 @@ class Browser:
     @property
     def selected(self):
         return self.tree.current[0] if self.tree.current else None
+
+    def selection(self):
+        return [path for path, _, _ in self.tree.rows if path in self.tree.chosen] or ([self.selected] if self.selected else [])
+
+    def select_all(self):
+        self.tree.chosen = {path for path, _, _ in self.tree.rows if path is not None}
+        self.last_click = None
+        self.workspace.message = f"{len(self.tree.chosen)} selected"
+
+    def set_view(self, view):
+        self.tree.view = view
+        self.workspace.message = "Icon view" if view == "icons" else "List view"
 
     def physical(self, path):
         return self.tree.physical(path)
@@ -107,6 +123,7 @@ class Browser:
         previous = self.cwd
         self.tree.root = directory
         self.tree.expanded.clear()
+        self.tree.chosen.clear()
         self.tree.rows.clear()
         self.tree.query = ""
         self.last_click = None
@@ -144,11 +161,15 @@ class Browser:
         self.workspace.ask("Filter files", update, self.tree.query, on_change=update)
 
     def toggle_hidden(self):
-        self.tree.hidden = not self.tree.hidden
-        self.refresh()
+        self.workspace.config.yhwh.save(self.cwd, "show_hidden", str(not self.tree.hidden).lower())
+        self.workspace.refresh()
 
     def open(self):
         self.last_click = None
+        if len(self.tree.chosen) > 1:
+            for path in self.selection():
+                self.workspace.open_selected_tab(path)
+            return
         if self.tree.current:
             path, _, directory = self.tree.current
             if directory:
@@ -170,15 +191,40 @@ class Browser:
         else:
             self.navigate(self.cwd.parent)
 
-    def select(self, index):
+    def select(self, index, *, extend=False):
         self.last_click = None
+        if not extend:
+            self.tree.chosen.clear()
         self.tree.selected = max(0, min(index, len(self.tree.rows) - 1))
 
-    def click(self, index):
+    def click(self, index, event):
+        if self.workspace.answer_action is not None:
+            return NotImplemented
+        if event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
+            self.select(self.tree.selected + (-3 if event.event_type == MouseEventType.SCROLL_UP else 3))
+            return
+        if event.event_type != MouseEventType.MOUSE_UP:
+            return NotImplemented
         previous = self.last_click
+        first = self.tree.selected
         self.workspace.focus("files")
-        self.select(index)
+        self.select(index, extend=bool(event.modifiers))
         if not self.tree.current:
+            return
+        if event.button == MouseButton.RIGHT:
+            self.menu()
+            return
+        if event.button == MouseButton.MIDDLE and self.selected:
+            self.workspace.open_selected_tab(self.selected)
+            return
+        if MouseModifier.CONTROL in event.modifiers and self.selected:
+            self.tree.chosen.symmetric_difference_update({self.selected})
+            return
+        if MouseModifier.SHIFT in event.modifiers:
+            low, high = sorted((first, self.tree.selected))
+            self.tree.chosen = {path for path, _, _ in self.tree.rows[low:high + 1] if path is not None}
+            return
+        if event.modifiers:
             return
         key = (self.cwd, self.selected)
         if not self.tree.current[2] or previous == key:
@@ -188,13 +234,36 @@ class Browser:
                 self.expand()
             self.last_click = key
 
+    def menu(self):
+        if self.selected is None:
+            return
+        path = self.selected
+        choices = {"Open": self.open, "Open in a new tab": partial(self.workspace.open_selected_tab, path),
+                   "Rename or move": self.rename, "Copy": partial(self.copy, cut=False),
+                   "Cut": partial(self.copy, cut=True), "Paste": self.paste, "Move to Trash": self.trash}
+        if self.physical(path).is_dir():
+            choices["Set @ to this folder"] = partial(self.workspace.set_anchor, path)
+            choices["Open as /"] = partial(self.workspace.chroot_universe, target=path)
+        self.workspace.pick(label(path.name), choices)
+
+    def grid(self):
+        width = self.workspace.file_width()
+        self.columns = max(1, width // 19) if self.tree.view == "icons" else 1
+        return self.columns, max(1, width // self.columns)
+
+    def cursor(self):
+        columns, cell = self.grid()
+        row, column = divmod(self.tree.selected, columns)
+        return Point(column * cell, row)
+
     def rows(self):
         fragments = []
+        columns, cell = self.grid()
         expanded, collapsed = ("-", "+") if os.environ.get("TERM") == "linux" else ("▾", "▸")
         for index, (path, depth, directory) in enumerate(self.tree.rows):
-            if index:
+            if index and index % columns == 0:
                 fragments.append(("", "\n"))
-            style = "class:selected" if index == self.tree.selected else ""
+            style = "class:selected" if index == self.tree.selected or path in self.tree.chosen else ""
             if not style and directory:
                 style = "class:folder"
             elif not style and path and path.suffix.lower() in MEDIA_SUFFIXES:
@@ -205,8 +274,17 @@ class Browser:
                 marker = (expanded if path in self.tree.expanded else collapsed) if directory else " "
                 name = label(path.name) + ("@" if self.physical(path).is_symlink() else "")
                 detail = "/" if directory else ""
-            fragments.append((style, f" {'  ' * depth}{marker} {name}{detail} ",
-                              clickable(partial(self.click, index))))
+            if self.tree.view == "icons":
+                glyph = ("D" if directory else "F") if os.environ.get("TERM") == "linux" else ("▣" if directory else "▪")
+                text = f" {glyph} {name}{detail}"
+                if get_cwidth(text) > cell:
+                    while get_cwidth(text) >= cell:
+                        text = text[:-1]
+                    text += "…"
+                text += " " * (cell - get_cwidth(text))
+            else:
+                text = f" {'  ' * depth}{marker} {name}{detail} "
+            fragments.append((style, text, partial(self.click, index)))
         if len(self.tree.rows) == 1:
             fragments.append(("class:muted", "\n  No matches" if self.tree.query else "\n  Empty folder"))
         return fragments
@@ -251,10 +329,12 @@ class Browser:
 
     def shortcuts(self):
         return (
-            ("up k", "Move selection up", lambda: self.select(self.tree.selected - 1)),
-            ("down j", "Move selection down", lambda: self.select(self.tree.selected + 1)),
-            ("right l enter", "Open file or enter folder", self.open),
-            ("left h", "Fold folder or go to parent", self.left),
+            ("up k", "Move selection up", lambda: self.select(self.tree.selected - self.columns)),
+            ("down j", "Move selection down", lambda: self.select(self.tree.selected + self.columns)),
+            ("right", "Move right or unfold folder", self.right),
+            ("l enter", "Open file or enter folder", self.open),
+            ("left", "Move left or fold folder", self.left_arrow),
+            ("h", "Fold folder or go to parent", self.left),
             ("backspace", "Go to parent folder", lambda: self.navigate(self.cwd.parent)),
             ("space", "Expand or fold selected folder", self.expand),
             ("/", "Filter this folder", self.filter),
@@ -277,6 +357,18 @@ class Browser:
             ("@", "Go to this tab's @ directory", lambda: self.navigate(self.workspace.tab.anchor)),
             ("q", "Quit Shaddai", self.workspace.quit),
         )
+
+    def right(self):
+        if self.tree.view == "icons":
+            self.select(self.tree.selected + 1)
+        elif self.selected not in self.tree.expanded:
+            self.expand()
+
+    def left_arrow(self):
+        if self.tree.view == "icons":
+            self.select(self.tree.selected - 1)
+        else:
+            self.left()
 
     def destination(self, name, directory):
         if name in ("", ".", "..") or Path(name).name != name:
@@ -310,29 +402,36 @@ class Browser:
             self.workspace.ask("Rename", rename_to, source.name)
 
     def copy(self, *, cut):
-        if source := self.selected:
-            self.clipboard = self.physical(source), cut
-            self.workspace.message = f"{'Cut' if cut else 'Copied'} {label(source.name)}"
+        if sources := self.selection():
+            self.clipboard = [self.physical(source) for source in sources], cut
+            item = label(sources[0].name) if len(sources) == 1 else f"{len(sources)} items"
+            self.workspace.message = f"{'Cut' if cut else 'Copied'} {item}"
 
     def paste(self):
         if self.clipboard is None:
             self.workspace.message = "Copy or cut a file first"
             return
-        source, cut = self.clipboard
-        try:
-            logical = self.destination(source.name, self.cwd)
-            target = self.write_path(logical)
-            if source.is_dir() and not source.is_symlink() and target.resolve().is_relative_to(source.resolve()):
-                raise ValueError("Choose a destination outside the source folder")
-            if cut:
-                self.move(source, target, logical)
-                self.clipboard = None
-            else:
-                copy_path(source, target)
-                self.refresh()
-                self.tree.reveal(logical)
-        except (OSError, ValueError) as error:
-            self.workspace.message = label(error)
+        sources, cut = self.clipboard
+        failed, pending = [], []
+        for source in sources:
+            try:
+                logical = self.destination(source.name, self.cwd)
+                target = self.write_path(logical)
+                if source.is_dir() and not source.is_symlink() and target.resolve().is_relative_to(source.resolve()):
+                    raise ValueError("Choose a destination outside the source folder")
+                if cut:
+                    self.move(source, target, logical)
+                else:
+                    copy_path(source, target)
+                    self.refresh()
+                    self.tree.reveal(logical)
+            except (OSError, ValueError) as error:
+                pending.append(source)
+                failed.append(label(error))
+        if cut:
+            self.clipboard = (pending, cut) if pending else None
+        if failed:
+            self.workspace.message = ", ".join(failed)
 
     def move(self, source, target, logical):
         physical = None if source.is_symlink() else source.resolve()

@@ -9,8 +9,8 @@ import tempfile
 import tomllib
 
 from .yhwh import Library, Prefixes
+from .common import DEFAULTS
 
-DEFAULTS = Path(__file__).parent / "defaults"
 EDITOR_MODES = ("auto", "vim", "emacs", "nano")
 
 
@@ -75,8 +75,7 @@ class Config:
         paths = [DEFAULTS / "config.toml", *dict.fromkeys(p.absolute() / "etc/config.toml" for p in candidates)]
         defaults = tomllib.loads(paths[0].read_text(encoding="utf-8"))
         data = {section: values.copy() for section, values in defaults.items()}
-        if yhwh.active or (library.mount and cwd.is_relative_to(library.mount.parent)):
-            self.shared_settings(data, yhwh.values)
+        self.shared_settings(data, yhwh.values)
         for path in paths[1:]:
             if not path.is_file():
                 continue
@@ -142,7 +141,7 @@ class Config:
     def preferred_editor(self):
         mode = self.data["editor"]["mode"]
         if mode == "auto":
-            return editor_from_environment(os.environ.get("EDITOR", "")) or "vim"
+            return editor_from_environment(self.yhwh.environment.get("EDITOR", "")) or "vim"
         return mode
 
     @property

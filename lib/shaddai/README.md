@@ -35,7 +35,12 @@ running GPM service provides mouse input. If FbTerm and a framebuffer are
 available, `shaddai --smooth --font-size 18` uses antialiased fonts.
 
 Bash reads `~/.bashrc`, `~/.bshrc`, and YHWH profiles. The terminal and Files
-follow each other's working directory. Shaddai-specific settings live in
+follow each other's working directory. The full YHWH prefix shares scoped
+settings, `etc/keys`, and `# yhwh-key` directives with Electron, Three, and
+Sinammon. `make deps` from the repository root supplies the JavaScript
+dependencies for shared editing commands and the Initial. The standalone
+Python package includes the shipped keys and uses Python for its terminal
+editor and shell configuration. Shaddai-specific settings live in
 `~/.config/shaddai/etc/config.toml` by default. Use **Configuration paths** in
 Settings to see which paths the workspace reads.
 

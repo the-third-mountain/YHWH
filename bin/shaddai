@@ -8,4 +8,5 @@ if [ -x "$lib/.venv/bin/python" ]; then
 fi
 export PATH="$root/bin:$PATH"
 export PYTHONPATH="$lib${PYTHONPATH:+:$PYTHONPATH}"
+export YHWH_RUNTIME_ROOT="$root"
 exec "${SHADDAI_PYTHON:-$python}" -B -P -m shaddai "$@"

@@ -90,6 +90,8 @@ __yhwh_reload() {
             elif [ -z "${BASH_VERSION:-}" ]; then mode=--sh
             fi
             eval "$("${YHWH_NODE:-node}" "$YHWH_PREFIX_SHELL" "$mode")"
+        elif [ -r "${YHWH_SHADDAI_PROFILE:-}" ]; then
+            . "$YHWH_SHADDAI_PROFILE"
         fi
         . "${YHWH_SHELL_LIB%/*}/path"
     fi

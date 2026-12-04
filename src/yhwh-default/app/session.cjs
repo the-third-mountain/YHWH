@@ -98,6 +98,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       const scopes = ancestors(path.resolve(target));
       const tracked = locations.flatMap(({ directory }) => [directory, ...['etc/profile', ruleFile, ...variants].map(name => path.join(directory, name)),
         ...scopes.flatMap(scope => variants.map(name => settingsFile(directory, scope, name)))]);
+      tracked.push(path.join(os.homedir(), '.bshrc'));
       tracked.push(...[values.stylesheet, values.bg].filter(Boolean));
       return (await Promise.all(tracked.map(async filename => { try { const stat = await fs.stat(filename); return `${filename}:${stat.mtimeMs}:${stat.size}:${stat.mode}`; } catch { return filename; } }))).join('|');
     }

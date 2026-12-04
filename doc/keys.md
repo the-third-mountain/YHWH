@@ -3,9 +3,9 @@
 The desktop, Three and Shaddai clients read bindings from ordinary prefix directories.
 The default shell prefix is `~/.yhwh`. The existing app configuration lives in
 `${XDG_CONFIG_HOME:-~/.config}/yhwh`; `YHWH_CONFIG_HOME` can select another location.
-On first launch the graphical clients copy shipped bindings into the app configuration’s
-`etc/keys` directory without replacing custom files. Unmodified copies of the retired terminal-tab defaults are upgraded to the current app-tab/toggle bindings; masks, custom modules, executables and symlinks remain untouched. The installed defaults
-also remain the lowest layer, so an empty override disables a default.
+The app inherits its shipped bindings directly. An empty file in the user's `etc/keys`
+disables an inherited binding. Existing custom files retain priority. Unmodified copies
+of the retired terminal-tab defaults still upgrade to the current app-tab bindings.
 
 The layers, from least to most specific, are:
 
@@ -25,10 +25,13 @@ Profile changes are included in that reload. Shells source their prefix startup
 files when they start and can source additional files through a directory hook.
 The shell environment retains its ordinary lifetime when leaving a directory.
 
-Shaddai supplies its own terminal defaults and reads the same system, user
-and ancestor overrides. Executable bindings receive tab-separated context on
-stdin plus `YHWH_KEY`, `YHWH_TAB`, and `YHWH_PREFIX`. Shaddai understands the binding editor's
-simple `api.run('command')` files for actions available in the terminal.
+Shaddai uses the same shipped bindings, overrides, and pane-specific actions.
+Its extra console shortcuts live in `etc/shaddai/config.toml`. Executable bindings
+receive the same tab-separated context. The terminal runs portable `api.run('command')`
+modules, including the Files alternatives on Ctrl+1 and Ctrl+2. A shortcut involving
+modifiers depends on the outer terminal sending a distinct sequence. For example,
+classic terminals send the same byte for Ctrl+I and Tab. CSI-u or modifyOtherKeys can
+send those chords distinctly.
 
 ## Names and behavior
 
@@ -146,8 +149,11 @@ files and this reusable conversion are the configuration.
 ## Prefix shell configuration
 
 Every prefix can contain `etc/profile`, a normal Bash source file. It runs
-before the legacy scoped `rc` (and `rc.three` in Three). Existing `rc` files
-continue to work. Profile variables can configure the relative layout:
+before the scoped `rc` and Three's visual settings. In `~/.bshrc`, `yhwh_`
+assignments set initial app values, and `# yhwh-key` directives bind actions.
+The app reads assignments in a noninteractive Bash with `YHWH_CONFIG_ONLY=1`.
+Prefix and directory settings can refine those defaults. Profile variables can
+configure the layout.
 
 ```sh
 export yhwh_keys_directory=etc/keys

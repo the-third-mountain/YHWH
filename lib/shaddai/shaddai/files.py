@@ -137,6 +137,8 @@ class FileTree:
     errors: list[str] = field(default_factory=list)
     query: str = ""
     world: object = None
+    chosen: set[Path] = field(default_factory=set)
+    view: str = "list"
 
     @property
     def current(self):
@@ -178,6 +180,7 @@ class FileTree:
                     visit(path, depth + 1)
 
         visit(self.root, 0)
+        self.chosen.intersection_update(path for path, _, _ in self.rows)
         if selected is None:
             self.selected = 1  # Prefer the first actual entry in a newly opened directory.
         else:

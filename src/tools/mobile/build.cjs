@@ -10,7 +10,7 @@ async function build(directory) {
   const names = (await fs.readdir(menu, { withFileTypes: true })).filter(entry => entry.isFile() && entry.name.endsWith('.txt') && !entry.name.startsWith('.')).map(entry => entry.name);
   const actions = await Promise.all(names.map(async name => [name, await fs.readFile(path.join(menu, name), 'utf8')]));
   const result = await esbuild.build({ absWorkingDir: root, define: {
-    YHWH_BUILTIN_KEYS: JSON.stringify(keys.map(({ filename, source, ...binding }) => binding)),
+    YHWH_BUILTIN_KEYS: JSON.stringify(keys.map(({ filename, ...binding }) => binding)),
     YHWH_BUILTIN_FOLDER_ACTIONS: JSON.stringify(Object.fromEntries(actions)),
   }, entryPoints: { mobile: 'src/yhwh-mobile/src/entry.js' }, bundle: true, splitting: true,
     format: 'esm', outdir: ui, write: false, sourcemap: true, target: ['chrome110', 'safari16'], metafile: true, loader: { '.md': 'text', '.png': 'file', '.jpg': 'file', '.ttf': 'file' } });

@@ -11,6 +11,7 @@ const { resolveConfig, configLocations, userDirectory, saveSettings, ancestors, 
 const keys = require('../../lib/keys.cjs');
 const { freeEnergy, levelAt } = require('../../lib/levels.cjs');
 const { mail } = require('./mail.cjs');
+const { pieceOfferingDraft } = require('../../lib/mail-message.cjs');
 const { chat, guestChat } = require('./chat.cjs');
 const { isSamuelRuntime } = require('../../lib/runtime-mode.cjs');
 const { publish } = require('../../lib/prompt-cli.cjs');
@@ -706,8 +707,7 @@ module.exports = function createSession(platform, { profile, interfaceName, medi
       if (!filename) return null;
       // A mailto cannot attach files portably. State that explicitly; never claim
       // that choosing a file uploaded or emailed its contents.
-      const body = ui("i-d-like-to-share-as-a-piece-offering-attach-the", path.basename(filename));
-      await shell.openExternal(`mailto:yhwh@thedynamiclinker.com?subject=${encodeURIComponent(ui("piece-offering"))}&body=${encodeURIComponent(body)}`);
+      await shell.openExternal(pieceOfferingDraft(path.basename(filename)));
       return filename;
     });
     handle('window:close', () => { quitting = true; platform.close(); });

@@ -1,3 +1,4 @@
+const offeringText = require('./text.cjs').text(require('../../etc/default/text-main.json'));
 const yhwhAddress = 'root@thedynamiclinker.com';
 
 function address(value) {
@@ -19,4 +20,12 @@ function draft({ to, subject, body }) {
   return `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-module.exports = { address, message, draft, yhwhAddress };
+function pieceOfferingDraft(name) {
+  return draft({
+    to: 'yhwh@thedynamiclinker.com',
+    subject: offeringText('piece-offering'),
+    body: offeringText('i-d-like-to-share-as-a-piece-offering-attach-the', name),
+  });
+}
+
+module.exports = { address, message, draft, pieceOfferingDraft, yhwhAddress };

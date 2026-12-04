@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const files = require('../../lib/files.cjs');
+const { parseBooks } = require('../../lib/world-books.cjs');
 const mount = path.resolve(__dirname, '../../../mnt');
 const shared = path.join(mount, 'we');
 const names = new Map([['root', 'roots'], ['yhwh', 'sinai']]);
@@ -58,9 +59,6 @@ async function books(name) {
   if (!['sinai', 'horeb'].includes(name)) throw new Error('Unknown library.');
   const filename = path.join(mount, name === 'sinai' ? 'sinai/mnt/sinai/README.md' : 'roots/mnt/horeb/READWE.md');
   const source = await fs.readFile(filename, 'utf8');
-  return { filename, items: source.split('\n').flatMap(line => {
-    const match = line.match(/^\d+\.\s+(?:\[([^\]]+)\]\((https?:\/\/[^)]+)\)|(.+))$/);
-    return match ? [{ title: match[1] || match[3], url: match[2] || null }] : [];
-  }) };
+  return { filename, items: parseBooks(source) };
 }
 module.exports = { enter, conversation, directory, physical, list, books };

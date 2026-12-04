@@ -150,6 +150,17 @@ module.exports=async function initialUI(page,artifacts) {
   await page.screenshot({path:path.join(artifacts,'initial-file-manager.png')});
   await page.evaluate(()=>window.YHWH.initial.run('chroot initial-live-test'));
   assert.equal(await page.evaluate(()=>window.YHWH.active().worldRoot),'/initial-live-test');
+  await page.evaluate(()=>window.yhwh.call('file:create', '/initial-live-test/not-a-logo.md'));
+  await page.locator('#mobile-nav [data-command=logos]').tap();
+  const logos = page.locator('#dialog .logos');
+  await logos.getByRole('button', { name: '~/bin Sort of' }).tap();
+  await logos.getByRole('button', { name: 'tutorial-grid', exact: true }).waitFor();
+  assert.equal(await logos.getByRole('button', { name: 'not-a-logo.md', exact: true }).count(), 0);
+  await logos.getByRole('button', { name: 'tutorial-grid', exact: true }).tap();
+  assert.equal(await logos.getByRole('textbox', { name: 'Shell command' }).inputValue(), "'~/bin/tutorial-grid'");
+  await logos.getByRole('button', { name: 'Run', exact: true }).tap();
+  await logos.locator('.logos-output', { hasText: 'Logos Demos' }).waitFor();
+  await page.locator('#dialog [data-close]').tap();
   await page.evaluate(()=>window.YHWH.navigate('/'));
   assert.equal(await page.evaluate(()=>window.YHWH.active().cwd),'/initial-live-test');
   await page.evaluate(()=>window.YHWH.initial.run('chroot --leave'));

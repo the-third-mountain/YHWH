@@ -1,4 +1,4 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { AppLauncher } from '@capacitor/app-launcher';
@@ -9,12 +9,16 @@ import { createVerseLibrary } from '../../lib/verse-library.cjs';
 import { ORIGIN, parsePair, withCartoon } from '../../lib/circus.cjs';
 import defaults from '../../../etc/default/defaults.json';
 import words from '../../../etc/default/words.json';
+import fanMail from '../../../etc/default/fan-mail.json';
+import sinaiBooks from '../../../mnt/sinai/mnt/sinai/README.md';
+import horebBooks from '../../../mnt/roots/mnt/horeb/READWE.md';
 import { createStorage } from './storage.mjs';
 import { createMobileBridge, HOME, normalize } from './bridge.mjs';
 import { installMobile, pickPath } from './mobile.js';
 import './mobile.css';
 
 const storage = createStorage(Capacitor.getPlatform());
+const workspaceViewer = registerPlugin('WorkspaceViewer');
 await storage.init();
 const verses = createVerseLibrary({
   loadData: async () => { const response = await fetch('./verses.json'); if (!response.ok) throw new Error('The bundled verse library could not load.'); return response.json(); },
@@ -34,6 +38,7 @@ async function circus() {
 }
 window.yhwh = createMobileBridge({
   platform: Capacitor.getPlatform(), storage, defaults, words, verses,
+  fanMail, bookLists: { sinai: sinaiBooks, horeb: horebBooks },
   circus: Capacitor.isNativePlatform() ? circus : undefined,
   builtinPlugins: [{ directory: 'hello-world', source: await (await fetch('./hello-world.js')).text() }],
   clipboard: string => Clipboard.write({ string }),
@@ -42,9 +47,12 @@ window.yhwh = createMobileBridge({
     if (url.startsWith('mailto:')) { const result = await AppLauncher.openUrl({ url }); if (!result.completed) throw new Error('No mail app could open this link.'); }
     else await Browser.open({ url });
   },
-  share: async path => {
-    if (Capacitor.isNativePlatform()) await Share.share({ title: path.split('/').at(-1), files: [await storage.uri(path)] });
-    else {
+  share: async (path, { shareOnly = false } = {}) => {
+    if (Capacitor.isNativePlatform()) {
+      const uri = await storage.uri(path);
+      if (Capacitor.getPlatform() === 'android' && !shareOnly && (await workspaceViewer.open({ uri })).opened) return;
+      await Share.share({ title: path.split('/').at(-1), files: [uri] });
+    } else {
       const url = URL.createObjectURL(new Blob([await storage.read(path)]));
       const anchor = document.createElement('a'); anchor.href = url; anchor.download = path.split('/').at(-1); anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     }

@@ -13,6 +13,10 @@ Mobile documents remain ordinary files, autosave defaults on with explicit Save/
 changes pause saving for review, and trash remains recoverable. Mobile uses app-owned
 storage and platform import/share interfaces. It must not assume that a phone
 has the desktop filesystem, shell, agent executable or Bash configuration.
+On Android, opening a saved document externally gives a system viewer
+read access to that file. If Android has no viewer, YHWH opens the share
+sheet. The explicit Export or share action always opens the share sheet.
+iOS uses its share sheet to open saved documents in other apps.
 Android and iOS use Samuel mode and address the reader as Dave because the OS
 confines the app to its sandbox. The browser preview offers the shared levels.
 
@@ -36,7 +40,7 @@ On a signature mismatch, the target builds and opens YHWH Dev alongside the
 original installation. The two package IDs have separate workspaces. Set
 `YHWH_ANDROID_SIDE_BY_SIDE=1` to deploy directly to YHWH Dev.
 
-The Shell button opens the Initial, the mobile in-app command environment. Its runtime and touch UI
+Use logos → Open Initial to open the mobile in-app command environment. Its runtime and touch UI
 are shared with desktop/Three; aliases and gestures are readable `.initialrc`
 text, Words are ordinary `~/bin` files, and disk writes retain version checks.
 Use [initial.md](initial.md) for its syntax and invariants. Mobile pseudo chroot

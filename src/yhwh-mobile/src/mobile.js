@@ -157,12 +157,11 @@ export function installMobile(app, storage) {
     return content;
   }
   command('mobile-create', 'Create or find note', () => menu('Create or find note', [['New note', 'new-file'], ['Find a file', 'open-file'], ['New folder', 'new-directory'], ['Make new universe', 'universe-new'], ['Import files…', 'mobile-import']]));
-  command('mobile-actions', 'Mobile menu', () => menu('YHWH', [['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['Keyboard bindings', 'hotkeys'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut));
+  command('mobile-actions', 'Mobile menu', () => menu('YHWH', [['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['Help and shortcuts', 'help'], ['Keyboard bindings', 'hotkeys'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut));
   command('mobile-guide', 'Mobile files and backups', () => {
     const dialog = sheet('Files and backups'); dialog.querySelector('.mobile-sheet-content').innerHTML = '<p><code>/</code> opens the app’s storage. Use Import files for documents from shared device storage and Export or share file to send files elsewhere. On iOS, see Files → On My iPhone/iPad → YHWH.</p><p>Save edits before leaving. YHWH also keeps a recovery draft if the operating system stops the app. Trash moves files to the hidden <code>/.Trash</code> folder; enable hidden files to recover them.</p><p>Keep exported backups. Uninstalling the app removes its local files and settings. Use the Initial for programmable in-app commands, aliases and Words. Connect YHWH explains the available Codex account workflow.</p>';
   });
   command('open-guide', 'Open the mobile guide', () => app.run('mobile-guide'));
-  command('expand-files', 'Open file drawer', () => app.run('toggle-files'));
   for (const id of ['toggle-terminal', 'expand-terminal', 'focus-terminal', 'toggle-navigation']) {
     command(id, `${app.commands.get(id)?.name || id} (desktop)`, () => app.run('initial'));
   }
@@ -183,13 +182,12 @@ export function installMobile(app, storage) {
       } catch (error) { app.notice(error.message); }
     };
   });
-  command('burnt', 'Connect YHWH · Codex setup', () => app.run('mobile-connect'));
   command('leave-world', 'Leave folder root', async () => {
     const tab = app.active(); Object.assign(tab, await window.yhwh.call('world:leave', tab.id));
     tab.history = [tab.cwd]; tab.historyIndex = 0; await app.navigate(tab.cwd);
   });
   command('mobile-root', 'Use this folder as /', () => app.run('root-set'));
-  command('mobile-share', 'Export or share file', () => app.active().file ? window.yhwh.call('file:external', app.active().file.path) : app.notice('Open and save a file first.'));
+  command('mobile-share', 'Export or share file', () => app.active().file ? window.yhwh.call('file:external', app.active().file.path, { shareOnly: true }) : app.notice('Open and save a file first.'));
   command('mobile-import', 'Import files from device', () => {
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true;
     input.onchange = async () => {

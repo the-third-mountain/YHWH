@@ -107,8 +107,10 @@ Recursive aliases/Words and excessively long runs fail within bounded limits.
 **logos** in the bottom bar lists the current shell’s aliases and functions.
 **~/bin** lists executable files under the actual `$PREFIX/bin`, which defaults
 to `~/.global/bin`. Select a command to fill the `~ $` prompt and press **Run**
-to send it to the tab shell. Android and iOS show the aliases and scripts
-available in the app’s Initial interpreter.
+to send it to the tab shell. Android and iOS run the prompt through the Initial
+interpreter. The app workspace supplies the aliases and scripts for every tab,
+including tabs with a folder root. **Open in Files** opens the workspace’s
+`/bin` in a separate tab when it sits outside the current folder view.
 
 The Initial’s **--prefix** opens the installation’s **bin**, **lib**, and
 **etc** directories. **etc/profile** opens the sourceable configuration under

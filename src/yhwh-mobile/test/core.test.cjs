@@ -54,6 +54,17 @@ test('logical paths stay inside the workspace', async () => {
   assert.equal(normalize('../../outside', '/notes'), '/outside');
   for (const value of ['a\0b', 'a\\b']) assert.throws(() => normalize(value));
 });
+test('external file opening and explicit sharing pass the saved workspace path to the adapter', async () => {
+  const { createMobileBridge } = await modulePromise;
+  const actions = [];
+  const bridge = createMobileBridge({ share: (...args) => actions.push(args) });
+  await bridge.call('file:external', 'notes/../report.pdf');
+  await bridge.call('file:external', '/report.pdf', { shareOnly: true });
+  assert.deepEqual(actions, [
+    ['/report.pdf', undefined],
+    ['/report.pdf', { shareOnly: true }],
+  ]);
+});
 test('Yue remembers both Joshes offline and still answers workspace questions', async () => {
   const { call } = await fixture(memoryStorage(), 'web'), messages = [];
   const ask = async content => {
@@ -226,7 +237,7 @@ test('directory-scoped settings and character overrides survive relaunch and pre
 });
 test('unsupported platform services and future unknown operations fail explicitly', async () => {
   const { call } = await fixture();
-  for (const operation of ['world:books', 'config:open', 'a-new-desktop-feature']) await assert.rejects(call(operation), /desktop|mobile/i);
+  for (const operation of ['config:open', 'a-new-desktop-feature']) await assert.rejects(call(operation), /desktop|mobile/i);
   await assert.rejects(call('shell:covenant'), /Unix terminal with system sudo/);
   await assert.rejects(call('external', 'javascript:alert(1)'), /Unsupported/);
 });

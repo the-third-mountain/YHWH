@@ -35,11 +35,12 @@ import { canReceiveLetter, nextNightLetter } from '../../lib/presence.cjs';
 import { levels, stripe, welcomeHeading, levelAt, freeEnergy, freeMaximum, themeEnergy, unlockedLevels, songEmbedURL, editionState, nextUpgrade, unstealUpgrade, createLevelAsides, addressCopy } from '../../lib/levels.cjs';
 import { addGenesisTranslation } from '../../lib/genesis-inscription.mjs';
 import { addWelcomeBackground, genesisBackgrounds } from '../../lib/welcome-background.mjs';
-import { primarySender, actionLetters, inboxLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../lib/inbox.cjs';
+import { primarySender, actionLetters, inboxLetters, emailLetters, personalMailLevel, previewMail, startNight, nextStartupLetter, nextEmailLetter, nextModeLetter, nextPokeLetter, nextMisdeliveredLetter, nextMidnightLetter, nextMidnight, attachmentsFor, senderFor, deliveryFor, addressLetter } from '../../lib/inbox.cjs';
 import mailAttachments from '../../lib/mode-mail-images.mjs';
 
 const bridge = window.yhwh;
 const interfaceZoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const stripePaymentLinkPattern = /^https:\/\/buy\.stripe\.com\//;
 let interfaceZoomIndex = interfaceZoomLevels.indexOf(1);
 registerWheelZoom(window, direction => {
   const next = Math.max(0, Math.min(interfaceZoomLevels.length - 1, interfaceZoomIndex + direction));
@@ -1354,11 +1355,17 @@ function settings() {
   if (shellInstall) shellInstall.onclick = () => { dialog.close(); run('manage-bshrc'); };
   if (boot.interface === 'mobile') {
     dialog.querySelector('[name="terminal_font_size"]').closest('label').hidden = true;
-    dialog.querySelector('[name="pdf_open"]').closest('label').querySelector('small').textContent = 'Preview here, or export/share through your device. Choose once for all PDFs or ask each time.';
-    dialog.querySelector('[data-section="files"] p.muted').textContent = 'Other attachments use your device’s export/share sheet.';
+    dialog.querySelector('[name="pdf_open"]').closest('label').querySelector('small').textContent = boot.platform === 'android'
+      ? 'Preview here, or open in a system app. Choose once for all PDFs or ask each time.'
+      : 'Preview here, or export/share through your device. Choose once for all PDFs or ask each time.';
+    dialog.querySelector('[data-section="files"] p.muted').textContent = boot.platform === 'android'
+      ? 'Other attachments open in a system app or the share sheet.'
+      : 'Other attachments use your device’s export/share sheet.';
     dialog.querySelector('[data-section="advanced"] p.muted').textContent = 'Settings are saved on this device. Image and CSS paths refer to your YHWH workspace.';
     dialog.querySelector('[data-edit-config]').hidden = true;
     dialog.querySelector('[name="plugins"]').closest('label').hidden = true;
+    dialog.querySelector('[data-section="advanced"] > small').insertAdjacentHTML('beforebegin',
+      row('Stripe Payment Link', 'The public checkout URL for Burnt Offering and Seed funding.', `<input type="url" name="stripe_payment_link" value="${escape(values.stripe_payment_link || '')}" placeholder="https://buy.stripe.com/…">`));
     dialog.querySelector('[data-section="advanced"] > small').textContent = 'Bundled plugins are included automatically.';
   }
   for (const button of dialog.querySelectorAll('[data-category]')) button.onclick = () => {
@@ -1371,6 +1378,7 @@ function settings() {
     event.preventDefault();
     try {
       const data = Object.fromEntries(new FormData(event.target)), scope = data._scope; delete data._scope;
+      if (data.stripe_payment_link && !stripePaymentLinkPattern.test(data.stripe_payment_link)) throw new Error('Enter a Stripe Payment Link beginning with https://buy.stripe.com/.');
       const startDirectory = data.default_directory.trim();
       delete data.default_directory;
       if (startDirectory !== (boot.defaultDirectory || '') && startDirectory) {
@@ -1599,7 +1607,10 @@ async function fileMenu(filename = active()?.file?.path, { folder = false, point
     ['Copy Full Path', () => call('clipboard:path', filename)],
     ['Copy Relative Path', () => call('clipboard:path', filename, tab.worldRoot || tab.cwd)],
     ...(mobile
-      ? folder ? [] : [['Export or share…', () => call('file:external', filename)]]
+      ? folder ? [] : [
+        ...(boot.platform === 'android' ? [['Open in another app', () => call('file:external', filename)]] : []),
+        ['Export or share…', () => call('file:external', filename, { shareOnly: true })],
+      ]
       : [[ui("open-in-desktop-application"), () => call('file:external', filename)],
         [ui("show-in-desktop-file-manager"), () => call('file:reveal', filename)]]),
     ...(!folder ? [[ui('reading-view-markdown-'), readingView],
@@ -1644,7 +1655,11 @@ function offerings() {
   modal(words.offeringsTitle, ui("burnt-offering-support-the-work-piece-offering-s", editButton('offeringsTitle'), word('offeringsBody')));
 }
 function burnt() {
-  modal(words.burntTitle, ui("1-create-the-ld-stripe-account-use-the-business-", editButton('burntTitle'), word('burntBody'), active().config.values.stripe_payment_link ? '<button class="primary" data-command="pay">Open configured payment page ↗</button>' : ''));
+  const mobile = boot.interface === 'mobile';
+  const destination = mobile ? 'paste it into Stripe Payment Link in Settings → Advanced' : "put <code>stripe_payment_link='https://buy.stripe.com/…'</code> in your user rc";
+  const edit = mobile ? '' : '<button data-command="edit-config">Open user rc</button>';
+  modal(words.burntTitle, ui("1-create-the-ld-stripe-account-use-the-business-", editButton('burntTitle'), word('burntBody'),
+    active().config.values.stripe_payment_link ? '<button class="primary" data-command="pay">Open configured payment page ↗</button>' : '', destination, edit));
 }
 function piece() {
   modal(words.pieceTitle, ui("recipient-yhwh-thedynamiclinker-com-no-file-is-u", editButton('pieceTitle'), word('pieceBody')));
@@ -1788,7 +1803,8 @@ async function enterWorld(name) {
 }
 async function fanMail() {
   const quotes = await call('world:quotes');
-  modal(words.fanTitle, word('fanTitle', 'h3') + word('fanIntro') + quotes.map(item => `<blockquote><p>“${escape(item.quote)}”</p><footer>${escape(item.author)} · <a href="${escape(item.url)}">${escape(item.work)}</a></footer></blockquote>`).join('') + `<button data-command="edit-fan-mail">${escape(ui('edit-feature-copy'))}</button>`);
+  const edit = boot.interface === 'mobile' ? '' : `<button data-command="edit-fan-mail">${escape(ui('edit-feature-copy'))}</button>`;
+  modal(words.fanTitle, word('fanTitle', 'h3') + word('fanIntro') + quotes.map(item => `<blockquote><p>“${escape(item.quote)}”</p><footer>${escape(item.author)} · <a href="${escape(item.url)}">${escape(item.work)}</a></footer></blockquote>`).join('') + edit);
 }
 function sendMail() {
   const tab = active(), direct = boot.interface !== 'mobile' && tab.config.values.mail_transport && tab.config.values.mail_self;
@@ -1811,7 +1827,8 @@ function sendMail() {
 }
 async function bookList(name) {
   const library = await call('world:books', name);
-  modal(words[name === 'sinai' ? 'booksSinai' : 'booksHoreb'], `<ol>${library.items.map(item => `<li>${item.url ? `<a href="${escape(item.url)}">${escape(item.title)}</a>` : `${escape(item.title)} <small>${escape(words.booksUnavailable)}</small>`}</li>`).join('')}</ol><button data-command="edit-${name}">${escape(ui('edit-feature-copy'))}</button>`);
+  const edit = library.filename ? `<button data-command="edit-${name}">${escape(ui('edit-feature-copy'))}</button>` : '';
+  modal(words[name === 'sinai' ? 'booksSinai' : 'booksHoreb'], `<ol>${library.items.map(item => `<li>${item.url ? `<a href="${escape(item.url)}">${escape(item.title)}</a>` : `${escape(item.title)} <small>${escape(words.booksUnavailable)}</small>`}</li>`).join('')}</ol>` + edit);
 }
 function help() {
   const keys = active()?.config.keys?.bindings || [];
@@ -2050,7 +2067,11 @@ const definitions = [
   ['seed-funding', 'Seed funding · give YHWH money', '', seedFunding],
   ['offerings', ui("offerings"), '', offerings], ['burnt', ui("burnt-offering-setup-guide"), '', burnt], ['piece', ui("piece-offering"), '', piece],
   ['choose-offering', ui("choose-a-piece-offering"), '', async () => { const filename = await call('offering:piece', active().cwd); if (filename) notice(ui("email-prepared-attach-yourself-before-sending-no", filename)); }],
-  ['pay', ui("open-configured-payment-page"), '', () => { const url = active().config.values.stripe_payment_link; if (!/^https:\/\/buy\.stripe\.com\//.test(url || '')) throw new Error(ui("set-a-valid-stripe-payment-link-in-your-rc-")); return call('external', url); }],
+  ['pay', ui("open-configured-payment-page"), '', () => {
+    const url = active().config.values.stripe_payment_link;
+    if (!stripePaymentLinkPattern.test(url || '')) throw new Error(boot.interface === 'mobile' ? 'Set a Stripe Payment Link in Settings → Advanced.' : ui("set-a-valid-stripe-payment-link-in-your-rc-"));
+    return call('external', url);
+  }],
   ['upgrade', 'Upgrade YHWH · 曰 (Yue) Pro preview', '', upgradeEdition],
   ['upgrades', ui("coming-soon-yhwh-sync-stuff-three-dating"), '', comingSoon],
   ['modes', ui("yhwh-ness"), '', modes],

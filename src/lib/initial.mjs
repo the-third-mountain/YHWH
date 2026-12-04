@@ -126,7 +126,10 @@ export function createInitial(host) {
   async function reload() {
     const rc = await maybeRead(rcPath);
     aliases = parseRC(rc?.content ?? defaultRC); rcVersion = rc?.modified;
-    try { words = (await host.list(bin)).filter(entry => !entry.directory && !entry.name.startsWith('.')); }
+    try {
+      const entries = await (host.listWords ? host.listWords() : host.list(bin));
+      words = entries.filter(entry => !entry.directory && !entry.name.startsWith('.'));
+    }
     catch (error) { if (!/ENOENT|not found|does not exist/i.test(error.message)) throw error; words = []; }
     initialized = true;
   }

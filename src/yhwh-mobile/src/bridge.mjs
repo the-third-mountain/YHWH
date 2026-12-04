@@ -4,8 +4,9 @@ import { fileType } from '../../lib/file-type.cjs';
 import { ruleFile, feedbackFile, languageRuleLine, languageFeedbackLine } from '../../lib/editor-language.mjs';
 import { addressCopy, levelAt } from '../../lib/levels.cjs';
 import { randomUUID } from '../../lib/random-uuid.mjs';
-import { draft, message } from '../../lib/mail-message.cjs';
+import { draft, message, pieceOfferingDraft } from '../../lib/mail-message.cjs';
 import { createSeed, universeName, hostOnly } from '../../lib/universe-seeds.cjs';
+import { parseBooks } from '../../lib/world-books.cjs';
 
 export const HOME = '/';
 const homeRc = '/.bshrc';
@@ -14,9 +15,7 @@ export const legacyPath = value => /^\/YHWH(?=\/|$)/.test(value) ? value.slice(5
 export const unavailable = {
   'keys:run': 'Custom executable and JavaScript key files require the desktop host. Bundled commands work here.',
   'keys:shell': 'Shell pipelines and modifier-directory commands require desktop process APIs. Text, wildcard and regex search work here.',
-  'world:books': 'The desktop world libraries are not bundled on mobile.',
   'config:open': 'Mobile settings use JSON rather than shell rc files. Use Settings to edit them.',
-  'offering:piece': 'Use Export or share file to attach a document on mobile.',
   'window:close': 'Use your device’s app switcher to leave YHWH. Save any edits first.',
   'terminal:open': 'Local Unix shells are available on desktop.',
   'terminal:close': 'Local Unix shells are available on desktop.',
@@ -44,7 +43,10 @@ function version(stat, bytes) {
 
 // The same window.yhwh contract as Electron's preload. Only device I/O lives
 // here: the renderer, CodeMirror, Markdown, commands and verse model are shared.
-export function createMobileBridge({ storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus }) {
+export function createMobileBridge({
+  storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus,
+  fanMail, bookLists,
+}) {
   const samuel = platform === 'android' || platform === 'ios';
   const focuses = new Map(), events = new Map();
   let settings = {}, customWords = {}, writing = Promise.resolve();
@@ -175,6 +177,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       if (action === 'layout') return { dirs, profile, path: '~/bin:/bin:/usr/bin' };
       if (action === 'installation' || action === 'install-log') throw new Error('The installation prefix and app log are managed on a Unix host.');
       if (action === 'commands') return [];
+      if (action === 'words') return (await storage.stat(dirs.bin))?.directory ? storage.list(dirs.bin) : [];
       const ensure = async name => {
         if (await storage.stat(name)) return;
         await ensure(normalize('..', name));
@@ -286,7 +289,7 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       if (!await storage.stat(target)) await storage.mkdir(target);
       await storage.move(source, `${target}/${randomUUID()}-${source.split('/').at(-1)}`); changed();
     },
-    'file:external': filename => share(normalize(filename)),
+    'file:external': (filename, options) => share(normalize(filename), options),
     'file:reveal': () => { throw new Error('Use Files in YHWH, or Export or share file to open a document in another app.'); },
     'clipboard:text': text => clipboard(text),
     'clipboard:path': (filename, relativeTo) => {
@@ -316,6 +319,12 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       const letter = message(fields);
       await external(draft(letter));
       return { drafted: true, to: letter.to };
+    },
+    async 'offering:piece'(directory) {
+      const filename = await choose('file', normalize(directory));
+      if (!filename) return null;
+      await external(pieceOfferingDraft(filename.split('/').at(-1)));
+      return filename;
     },
     async chat(id, thread, messages, attachments, energy) {
       focus(id);
@@ -350,7 +359,11 @@ export function createMobileBridge({ storage, defaults, words, verses, builtinPl
       return circus();
     },
     external: url => { if (!/^(https?:|mailto:)/i.test(url)) throw new Error('Unsupported link.'); return external(url); },
-    'world:quotes': async () => { throw new Error('Fan mail is currently available on desktop.'); },
+    'world:quotes': () => fanMail,
+    'world:books': name => {
+      if (!Object.hasOwn(bookLists, name)) throw new Error('Unknown library.');
+      return { items: parseBooks(bookLists[name]) };
+    },
     'verse:catalog': () => verses.catalog(), 'verse:chapter': (...args) => verses.chapter(...args),
     'verse:get': reference => verses.get(reference), 'verse:random': () => verses.random('Genesis'),
     'verse:commentary': (...args) => verses.saveCommentary(...args),

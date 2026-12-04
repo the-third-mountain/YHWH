@@ -163,6 +163,7 @@ body.is-mobile {
 .is-mobile .verse-block .verse-original, .is-mobile .verse-block .verse-english { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 799px) {
   .is-mobile .tab-strip { display: none; }
+  .is-mobile #workspace[data-expanded='files'] #file-list[data-view='list'] :is(.file-size, .file-date) { display: none; }
   .is-mobile #right-panels:not(:empty) { position: absolute; right: 0; max-width: 90vw; z-index: 10; }
   .is-mobile .verse-block .verse-columns { grid-template-columns: 1fr; }
   .is-mobile .verse-navigation { flex-wrap: wrap; }

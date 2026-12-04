@@ -64,7 +64,7 @@ export function installLogos(app, { mobile, call, modal, openBin }) {
             const path = mobile ? '~/bin/' + name : catalog.bin.replace(/[/\\\\]$/, '') + '/' + name;
             source.value = quote(path);
           } else {
-            source.value = /^[\\p{L}\\p{N}_.+,:%-]+$/u.test(name) ? name : quote(name);
+            source.value = /^[\p{L}\p{N}_.+,:%-]+$/u.test(name) ? name : quote(name);
           }
           source.focus();
         };
@@ -118,10 +118,13 @@ export function installLogos(app, { mobile, call, modal, openBin }) {
       if (!source.value.trim()) return;
       const run = form.querySelector('button');
       run.disabled = true;
+      panel.querySelector('[role="alert"]').hidden = true;
+      output.hidden = true;
       try {
         if (mobile) {
-          output.textContent = asText(await app.initial.run(source.value)) || 'Done.';
+          output.textContent = asText(await app.initial.run(source.value, { collectOutput: true })) || 'Done.';
           output.hidden = false;
+          await app.refresh();
           await refresh();
         } else {
           dialog.close();

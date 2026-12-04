@@ -22,6 +22,7 @@ async function main() {
   for (const name of [
     'src/yhwh-default/src/renderer.js', 'src/yhwh-default/src/editor.js', 'src/lib/verse-library.cjs', 'src/lib/file-type.cjs',
     'src/lib/inbox.cjs', 'etc/default/words.json', 'etc/default/yhwh-emails.json', 'etc/default/mode-mail.json',
+    'etc/default/fan-mail.json', 'mnt/sinai/mnt/sinai/README.md', 'mnt/roots/mnt/horeb/READWE.md',
     'share/yhwh/assets/mail/biblical-polygyny.png',
   ]) assert.ok(metadata.inputs[name], name);
   let executablePath = process.env.YHWH_CHROMIUM;
@@ -67,8 +68,25 @@ async function main() {
       await page.getByRole('button', { name: 'Play Genesis YHWH song' }).tap();
       assert.equal(await page.evaluate(() => window.openedSong), 'https://www.youtube.com/watch?v=PVjiKRfKpPI');
       await page.locator('#mobile-nav').getByRole('button', { name: 'logos', exact: true }).tap();
-      await page.locator('#dialog').getByRole('button', { name: 'Open Initial' }).tap();
+      const logos = page.locator('#dialog .logos');
+      await logos.getByRole('searchbox', { name: 'Filter commands' }).fill('L');
+      await logos.getByRole('button', { name: 'L', exact: true }).tap();
+      const command = logos.getByRole('textbox', { name: 'Shell command' });
+      assert.equal(await command.inputValue(), 'L');
+      await command.fill('missing-test-command');
+      await logos.getByRole('button', { name: 'Run', exact: true }).tap();
+      await logos.getByRole('alert').getByText(/No command named/).waitFor();
+      await command.fill('echo first; L');
+      await logos.getByRole('button', { name: 'Run', exact: true }).tap();
+      await logos.locator('.logos-output', { hasText: 'Logos Demos' }).waitFor();
+      assert.equal(await logos.locator('.logos-output').textContent(), 'first\nLogos Demos');
+      assert.equal(await logos.getByRole('alert').isVisible(), false);
+      await logos.getByRole('button', { name: 'Open Initial' }).tap();
       await page.locator('.initial-shell-dialog[open]').getByRole('button', { name: 'Close Initial' }).tap();
+      await page.getByRole('button', { name: 'Open menu' }).tap();
+      await page.getByRole('button', { name: 'Help and shortcuts', exact: true }).tap();
+      await page.getByRole('button', { name: 'Inspect or change keyboard bindings' }).waitFor();
+      await page.getByRole('button', { name: 'Close dialog' }).tap();
       await page.getByRole('button', { name: 'Open menu' }).tap();
       await page.getByRole('button', { name: 'Shell directories (~ . @ /)', exact: true }).tap();
       assert.match(await page.locator('#dialog').innerText(), /Working bookmark for this tab[\s\S]*Root of this view/);
@@ -77,7 +95,7 @@ async function main() {
       const dot = page.locator('#initial-dot'), dotBox = await dot.boundingBox();
       const opacity = () => dot.evaluate(element => Number(getComputedStyle(element, '::after').opacity));
       assert.equal(await opacity(), 0);
-      await page.touchscreen.tap(dotBox.x - 36, dotBox.y + 22);
+      await page.touchscreen.tap(8, dotBox.y + 22);
       assert.equal(await opacity(), 0);
       const touch = await context.newCDPSession(page);
       const point = { x: dotBox.x + 34, y: dotBox.y + 22 };
@@ -101,6 +119,13 @@ async function main() {
       await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Imported 1'));
       await page.locator('#mobile-nav [data-command="toggle-files"]').tap();
       if (device.width < 800) assert.equal(await dot.isVisible(), false);
+      const expandFiles = page.getByRole('button', { name: 'Expand file manager' });
+      await expandFiles.tap();
+      assert.equal(await page.locator('#workspace').getAttribute('data-expanded'), 'files');
+      if (device.width < 800) assert.equal(await page.locator('#file-list .file-row .file-size').first().isVisible(), false);
+      await expandFiles.tap();
+      assert.equal(await page.locator('#workspace').getAttribute('data-expanded'), '');
+      assert.equal(await page.locator('#navigation-area').isVisible(), true);
       await page.evaluate(() => window.yhwh.call('file:create', '/Empty folder', true));
       const emptyFolder = page.locator('#file-list [data-path="/Empty folder"]');
       await emptyFolder.locator('.file-name').tap();
@@ -177,6 +202,50 @@ async function main() {
       assert.equal(await page.evaluate(async () => (await window.yhwh.call('file:read', '/notes.md')).language), 'plain');
       await picker.selectOption('markdown');
       await page.waitForFunction(() => window.YHWH.active().file.language === 'markdown');
+      if (device.name === 'android-phone') {
+        const dialog = page.locator('#dialog[open]');
+        await page.getByRole('button', { name: 'Open menu' }).tap();
+        await page.getByRole('button', { name: 'Commands', exact: true }).tap();
+        await dialog.locator('#palette-search').fill('Fan mail');
+        await dialog.getByRole('button', { name: 'Fan mail', exact: true }).tap();
+        assert.match(await dialog.locator('blockquote').first().innerText(), /Richard Dawkins/);
+        assert.equal(await dialog.locator('[data-command="edit-fan-mail"]').count(), 0);
+        await dialog.getByRole('button', { name: 'Close dialog' }).tap();
+        for (const library of ['sinai', 'horeb']) {
+          await page.evaluate(command => window.YHWH.run(command), library);
+          assert.equal(await dialog.getByRole('link', { name: 'Genesis' }).getAttribute('href'), 'https://www.amazon.com/dp/B0HNQ23QKT');
+          assert.equal(await dialog.locator('ol > li').count(), 10);
+          await dialog.getByRole('button', { name: 'Close dialog' }).tap();
+        }
+        await page.evaluate(() => window.YHWH.run('settings'));
+        await dialog.getByRole('button', { name: 'Advanced' }).tap();
+        await dialog.locator('input[name=stripe_payment_link]').fill('https://buy.stripe.com/test_yhwh');
+        await dialog.getByRole('button', { name: 'Save settings' }).tap();
+        await dialog.waitFor({ state: 'hidden' });
+        await page.evaluate(() => {
+          const open = window.open;
+          window.offeringLinks = [];
+          window.open = url => {
+            window.offeringLinks.push(url);
+            if (window.offeringLinks.length === 2) window.open = open;
+          };
+        });
+        await page.evaluate(() => window.YHWH.run('offerings'));
+        await dialog.locator('[data-command="burnt"]').tap();
+        assert.match(await dialog.innerText(), /Stripe Payment Link in Settings → Advanced/);
+        await dialog.getByRole('button', { name: 'Open configured payment page' }).tap();
+        assert.deepEqual(await page.evaluate(() => window.offeringLinks), ['https://buy.stripe.com/test_yhwh']);
+        await dialog.getByRole('button', { name: 'Close dialog' }).tap();
+        await page.evaluate(() => window.YHWH.run('piece'));
+        await dialog.locator('[data-command="choose-offering"]').tap();
+        await page.locator('#mobile-dialog[open]').getByRole('button', { name: 'notes.md', exact: true }).tap();
+        await page.waitForFunction(() => window.offeringLinks.length === 2);
+        const draft = new URL((await page.evaluate(() => window.offeringLinks))[1]);
+        assert.equal(draft.href.split('?')[0], 'mailto:yhwh@thedynamiclinker.com');
+        assert.equal(draft.searchParams.get('subject'), 'Piece Offering');
+        assert.match(draft.searchParams.get('body'), /notes\.md[\s\S]*Attach the file/);
+        await dialog.getByRole('button', { name: 'Close dialog' }).tap();
+      }
       // New features registered in the shared command palette remain reachable.
       await page.locator('#mobile-nav [data-command="mobile-tabs"]').tap();
       await page.locator('#mobile-dialog button', { hasText: '+ New tab' }).tap();
@@ -301,7 +370,7 @@ async function main() {
       await page.keyboard.press('Control+Shift+ArrowLeft');
       assert.equal(Math.round((await drawer.boundingBox()).width - drawerWidth), -15);
       await page.keyboard.press('Control+Shift+ArrowRight');
-      assert.equal(Math.round((await drawer.boundingBox()).width - drawerWidth), 0);
+      assert.ok(Math.abs((await drawer.boundingBox()).width - drawerWidth) < 0.5);
       await page.keyboard.press('Control+ArrowLeft'); await drawer.waitFor({ state: 'hidden' });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await page.addInitScript(() => { window.openedMerchLinks = []; window.open = url => { window.openedMerchLinks.push(url); }; });

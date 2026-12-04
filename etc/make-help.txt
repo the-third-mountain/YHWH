@@ -12,6 +12,8 @@ make android         Sync and open the Android project in Android Studio
 make android-apk     Sync and assemble a debug APK (automatic NixOS toolchain)
 make android-run     Build, install and open on an adb-connected phone (keeps data)
 make ios             Sync and open the iOS project in Xcode (requires macOS)
+make health-apk      Build the standalone YHWH Health Android APK
+make health-check    Test the walking notification cadence
 make run             Open the built default interface
 make tty             Open the Shaddai terminal workspace (OPEN=PATH, F1 for help)
 make tty-check       Run the Shaddai terminal tests

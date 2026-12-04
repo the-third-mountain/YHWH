@@ -1,0 +1,44 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def words = new JsonSlurper().parse(file('../../etc/default/words.json'))
+def brand = layout.buildDirectory.dir('generated/yhwh-brand')
+
+tasks.register('copyYhwhMark', Sync) {
+    from('../../include/yhwh-profile-pic-paleo-2.png') {
+        rename { 'yhwh_mark.png' }
+        into 'drawable-nodpi'
+    }
+    into brand
+}
+
+android {
+    namespace 'com.thedynamiclinker.yhwh.health'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.thedynamiclinker.yhwh.health'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'LAND_PROMISE', JsonOutput.toJson(words.footer)
+    }
+
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.res.srcDir(brand)
+}
+
+tasks.named('preBuild').configure { dependsOn 'copyYhwhMark' }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

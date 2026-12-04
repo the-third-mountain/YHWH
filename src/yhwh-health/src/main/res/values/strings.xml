@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YHWH Health</string>
+    <string name="yhwh">YHWH</string>
+    <string name="distance_today">Estimated distance today</string>
+    <string name="kilometers">km</string>
+    <string name="miles">mi</string>
+    <plurals name="steps">
+        <item quantity="one">%s step</item>
+        <item quantity="other">%s steps</item>
+    </plurals>
+
+    <string name="start_tracking">Start tracking</string>
+    <string name="stop_tracking">Stop tracking</string>
+    <string name="allow_activity">Allow physical activity</string>
+    <string name="allow_notifications">Enable notifications</string>
+    <string name="sensor_missing">This phone has no step sensor.</string>
+    <string name="tracking_failed">Couldn’t start step tracking.</string>
+    <string name="tracking_channel">Step tracking</string>
+    <string name="tracking_notification">Tracking steps and distance</string>
+    <string name="messages_channel">Messages from YHWH</string>
+
+    <string name="get_up">Get up.</string>
+    <string name="leave_home">"Leave ur home and Ur birthplace and yo--- your father's house. Abe get up."</string>
+    <string name="stars">Abe. Abe look at the starts. The stars Abe. That\'s how your seed will be b--- Abe, just like that. The milky way.</string>
+</resources>

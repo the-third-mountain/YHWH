@@ -172,6 +172,20 @@ ios: mobile-build
 	cd src && ./node_modules/.bin/cap sync ios
 	cd src && ./node_modules/.bin/cap open ios
 
+.PHONY: health-apk health-check
+health-apk: health-task := assembleDebug
+health-check: health-task := testDebugUnitTest
+health-apk health-check:
+	@if [ -f /etc/NIXOS ] && [ -z "$${ANDROID_HOME}$${ANDROID_SDK_ROOT}" ]; then \
+		cd src/yhwh-health && nix-shell ../yhwh-mobile/shell.nix --run '../yhwh-mobile/android/gradlew $(health-task)'; \
+	else \
+		cd src/yhwh-health && ../yhwh-mobile/android/gradlew $(health-task); \
+	fi
+	@if [ "$(health-task)" = assembleDebug ]; then \
+		mkdir -p var/tmp/yhwh/health && \
+		cp src/yhwh-health/build/outputs/apk/debug/yhwh-health-debug.apk var/tmp/yhwh/health/; \
+	fi
+
 .PHONY: tty tty-deps tty-build tty-check world chroot
 tty-deps:
 	$(MAKE) -C lib/shaddai deps

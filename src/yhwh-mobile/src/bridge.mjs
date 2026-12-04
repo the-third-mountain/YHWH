@@ -20,8 +20,8 @@ export const unavailable = {
   'terminal:open': 'Local Unix shells are available on desktop.',
   'terminal:close': 'Local Unix shells are available on desktop.',
   'terminal:run': 'This device uses the Initial interpreter. Bash, Zsh, and native executables require the desktop host.',
-  'shell:covenant': 'Covenant needs a Unix terminal with system sudo. Android and iOS use an app-owned workspace.',
-  'exodus:first-root': 'The first-root scene uses desktop OS privileges. Here, / is the app’s workspace.',
+  'shell:covenant': 'Covenant needs a Unix terminal with system sudo. Android and iOS use the Initial.',
+  'exodus:first-root': 'The first-root scene uses desktop OS privileges.',
 };
 export function normalize(input, cwd = HOME) {
   if (typeof input !== 'string' || input.includes('\0') || input.includes('\\')) throw new Error('Invalid path.');
@@ -47,7 +47,8 @@ export function createMobileBridge({
   storage, defaults, words, verses, builtinPlugins = [], external, clipboard, share, choose, platform, circus,
   fanMail, bookLists,
 }) {
-  const samuel = platform === 'android' || platform === 'ios';
+  const home = () => storage.home || HOME;
+  const samuel = () => storage.samuel ?? platform === 'android';
   const focuses = new Map(), events = new Map();
   let settings = {}, customWords = {}, writing = Promise.resolve();
   const emit = (name, value) => { for (const fn of events.get(name) || []) fn(value); };
@@ -74,13 +75,16 @@ export function createMobileBridge({
     return [...effective.values()].sort((a, b) => a.combo.localeCompare(b.combo));
   }
   async function config(path) {
-    const values = { ...defaults, file_manager: 'false', terminal: 'false' };
+    const values = { ...defaults, terminal: 'false' };
+    if (platform === 'web') values.file_manager = 'false';
     for (const scope of Object.keys(settings).filter(scope => scope === '/' || inside(path, scope)).sort((a,b) => a.length - b.length)) Object.assign(values, settings[scope]);
     const result = { values, origins: {}, files: [], warnings: [], userDirectory: HOME, keys: { bindings: keyBindings(), directories: [], warnings: [] } };
     try { result.keys.bindings = keyBindings(await readHomeRc()); }
     catch (error) { result.keys.warnings.push(error.message); }
-    if (values.stylesheet) result.css = new TextDecoder().decode(await storage.read(normalize(values.stylesheet, HOME)));
-    if (values.bg) { const path = normalize(values.bg, HOME); result.background = `data:${mime(path)};base64,${base64(await storage.read(path))}`; }
+    try {
+      if (values.stylesheet) result.css = new TextDecoder().decode(await storage.read(normalize(values.stylesheet, HOME)));
+      if (values.bg) { const path = normalize(values.bg, HOME); result.background = `data:${mime(path)};base64,${base64(await storage.read(path))}`; }
+    } catch (error) { result.warnings.push(error.message); }
     return result;
   }
   async function list(id, directory) {
@@ -151,12 +155,13 @@ export function createMobileBridge({
       await storage.init();
       settings = await loadSettings(); customWords = await storage.loadState('words', {});
       const defaultDirectory = settings['/']?.default_directory || '';
-      let initial = { path: HOME };
+      let initial = { path: home() };
       if (defaultDirectory) {
         const path = normalize(defaultDirectory.replace(/^~(?=\/|$)/, ''));
-        initial = (await storage.stat(path))?.directory ? { path } : { path: HOME, warning: `Default directory is unavailable: ${path}` };
+        if ((await storage.stat(path).catch(() => null))?.directory) initial = { path };
+        else initial.warning = `Default directory is unavailable: ${path}`;
       }
-      return { root: HOME, interface: 'mobile', home: HOME, defaultDirectory, platform, samuel, initial, pending: [], words: { ...words, ...customWords }, capabilities: { terminal: false, chat: false } };
+      return { root: HOME, interface: 'mobile', home: home(), defaultDirectory, platform, samuel: samuel(), initial, pending: [], words: { ...words, ...customWords }, capabilities: { terminal: false, chat: false } };
     },
     'focus:new': (id, directory) => newFocus(id, directory),
     'focus:close': id => focuses.delete(id), 'focus:order': () => {}, navigate,
@@ -218,7 +223,7 @@ export function createMobileBridge({
     'world:leave': async id => {
       const current = focus(id), previous = current.previousDirectory;
       current.worldRoot = current.worldName = current.previousDirectory = null;
-      return navigate(id, previous && (await storage.stat(previous))?.directory ? previous : HOME);
+      return navigate(id, previous && (await storage.stat(previous).catch(() => null))?.directory ? previous : home());
     },
     list: id => list(id),
     'directory:list': async (id, directory) => (await list(id, directory)).entries,
@@ -284,8 +289,9 @@ export function createMobileBridge({
       await unused(destination); await storage.copy(source, destination); changed(); return destination;
     },
     async 'file:trash'(filename) {
-      const target = '/.Trash', source = normalize(filename);
-      if (source === HOME || source === target) throw new Error('Cannot trash the storage root or its Trash folder.');
+      const source = normalize(filename), root = storage.mountRoot?.(source) || HOME;
+      const target = normalize('.Trash', root);
+      if (source === root || source === target) throw new Error('Cannot trash the storage root or its Trash folder.');
       if (!await storage.stat(target)) await storage.mkdir(target);
       await storage.move(source, `${target}/${randomUUID()}-${source.split('/').at(-1)}`); changed();
     },
@@ -332,12 +338,12 @@ export function createMobileBridge({
       const directory = normalize(thread.directory);
       const query = messages.at(-1)?.content?.toLowerCase();
       if (!query?.trim()) throw new Error('Write a message to YHWH.');
-      const level = levelAt(energy, samuel);
+      const level = levelAt(energy, samuel());
       const say = (text, index) => addressCopy(text, level, index);
       if (level.id === 'samuel' && /\b(root|box|write|change)\b/.test(query))
         return 'I’m behind the glass, Dave. Tell me what you see and I’ll talk you through it. And leave the lid alone.';
       if (level.id === 'exodus' && /\b(root|universe|pharaoh)\b/.test(query))
-        return 'The bush is burning, Mo. Pick a directory in Files → un and make yourself a universe. This phone gives me the app’s files. That’s where we start.';
+        return 'The bush is burning, Mo. Pick a directory in Files → un and make yourself a universe. This phone gives us the folders you can open. That’s where we start.';
       if (level.id === 'yue' && /\b(josh(?:ua)?|jericho|rahab|mary|magdalene?|xp|ix|jesus|tomb)\b/.test(query)) {
         const memories = level.asides.filter(Boolean);
         const previous = messages.filter(message => message.role === 'assistant' && memories.includes(message.content)).length;

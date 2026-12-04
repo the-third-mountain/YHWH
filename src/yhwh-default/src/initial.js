@@ -12,7 +12,8 @@ const draftKey = 'yhwh:initial:draft';
 const locations = { Initials: '~/.initialrc', Words: '~/bin', Atomics: '/bin', Builtins: '/usr/bin' };
 const gridDraftKey = 'yhwh:initial:grid';
 
-export function installInitial(app, { home, mobile, platform, call, promptPath, displayPath }) {
+export function installInitial(app, options) {
+  const { mobile, platform, call, promptPath, displayPath } = options;
   let dialog, liveTimer, docked = false;
   const scratch = { source: '' };
   try { scratch.source = localStorage.getItem(draftKey) || ''; } catch {}
@@ -63,7 +64,9 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
   const prefix = action => call('shell:prefix', app.active().id, action);
   let shellCommands = [];
   const host = {
-    home, cwd: () => app.active().cwd, root,
+    get home() { return options.home; },
+    ...(mobile ? { shellHome: '/' } : {}),
+    cwd: () => app.active().cwd, root,
     read: path => call('file:read', path), save: (...args) => call('file:save', ...args),
     stat: path => call('path:stat', path), create: (...args) => call('file:create', ...args),
     list: path => call('directory:list', app.active().id, path),
@@ -411,7 +414,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
       const file = await host.read(library.rcPath);
       await host.save(library.rcPath, defaultRC, file.modified);
     }
-    await app.openFile(library.rcPath, await app.newTab(home));
+    await app.openFile(library.rcPath, await app.newTab(host.shellHome || host.home));
   }
   function dotSettings() {
     modal('Your little dot', `<p>Press near the dot to reveal it. Tap for commands or drag to draw.</p>
@@ -625,7 +628,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
     let cwd = app.active().cwd;
     async function render() {
       const entries = (await host.list(cwd)).filter(entry => !entry.name.startsWith('.'));
-      const parent = cwd !== (root() || home);
+      const parent = cwd !== (root() || (mobile ? '/' : host.home));
       modal(title, `<p class="initial-path" title="${escape(displayPath(cwd))}">${escape(promptPath(cwd))}</p>
         <div class="initial-tools">${parent ? button('↑ Parent', 'parent') : ''}${button('Use this folder', 'here')}</div>
         <div class="initial-paths">${entries.map((entry, index) => `<div>
@@ -686,7 +689,7 @@ export function installInitial(app, { home, mobile, platform, call, promptPath, 
       </div>${live ? button('+ New', 'new', true) : ''}</header>
       ${entries ? `
         <div class="initial-tools initial-file-toolbar">
-          ${live && cwd !== (boundary || home) ? button(fileIcons.parent + ' Up', 'parent') : ''}
+          ${live && cwd !== (boundary || (mobile ? '/' : host.home)) ? button(fileIcons.parent + ' Up', 'parent') : ''}
           ${button(state.grid ? fileIcons.list + ' List' : fileIcons.grid + ' Tiles', 'layout')}
           ${button(state.selecting ? 'Done' : 'Select', 'select')}
           ${live ? button(fileIcons.refresh + ' Refresh', 'refresh') : ''}

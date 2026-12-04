@@ -1,7 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { createVerseLibrary } = require('../../lib/verse-library.cjs');
 const defaults = require('../../../etc/default/defaults.json');
 const words = require('../../../etc/default/words.json');
@@ -29,6 +31,103 @@ async function fixture(storage = memoryStorage(), platform = 'android') {
   await bridge.call('bootstrap'); await bridge.call('focus:new', 'one', '/');
   return { bridge, storage, call: bridge.call };
 }
+
+async function diskFilesystem(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'yhwh-storage-test-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const filename = target => path.join(root, target.directory, target.path);
+  const filesystem = {
+    getUri: async target => ({ uri: pathToFileURL(filename(target)).href }),
+    async stat(target) {
+      const stat = await fs.stat(filename(target));
+      return { type: stat.isDirectory() ? 'directory' : 'file', size: stat.size, mtime: stat.mtimeMs };
+    },
+    async readdir(target) {
+      const names = await fs.readdir(filename(target));
+      return { files: await Promise.all(names.map(async name => ({
+        name, ...await filesystem.stat({ ...target, path: path.join(target.path, name) }),
+      }))) };
+    },
+    mkdir: target => fs.mkdir(filename(target), { recursive: target.recursive }),
+    rmdir: target => fs.rm(filename(target), { recursive: target.recursive }),
+    readFile: async target => ({ data: await fs.readFile(filename(target), target.encoding || 'base64') }),
+    async writeFile(target) {
+      const file = filename(target);
+      if (target.recursive) await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, target.data, target.encoding || 'base64');
+    },
+    rename: ({ directory, from, toDirectory = directory, to }) => fs.rename(path.join(root, directory, from), path.join(root, toDirectory, to)),
+    copy: ({ directory, from, toDirectory = directory, to }) => fs.copyFile(path.join(root, directory, from), path.join(root, toDirectory, to), require('node:fs').constants.COPYFILE_EXCL),
+  };
+  return filesystem;
+}
+
+test('Android opens real shared storage after a grant and keeps legacy files at their existing paths', async t => {
+  const { createStorage } = await import('../src/storage.mjs');
+  const filesystem = await diskFilesystem(t);
+  await filesystem.writeFile({ directory: 'DATA', path: 'YHWH/old.md', data: 'Old note', encoding: 'utf8', recursive: true });
+  await filesystem.mkdir({ directory: 'EXTERNAL_STORAGE', path: 'Download', recursive: true });
+  const uri = (await filesystem.getUri({ directory: 'EXTERNAL_STORAGE', path: '' })).uri;
+  let granted = false;
+  const android = {
+    sharedStorage: async () => ({ available: true, uri: granted ? uri : undefined }),
+    requestSharedStorage: async () => { granted = true; },
+  };
+  const storage = createStorage('android', { android, filesystem });
+  const { call } = await fixture(storage);
+  assert.equal((await call('bootstrap')).initial.path, '/');
+  await assert.rejects(call('path:stat', '/sdcard/Download'), /Grant shared storage/);
+  assert.equal(await storage.requestSharedStorage(), '/sdcard');
+  const boot = await call('bootstrap');
+  assert.equal(boot.initial.path, '/sdcard');
+  assert.equal(boot.home, '/sdcard');
+  assert.equal(boot.samuel, false);
+  assert.match(await call('chat', 'one', { directory: '/sdcard' }, [{ content: 'Where am I?' }], [], 100), /\/sdcard, Abe/);
+  const shared = await call('navigate', 'one', '/sdcard');
+  assert.equal(shared.config.values.file_manager, 'true');
+  assert.deepEqual(shared.entries.map(entry => entry.path), ['/sdcard/Download']);
+  await call('file:save', '/sdcard/Download/note #1.md', 'Shared note');
+  assert.equal((await filesystem.readFile({ directory: 'EXTERNAL_STORAGE', path: 'Download/note #1.md', encoding: 'utf8' })).data, 'Shared note');
+  assert.equal(storage.mediaURI('/sdcard/Download/note #1.md'), uri + '/Download/note%20%231.md');
+  assert.deepEqual((await call('navigate', 'one', '..')).entries.map(entry => entry.path), ['/sdcard', '/old.md']);
+  await call('file:copy', '/old.md', '/sdcard/Download/old.md');
+  await call('file:trash', '/sdcard/Download/old.md');
+  assert.equal((await storage.list('/sdcard/.Trash')).length, 1);
+  assert.equal((await call('file:read', '/old.md')).content, 'Old note');
+  await call('settings:save', { default_directory: '/sdcard/Download' });
+  granted = false;
+  const reopened = createStorage('android', { android, filesystem });
+  const { call: resume } = await fixture(reopened);
+  assert.equal((await resume('bootstrap')).initial.path, '/');
+  assert.equal((await resume('bootstrap')).samuel, true);
+  await assert.rejects(resume('file:save', '/sdcard/Download/note #1.md', 'Wrong location'), /Grant shared storage/);
+  assert.equal((await resume('file:read', '/old.md')).content, 'Old note');
+});
+
+test('Files-picked iOS folders keep their own paths and handle in-place edits', async t => {
+  const { createStorage } = await import('../src/storage.mjs');
+  const filesystem = await diskFilesystem(t);
+  await filesystem.mkdir({ directory: 'DATA', path: 'Notes', recursive: true });
+  await filesystem.mkdir({ directory: 'PICKED', path: '', recursive: true });
+  const uri = (await filesystem.getUri({ directory: 'PICKED', path: '' })).uri;
+  let picked = false;
+  const folders = {
+    locations: async () => ({ folders: picked ? [{ id: 'picked', name: 'Notes', uri }] : [] }),
+    pick: async () => { picked = true; return { id: 'picked' }; },
+    access: ({ operation, ...target }) => filesystem[operation]({ ...target, directory: 'PICKED' }),
+  };
+  const storage = createStorage('ios', { folders, filesystem });
+  const { call } = await fixture(storage, 'ios');
+  assert.equal((await call('bootstrap')).initial.path, '/');
+  assert.equal(await storage.openFolder(), '/Notes-2');
+  await call('file:save', '/Notes-2/note.md', 'Picked folder');
+  assert.equal((await filesystem.readFile({ directory: 'PICKED', path: 'note.md', encoding: 'utf8' })).data, 'Picked folder');
+  assert.deepEqual((await storage.list('/')).map(item => item.path), ['/Notes', '/Notes-2']);
+  await assert.rejects(call('file:trash', '/Notes-2'), /storage root/);
+  const { call: resume } = await fixture(createStorage('ios', { folders, filesystem }), 'ios');
+  assert.equal((await resume('file:read', '/Notes-2/note.md')).content, 'Picked folder');
+  assert.equal((await resume('path:stat', '/Notes')).directory, true);
+});
 test('mobile saves key directives in workspace .bshrc and rejects stale edits', async () => {
   const { call, storage } = await fixture();
   const source = '# My keyboard shortcuts\r\n';
@@ -78,14 +177,15 @@ test('Yue remembers both Joshes offline and still answers workspace questions', 
   assert.match(await ask('Tell me about the tomb'), /Jericho.*tomb.*remember when we did both/);
   assert.match(await ask('Where am I?'), /You’re in \/, Josh/);
 });
-test('Android and iOS use Samuel even when chat receives a different edition', async () => {
-  for (const platform of ['android', 'ios']) {
-    const { call } = await fixture(memoryStorage(), platform);
-    assert.equal((await call('bootstrap')).samuel, true);
-    const ask = content => call('chat', 'one', { directory: '/' }, [{ role: 'user', content }], [], 140);
-    assert.match(await ask('Where am I?'), /You’re in \/, Dave/);
-    assert.match(await ask('Can you change a file?'), /behind the glass, Dave/);
-  }
+test('Samuel is the Android fallback, and Files-visible iOS Documents starts in Abe mode', async () => {
+  const { call: android } = await fixture(memoryStorage(), 'android');
+  assert.equal((await android('bootstrap')).samuel, true);
+  const ask = (call, content, energy) => call('chat', 'one', { directory: '/' }, [{ role: 'user', content }], [], energy);
+  assert.match(await ask(android, 'Where am I?', 140), /You’re in \/, Dave/);
+  assert.match(await ask(android, 'Can you change a file?', 140), /behind the glass, Dave/);
+  const { call: ios } = await fixture(memoryStorage(), 'ios');
+  assert.equal((await ios('bootstrap')).samuel, false);
+  assert.match(await ask(ios, 'Where am I?', 100), /You’re in \/, Abe/);
   const { call, storage } = await fixture(memoryStorage(), 'web');
   assert.equal((await call('bootstrap')).samuel, false);
   await storage.mkdir('/example');
@@ -259,9 +359,10 @@ test('native sharing and iOS privacy configuration remain present', async () => 
   const config = require('../../capacitor.config.json'); assert.equal(config.server?.url, undefined);
   const root = path.resolve(__dirname, '..');
   assert.match(await fs.readFile(path.join(root, 'android/app/src/main/res/xml/file_paths.xml'), 'utf8'), /files-path[^>]+YHWH\//);
+  assert.match(await fs.readFile(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8'), /android.permission.MANAGE_EXTERNAL_STORAGE/);
   assert.match(await fs.readFile(path.join(root, 'ios/App/App/Info.plist'), 'utf8'), /UIFileSharingEnabled/);
   assert.match(await fs.readFile(path.join(root, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8'), /PrivacyInfo.xcprivacy in Resources/);
-  assert.match(await fs.readFile(path.join(root, 'ios/App/App/PrivacyInfo.xcprivacy'), 'utf8'), /C617.1/);
+  assert.match(await fs.readFile(path.join(root, 'ios/App/App/PrivacyInfo.xcprivacy'), 'utf8'), /C617\.1.*3B52\.1/);
   assert.match(await fs.readFile(path.join(root, 'android/app/build.gradle'), 'utf8'), /prepareYhwhWeb/);
   assert.match(await fs.readFile(path.join(root, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8'), /prepare.cjs ios/);
 });

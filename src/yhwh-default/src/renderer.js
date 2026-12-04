@@ -1154,7 +1154,7 @@ function shellDirectoryHelp() {
     ['/', 'Root of this view. Use un go or Set / to open a folder as the root of a new tab.', tab.worldRoot || tab.systemRoot],
   ];
   const mobile = boot.interface === 'mobile';
-  const note = mobile ? 'The Initial runs pipes, commands, and scripts in the app’s workspace.'
+  const note = mobile ? 'The Initial runs pipes, commands, and scripts in the folders you can access in Files.'
     : 'The terminal runs under your operating-system account. You can also choose the Initial from the Terminal menu.';
   const dialog = modal('Shell directories', `<dl class="shell-directory-help">${directories.map(([symbol, label, directory]) =>
     `<dt><code>${symbol}</code> ${escape(label)}</dt><dd><code>${escape(symbol === '.' ? displayPath(directory, tab) : basename(directory))}</code></dd>`).join('')}</dl>
@@ -1334,7 +1334,10 @@ function settings() {
     `<option value="${value}" ${values.genesis_background === value ? 'selected' : ''}>${label}</option>`).join('');
   dialog.querySelector('[data-section="appearance"] h3').insertAdjacentHTML('afterend',
     row('Genesis background', 'Choose the artwork on the Genesis welcome screen.', `<select name="genesis_background">${backgrounds}</select>`));
-  dialog.querySelector('[data-section="files"] h3').insertAdjacentHTML('afterend', row('Default directory', mobile ? 'Opens from the app icon. Leave blank to open the app’s storage root (/).' : 'Opens from the app launcher. Leave blank to open your home directory.', `<input name="default_directory" value="${escape(boot.defaultDirectory)}" autocomplete="off" spellcheck="false">`));
+  const defaultDirectoryHelp = mobile && boot.platform === 'android'
+    ? 'Leave blank to start in shared storage when access is granted.'
+    : 'Leave blank to open your home directory.';
+  dialog.querySelector('[data-section="files"] h3').insertAdjacentHTML('afterend', row('Default directory', defaultDirectoryHelp, `<input name="default_directory" value="${escape(boot.defaultDirectory)}" autocomplete="off" spellcheck="false">`));
   const presenceSettings = dialog.querySelector('[data-section="presence"]');
   presenceSettings.insertAdjacentHTML('beforeend', '<p><button type="button" data-command="merch-setup">Merch store setup</button></p>');
   addGenesisTranslation(presenceSettings);
@@ -1370,11 +1373,13 @@ function settings() {
     try {
       const data = Object.fromEntries(new FormData(event.target)), scope = data._scope; delete data._scope;
       if (data.stripe_payment_link && !stripePaymentLinkPattern.test(data.stripe_payment_link)) throw new Error('Enter a Stripe Payment Link beginning with https://buy.stripe.com/.');
-      const startDirectory = data.default_directory.trim();
+      let startDirectory = data.default_directory.trim();
       delete data.default_directory;
       if (startDirectory !== (boot.defaultDirectory || '') && startDirectory) {
         const destination = startDirectory === '~' ? boot.home : join(boot.home, startDirectory.replace(/^~\//, ''));
-        if (!(await call('path:stat', destination)).directory) throw new Error('Choose an existing default directory.');
+        const info = await call('path:stat', destination);
+        if (!info.directory) throw new Error('Choose an existing default directory.');
+        if (mobile) startDirectory = info.path;
       }
       const assignedKeys = new Set();
       for (const [id, { key }] of keyControls) {
@@ -2801,7 +2806,13 @@ for (const [selector, area] of [['#navigation-area', 'left'], ['#right-panels', 
   // A small public surface for plugins and interactive inspection. No Node in
   // the renderer; disk operations still cross the explicit preload boundary.
   window.YHWH = { ...pluginAPI(), commands, tabs, active, run, refresh, newTab, openFile, setAnchor, focusTerminal: revealTerminal, universe: initialUniverse };
-  window.YHWH.initial = installInitial(window.YHWH, { home: boot.home, mobile: boot.interface === 'mobile', platform: boot.platform, call, promptPath, displayPath });
+  const mobile = boot.interface === 'mobile';
+  if (mobile) window.YHWH.updateMobileHome = (home, samuel) => {
+    if (boot.home === home && boot.samuel === samuel) return;
+    Object.assign(boot, { home, samuel });
+    update();
+  };
+  window.YHWH.initial = installInitial(window.YHWH, { get home() { return boot.home; }, mobile, platform: boot.platform, call, promptPath, displayPath });
   installLogos(window.YHWH, { mobile: boot.interface === 'mobile', call, modal, openBin: async (tab, directory) => {
     if (!withinPath(directory, tab.worldRoot || tab.systemRoot)) tab = await newTab(directory);
     tab.showFiles = true;

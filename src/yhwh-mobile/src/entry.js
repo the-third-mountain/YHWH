@@ -13,12 +13,14 @@ import fanMail from '../../../etc/default/fan-mail.json';
 import sinaiBooks from '../../../mnt/sinai/mnt/sinai/README.md';
 import horebBooks from '../../../mnt/roots/mnt/horeb/READWE.md';
 import { createStorage } from './storage.mjs';
-import { createMobileBridge, HOME, normalize } from './bridge.mjs';
+import { createMobileBridge } from './bridge.mjs';
 import { installMobile, pickPath } from './mobile.js';
 import './mobile.css';
 
-const storage = createStorage(Capacitor.getPlatform());
-const workspaceViewer = registerPlugin('WorkspaceViewer');
+const platform = Capacitor.getPlatform();
+const workspaceViewer = platform === 'android' ? registerPlugin('WorkspaceViewer') : undefined;
+const folders = platform === 'ios' ? registerPlugin('WorkspaceFolders') : undefined;
+const storage = createStorage(platform, { android: workspaceViewer, folders });
 await storage.init();
 const verses = createVerseLibrary({
   loadData: async () => { const response = await fetch('./verses.json'); if (!response.ok) throw new Error('The bundled verse library could not load.'); return response.json(); },
@@ -37,7 +39,7 @@ async function circus() {
   return withCartoon(pair, encoded);
 }
 window.yhwh = createMobileBridge({
-  platform: Capacitor.getPlatform(), storage, defaults, words, verses,
+  platform, storage, defaults, words, verses,
   fanMail, bookLists: { sinai: sinaiBooks, horeb: horebBooks },
   circus: Capacitor.isNativePlatform() ? circus : undefined,
   builtinPlugins: [{ directory: 'hello-world', source: await (await fetch('./hello-world.js')).text() }],
@@ -50,7 +52,7 @@ window.yhwh = createMobileBridge({
   share: async (path, { shareOnly = false } = {}) => {
     if (Capacitor.isNativePlatform()) {
       const uri = await storage.uri(path);
-      if (Capacitor.getPlatform() === 'android' && !shareOnly && (await workspaceViewer.open({ uri })).opened) return;
+      if (workspaceViewer && !shareOnly && (await workspaceViewer.open({ uri })).opened) return;
       await Share.share({ title: path.split('/').at(-1), files: [uri] });
     } else {
       const url = URL.createObjectURL(new Blob([await storage.read(path)]));
@@ -60,19 +62,23 @@ window.yhwh = createMobileBridge({
   choose: (...args) => pickPath(storage, ...args),
 });
 if (Capacitor.isNativePlatform()) {
-  const rootURI = await storage.uri(HOME);
-  window.yhwh.fileURL = path => Capacitor.convertFileSrc(rootURI.replace(/\/$/, '') + normalize(path).split('/').map(encodeURIComponent).join('/'));
+  window.yhwh.fileURL = path => {
+    const uri = storage.mediaURI(path);
+    if (uri) return Capacitor.convertFileSrc(uri);
+  };
 }
 document.body.classList.add('is-mobile');
 window.addEventListener('yhwh:ready', () => {
   const app = window.YHWH;
-  installMobile(app, storage);
+  const refreshFiles = installMobile(app, storage);
   if (Capacitor.isNativePlatform()) {
     App.addListener('backButton', () => app.run('mobile-back')).catch(error => app.notice(error.message));
-    App.addListener('appStateChange', ({ isActive }) => { if (isActive) app.refresh().catch(error => app.notice(error.message)); }).catch(error => app.notice(error.message));
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) refreshFiles().catch(error => app.notice(error.message));
+    }).catch(error => app.notice(error.message));
     // Native keyboard resizing and visualViewport keep editing controls above
     // the software keyboard. No unsaved editor buffer is discarded on pause.
-    if (Capacitor.getPlatform() === 'ios') {
+    if (platform === 'ios') {
       Keyboard.addListener('keyboardWillShow', () => document.body.classList.add('keyboard-open'));
       Keyboard.addListener('keyboardWillHide', () => document.body.classList.remove('keyboard-open'));
     }

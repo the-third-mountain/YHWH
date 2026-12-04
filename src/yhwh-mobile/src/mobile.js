@@ -68,6 +68,52 @@ export function installMobile(app, storage) {
   const closeDrawer = () => { if (app.active()?.showFiles) app.run('toggle-files'); };
   const closeSheets = () => { for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); };
   const command = (id, name, run) => app.addCommand({ id, name, run });
+  const android = storage.platform === 'android', ios = storage.platform === 'ios';
+  const sharedLabel = () => storage.sharedPath ? 'Shared storage' : 'Grant shared storage access…';
+  const storageButton = android || ios ? document.createElement('button') : null;
+  if (storageButton) {
+    storageButton.type = 'button';
+    storageButton.className = 'mobile-storage-action';
+    storageButton.dataset.command = android ? 'mobile-shared-storage' : 'mobile-open-folder';
+    document.querySelector('#files .directory-shortcuts').after(storageButton);
+  }
+  const updateStorageButton = () => {
+    if (!storageButton) return;
+    storageButton.textContent = android ? sharedLabel() : 'Open folder…';
+    storageButton.hidden = android && !!storage.sharedPath;
+  };
+  updateStorageButton();
+  const showFiles = async path => {
+    if (app.active().worldRoot) await app.newTab(path);
+    else await app.navigate(path);
+    await app.run('focus-files');
+  };
+  const refreshFiles = async () => {
+    await storage.refreshAccess();
+    app.updateMobileHome(storage.home, storage.samuel);
+    updateStorageButton();
+    await app.refresh();
+  };
+  if (android) {
+    command('mobile-app-files', 'App files', () => showFiles(HOME));
+    command('mobile-shared-storage', 'Open shared storage', async () => {
+      if (storage.sharedPath) return showFiles(storage.sharedPath);
+      if (!storage.sharedAvailable) throw new Error('Android shared storage is unavailable right now.');
+      if (storageButton.disabled) return;
+      storageButton.disabled = true;
+      try {
+        const path = await storage.requestSharedStorage();
+        app.updateMobileHome(storage.home, storage.samuel);
+        updateStorageButton();
+        if (path) await showFiles(path);
+        else app.notice('Allow storage access for YHWH to browse shared storage.');
+      } finally { storageButton.disabled = false; }
+    });
+  }
+  if (ios) command('mobile-open-folder', 'Open folder from Files', async () => {
+    const path = await storage.openFolder();
+    if (path) await showFiles(path);
+  });
   const nav = document.createElement('nav'); nav.id = 'mobile-nav'; nav.setAttribute('aria-label', 'Mobile navigation');
   nav.innerHTML = `
     <button data-command="toggle-files" aria-label="Files">
@@ -157,9 +203,18 @@ export function installMobile(app, storage) {
     return content;
   }
   command('mobile-create', 'Create or find note', () => menu('Create or find note', [['New note', 'new-file'], ['Find a file', 'open-file'], ['New folder', 'new-directory'], ['Make new universe', 'universe-new'], ['Import files…', 'mobile-import']]));
-  command('mobile-actions', 'Mobile menu', () => menu('YHWH', [['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['Help and shortcuts', 'help'], ['Keyboard bindings', 'hotkeys'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut));
+  command('mobile-actions', 'Mobile menu', () => {
+    const locations = android ? [[sharedLabel(), 'mobile-shared-storage'], ['App files', 'mobile-app-files']]
+      : ios ? [['Open folder…', 'mobile-open-folder']] : [];
+    menu('YHWH', [...locations, ['Talk to YHWH', 'chat'], ['Shell directories (~ . @ /)', 'shell-directory-help'], ['Use folder as /', 'mobile-root'], ['Leave folder root', 'leave-world'], ['Commands', 'palette'], ['Settings', 'settings'], ['Help and shortcuts', 'help'], ['Keyboard bindings', 'hotkeys'], ['In the margins', 'margins'], ['Inbox', 'inbox'], ['Import files…', 'mobile-import'], ['Export or share file…', 'mobile-share'], ['Files and backups', 'mobile-guide']]).append(merchShortcut);
+  });
   command('mobile-guide', 'Mobile files and backups', () => {
-    const dialog = sheet('Files and backups'); dialog.querySelector('.mobile-sheet-content').innerHTML = '<p><code>/</code> opens the app’s storage. Use Import files for documents from shared device storage and Export or share file to send files elsewhere. On iOS, see Files → On My iPhone/iPad → YHWH.</p><p>Save edits before leaving. YHWH also keeps a recovery draft if the operating system stops the app. Trash moves files to the hidden <code>/.Trash</code> folder; enable hidden files to recover them.</p><p>Keep exported backups. Uninstalling the app removes its local files and settings. Use the Initial for programmable in-app commands, aliases and Words. Connect YHWH explains the available Codex account workflow.</p>';
+    const location = android
+      ? 'Grant shared storage access to browse and edit the files on your phone. The <code>~</code> shortcut opens shared storage with access granted. Open <strong>App files</strong> from the menu for files saved in YHWH’s own storage.'
+      : ios ? 'Find your notes in Files → On My iPhone/iPad → YHWH. In YHWH, tap <strong>Open folder…</strong> to edit a folder in place through Files.'
+        : '<code>/</code> opens the browser’s local workspace.';
+    const dialog = sheet('Files and backups');
+    dialog.querySelector('.mobile-sheet-content').innerHTML = `<p>${location} Use Import files to copy files into the current folder, or Export or share file to send a saved file elsewhere.</p><p>Save edits before leaving. YHWH keeps a recovery draft if the operating system stops the app. Trash moves files to the hidden <code>.Trash</code> folder at the top of their storage location. Enable hidden files to recover them.</p><p>Keep exported backups of app files. Uninstalling removes app-owned files and settings. Use the Initial for programmable in-app commands, aliases and Words.</p>`;
   });
   command('open-guide', 'Open the mobile guide', () => app.run('mobile-guide'));
   for (const id of ['toggle-terminal', 'expand-terminal', 'focus-terminal', 'toggle-navigation']) {
@@ -259,4 +314,5 @@ export function installMobile(app, storage) {
   };
   window.visualViewport?.addEventListener('resize', viewport); window.addEventListener('resize', viewport);
   viewport(); sync();
+  return refreshFiles;
 }

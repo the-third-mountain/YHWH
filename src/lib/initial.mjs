@@ -120,7 +120,8 @@ export function resolvePath(input, cwd, home, root) {
 }
 export function createInitial(host) {
   let aliases = [], words = [], rcVersion, initialized = false, writing = Promise.resolve();
-  const home = host.home, rcPath = `${home.replace(/\/$/, '')}/.initialrc`, bin = `${home.replace(/\/$/, '')}/bin`;
+  const shellHome = (host.shellHome || host.home).replace(/\/$/, '');
+  const rcPath = `${shellHome}/.initialrc`, bin = `${shellHome}/bin`;
   const requireRun = action => { throw new Error(`Use Run to ${action}.`); };
   const maybeRead = async path => { try { return await host.read(path); } catch (error) { if (/ENOENT|not found|does not exist/i.test(error.message)) return null; throw error; } };
   async function reload() {
@@ -174,7 +175,7 @@ export function createInitial(host) {
   }
   async function run(source, options = {}) {
     if (!initialized) await reload();
-    const context = { cwd: host.cwd(), root: host.root?.(), stack: [], budget: { remaining: 200 }, args: [], ...options };
+    const context = { cwd: host.cwd(), home: host.home, root: host.root?.(), stack: [], budget: { remaining: 200 }, args: [], ...options };
     return execute(source, context);
   }
   async function expand(raw, context) {
@@ -192,7 +193,7 @@ export function createInitial(host) {
           value += asText(await execute(raw.slice(i+2,end), { ...context, depth: (context.depth || 0) + 1, capture: true, args: context.args } )).replace(/\n+$/, ''); i=end; continue;
         }
         const variable=raw.slice(i+1).match(/^(HOME|PWD|PATH|@|[1-9])/);
-        if (variable) { const name=variable[0]; value += name==='HOME' ? home : name==='PWD' ? context.cwd : name==='PATH' ? '~/bin:/bin:/usr/bin' : name==='@' ? context.args.join(' ') : context.args[Number(name)-1] || ''; i+=name.length; continue; }
+        if (variable) { const name=variable[0]; value += name==='HOME' ? context.home : name==='PWD' ? context.cwd : name==='PATH' ? '~/bin:/bin:/usr/bin' : name==='@' ? context.args.join(' ') : context.args[Number(name)-1] || ''; i+=name.length; continue; }
       }
       value += c;
     }
@@ -220,7 +221,7 @@ export function createInitial(host) {
           const token=stage[i];
           if (typeof token === 'string') {
             if (!stage[i+1]?.word || ['>', '>>'].includes(token) && outputPath) throw new Error('Choose one file after a redirect.');
-            const path=resolvePath(await expand(stage[++i].word, context), context.cwd, home, context.root);
+            const path=resolvePath(await expand(stage[++i].word, context), context.cwd, context.home, context.root);
             if (token === '<') { const file=await host.read(path); if (file.kind !== 'text') throw new Error('Read a text file for input.'); input=text(file.content); }
             else { outputPath=path; append=token==='>>'; }
           } else argv.push(await expand(token.word, context));
@@ -256,7 +257,7 @@ export function createInitial(host) {
         if (context.root && anchor !== context.root && !anchor.startsWith(context.root + '/')) throw new Error('@ is outside the current folder root.');
         value = anchor.replace(/\/$/, '') + (value.slice(1) || '/');
       }
-      return resolvePath(value, context.cwd, home, context.root);
+      return resolvePath(value, context.cwd, context.home, context.root);
     };
     const matchesAlias = alias => alias.name === name || alias.names.includes(name);
     const alias = !atomicPath && (aliases.find(matchesAlias) || context.tutorialLetters?.find(matchesAlias));
@@ -307,7 +308,7 @@ export function createInitial(host) {
     }
     if (name==='echo') return text(args.join(' '));
     if (name==='ls') return { kind: 'entries', entries: await host.list(path(args[0] || '.')) };
-    if (name==='cd') { const target=path(args[0] || context.root || home); const stat=await host.stat(target); if (!stat.directory) throw new Error('Choose a folder.'); context.cwd=target; if (!context.capture && !context.preview) await host.navigate(target); return text(target); }
+    if (name==='cd') { const target=path(args[0] || context.root || context.home); const stat=await host.stat(target); if (!stat.directory) throw new Error('Choose a folder.'); context.cwd=target; if (!context.capture && !context.preview) await host.navigate(target); return text(target); }
     if (name==='mkdir' || name==='touch') { requireArgs(1); const target=path(args[0]); if (name==='touch') { try { await host.stat(target); return text(target); } catch(error) { if (!/ENOENT|not found|does not exist/i.test(error.message)) throw error; } } await host.create(target,name==='mkdir'); return text(target); }
     if (name==='cat') { if (!args.length) return input; const contents=[]; for (const arg of args) { const file=await host.read(path(arg)); if (file.kind !== 'text') throw new Error('cat reads saved UTF-8 text. Use open for other formats.'); contents.push(file.content); } return text(contents.join('\n')); }
     if (name==='cp' || name==='mv') { requireArgs(2); await host[name==='cp'?'copy':'move'](path(args[0]),path(args[1])); return text(path(args[1])); }
@@ -329,7 +330,7 @@ export function createInitial(host) {
       if (target && !(await host.stat(target)).directory) throw new Error('Choose a folder.');
       const cwd = context.preview ? null : await host.chroot(target);
       context.root = context.preview ? target : host.root?.() || target;
-      context.cwd = cwd || target || home;
+      context.cwd = cwd || target || context.home;
       return text(target ? 'This folder is now /. Use chroot --leave to return.' : 'Returned to the workspace.');
     }
     if (name==='help') return text(args[0] ? help(args[0]) : 'The Initial · a terminal for fingers.\nTap tiles, type names, or draw your own gestures.\nLetters live in ~/.initialrc. Logos are files in ~/bin.\nPATH: ~/bin → /bin Atomics → /usr/bin Builtins.\nUse | to pass output, a new line to do the next thing, > to save output, and $() to use output as an argument.\n\n' + atomics.map(([name,label])=>`${name} — ${label}`).join('\n'));
@@ -337,7 +338,7 @@ export function createInitial(host) {
     if (builtin) { if (context.capture) throw new Error('App actions do not produce text for $().'); if (context.preview) requireRun(`open ${builtin.name}`); await (context.display?.builtin ? context.display.builtin(builtin) : builtin.run()); return text(''); }
     throw new Error(`No command named “${name}”. Browse Atomics, Builtins, Letters or Logos.`);
   }
-  return { reload, catalog, run, saveAlias, removeAlias, saveWord, help, home, rcPath, bin, readWord: name => host.read(`${bin}/${name}`) };
+  return { reload, catalog, run, saveAlias, removeAlias, saveWord, help, get home() { return host.home; }, rcPath, bin, readWord: name => host.read(`${bin}/${name}`) };
 }
 
 // Resample normalized paths so gestures are independent of screen size and speed.

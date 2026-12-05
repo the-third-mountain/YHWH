@@ -39,6 +39,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -56,6 +59,7 @@ public final class MainActivity extends Activity {
     private static final String SHI = "shi";
     private static final String HOURGLASS = "hourglass";
     private static final String ASKED_NOTIFICATIONS = "asked_notifications";
+    private static final int[] SNOOZE_DURATIONS = { 0, 5, 10, 15, 20, 30 };
     private static final int ASK_NOTIFICATIONS = 1;
     private static final int ASK_CORRECTION_NOTIFICATION = 2;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -82,7 +86,7 @@ public final class MainActivity extends Activity {
     private TextView languages;
     private TextView sleepy;
     private Page page = Page.ALARMS;
-    private boolean ringing;
+    private long ringingAt;
     private boolean resumed;
 
     private AlertDialog editor;
@@ -137,7 +141,7 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         renderPage();
         syncRinging();
-        if (!ringing && state != null && state.containsKey("editor_id")) {
+        if (ringingAt == 0 && state != null && state.containsKey("editor_id")) {
             openEditor(state.getInt("editor_id"), state.getInt("editor_hour"),
                     state.getInt("editor_minute"), state.getBoolean("editor_enabled"));
         }
@@ -196,7 +200,7 @@ public final class MainActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (page == Page.ALARMS || ringing) super.onBackPressed();
+        if (page == Page.ALARMS || ringingAt != 0) super.onBackPressed();
         else navigateBack();
     }
 
@@ -211,9 +215,10 @@ public final class MainActivity extends Activity {
     }
 
     private void syncRinging() {
-        boolean active = alarmClock.isRinging();
-        if (ringing == active) return;
-        ringing = active;
+        long occurrence = alarmClock.ringingAt();
+        if (ringingAt == occurrence) return;
+        ringingAt = occurrence;
+        boolean active = ringingAt != 0;
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(active);
             setTurnScreenOn(active);
@@ -235,7 +240,7 @@ public final class MainActivity extends Activity {
         alarmList = null;
         content.removeAllViews();
         scroll.scrollTo(0, 0);
-        if (ringing) renderRinging();
+        if (ringingAt != 0) renderRinging();
         else if (page == Page.ALARMS) renderHome();
         else renderSettings();
 
@@ -249,7 +254,7 @@ public final class MainActivity extends Activity {
                     (android.window.OnBackInvokedCallback) backCallback);
             backCallback = null;
         }
-        if (page != Page.ALARMS && !ringing) {
+        if (page != Page.ALARMS && ringingAt == 0) {
             android.window.OnBackInvokedCallback callback = this::navigateBack;
             backCallback = callback;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -258,25 +263,35 @@ public final class MainActivity extends Activity {
     }
 
     private void renderHome() {
+        boolean elarm = alarmClock.isElarm();
         LinearLayout header = row();
-        ImageView mark = icon(R.drawable.ui_hourglass);
-        header.addView(mark, new LinearLayout.LayoutParams(dp(17), dp(18)));
-        TextView wordmark = label(R.string.brand, 11, SAND, MEDIUM);
-        wordmark.setLetterSpacing(.22f);
         LinearLayout.LayoutParams name = new LinearLayout.LayoutParams(0, WRAP, 1);
-        name.setMarginStart(dp(9));
-        header.addView(wordmark, name);
+        if (elarm) {
+            TextView title = label(R.string.elarm, 34, CREAM, SERIF);
+            if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+            header.addView(title, name);
+        } else {
+            ImageView mark = icon(R.drawable.ui_hourglass);
+            header.addView(mark, new LinearLayout.LayoutParams(dp(17), dp(18)));
+            TextView wordmark = label(R.string.brand, 11, SAND, MEDIUM);
+            wordmark.setLetterSpacing(.22f);
+            name.setMarginStart(dp(9));
+            header.addView(wordmark, name);
+        }
         header.addView(iconButton(R.drawable.ui_gear, R.string.settings, () -> openPage(Page.SETTINGS)),
                 new LinearLayout.LayoutParams(dp(48), dp(48)));
         content.addView(header, full());
 
-        buildHero();
-
-        languages = label(R.string.languages, 14, MUTED, SERIF_ITALIC);
-        languages.setLineSpacing(dp(2), 1);
-        languages.setPadding(dp(4), 0, dp(4), 0);
-        content.addView(languages, marginTop(12));
-        applyMode(appearance.getBoolean(SHI, false));
+        if (elarm) {
+            content.addView(label(R.string.elarm_active, 15, MUTED, Typeface.DEFAULT), marginTop(4));
+        } else {
+            buildHero();
+            languages = label(R.string.languages, 14, MUTED, SERIF_ITALIC);
+            languages.setLineSpacing(dp(2), 1);
+            languages.setPadding(dp(4), 0, dp(4), 0);
+            content.addView(languages, marginTop(12));
+            applyMode(appearance.getBoolean(SHI, false));
+        }
 
         LinearLayout actions = row();
         TextView heading = label(R.string.alarms, 30, CREAM, SERIF);
@@ -430,7 +445,7 @@ public final class MainActivity extends Activity {
         if (alarmList == null) return;
         alarmList.removeAllViews();
         List<AlarmClock.Alarm> alarms = alarmClock.alarms();
-        boolean enabled = alarms.stream().anyMatch(alarm -> alarm.enabled);
+        boolean enabled = !alarmClock.isElarm() && alarms.stream().anyMatch(alarm -> alarm.enabled);
         if (enabled && !alarmClock.canSchedule()) {
             alarmList.addView(accessCard(R.string.allow_exact_title, R.string.allow_exact_hint,
                     R.string.allow_exact, this::openExactAlarmSettings));
@@ -479,7 +494,14 @@ public final class MainActivity extends Activity {
         tap.addView(label(baseDigits(alarm.hour) + ":" + baseDigits(alarm.minute),
                 33, alarm.enabled ? CREAM : MUTED, SERIF));
         tap.addView(label(getString(R.string.daily_time, time), 13, MUTED, Typeface.DEFAULT), marginTop(2));
-        tap.setContentDescription(getString(R.string.edit_time, time));
+        String description = getString(R.string.edit_time, time);
+        if (alarm.enabled && alarm.snoozedUntil > System.currentTimeMillis()) {
+            ZonedDateTime until = Instant.ofEpochMilli(alarm.snoozedUntil).atZone(ZoneId.systemDefault());
+            String snooze = getString(R.string.snoozed_until, decimalTime(until.getHour(), until.getMinute()));
+            tap.addView(label(snooze, 13, SAND, Typeface.DEFAULT), marginTop(2));
+            description += ". " + snooze;
+        }
+        tap.setContentDescription(description);
         tap.setFocusable(true);
         tap.setOnClickListener(view -> openEditor(alarm.id, alarm.hour, alarm.minute, alarm.enabled));
         card.addView(tap, new LinearLayout.LayoutParams(0, WRAP, 1));
@@ -517,7 +539,9 @@ public final class MainActivity extends Activity {
         NumberPicker.OnValueChangeListener update = (picker, old, value) -> updatePreview.run();
         hourPicker.setOnValueChangedListener(update);
         minutePicker.setOnValueChangedListener(update);
-        form.addView(label(R.string.base_one, 14, MUTED, SERIF_ITALIC), marginTop(11));
+        if (!alarmClock.isElarm()) {
+            form.addView(label(R.string.base_one, 14, MUTED, SERIF_ITALIC), marginTop(11));
+        }
 
         ScrollView body = new ScrollView(this);
         body.addView(form, new ScrollView.LayoutParams(MATCH, WRAP));
@@ -624,6 +648,8 @@ public final class MainActivity extends Activity {
     }
 
     private void renderSettings() {
+        boolean elarm = alarmClock.isElarm();
+        if (elarm && page == Page.ADVANCED) page = Page.SETTINGS;
         LinearLayout header = row();
         header.addView(iconButton(R.drawable.ui_back, R.string.back, this::navigateBack),
                 new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -639,28 +665,79 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        LinearLayout background = row();
-        background.setPadding(dp(16), dp(12), dp(16), dp(12));
-        background.setBackground(shape(CARD, BORDER, 18));
-        background.addView(settingsCopy(R.string.background_setting, R.string.background_setting_hint),
-                new LinearLayout.LayoutParams(0, WRAP, 1));
+        Switch mode = toggle(elarm);
+        mode.setOnCheckedChangeListener((view, enabled) -> {
+            if (enabled) {
+                view.setChecked(false);
+                showSecondary(new AlertDialog.Builder(this)
+                        .setTitle(R.string.elarm)
+                        .setMessage(R.string.elarm_warning)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.enable_elarm, (dialog, action) -> changeElarm(true)));
+            } else {
+                changeElarm(false);
+            }
+        });
+        content.addView(settingsSwitch(R.string.elarm, R.string.elarm_hint, mode), marginTop(18));
+        content.addView(settingsRow(R.string.mo_sleep, snoozeDuration(alarmClock.snoozeMinutes()),
+                this::chooseSnooze), marginTop(8));
+        if (elarm) return;
+
         Switch hourglass = toggle(appearance.getBoolean(HOURGLASS, true));
-        hourglass.setMinHeight(dp(48));
-        hourglass.setContentDescription(getString(R.string.background_setting));
         hourglass.setOnCheckedChangeListener((view, value) -> appearance.edit().putBoolean(HOURGLASS, value).apply());
-        background.addView(hourglass, new LinearLayout.LayoutParams(WRAP, WRAP));
-        content.addView(background, marginTop(18));
-        content.addView(settingsRow(R.string.notification_setting, R.string.notification_setting_hint,
+        content.addView(settingsSwitch(R.string.background_setting, R.string.background_setting_hint, hourglass),
+                marginTop(8));
+        content.addView(settingsRow(R.string.notification_setting, getString(R.string.notification_setting_hint),
                 this::offerNotifications), marginTop(8));
         if (Build.VERSION.SDK_INT >= 34 && !alarmClock.canUseFullScreenIntent()) {
-            content.addView(settingsRow(R.string.lock_screen_setting, R.string.lock_screen_hint,
+            content.addView(settingsRow(R.string.lock_screen_setting, getString(R.string.lock_screen_hint),
                     () -> startActivity(systemSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT))), marginTop(8));
         }
-        content.addView(settingsRow(R.string.advanced, R.string.advanced_hint,
+        content.addView(settingsRow(R.string.advanced, getString(R.string.advanced_hint),
                 () -> openPage(Page.ADVANCED)), marginTop(8));
     }
 
-    private View settingsRow(int title, int hint, Runnable open) {
+    private void changeElarm(boolean enabled) {
+        alarmClock.setElarm(enabled);
+        openPage(Page.SETTINGS);
+    }
+
+    private String snoozeDuration(int minutes) {
+        return minutes == 0 ? getString(R.string.snooze_off)
+                : getResources().getQuantityString(R.plurals.snooze_duration, minutes, minutes);
+    }
+
+    private void chooseSnooze() {
+        int current = alarmClock.snoozeMinutes();
+        int selected = -1;
+        String[] choices = new String[SNOOZE_DURATIONS.length];
+        for (int index = 0; index < choices.length; index++) {
+            int duration = SNOOZE_DURATIONS[index];
+            choices[index] = snoozeDuration(duration);
+            if (current == duration) selected = index;
+        }
+        showSecondary(new AlertDialog.Builder(this)
+                .setTitle(R.string.mo_sleep)
+                .setSingleChoiceItems(choices, selected, (dialog, index) -> {
+                    alarmClock.setSnoozeMinutes(SNOOZE_DURATIONS[index]);
+                    dialog.dismiss();
+                    renderPage();
+                })
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    private View settingsSwitch(int title, int hint, Switch control) {
+        LinearLayout row = row();
+        row.setPadding(dp(16), dp(12), dp(16), dp(12));
+        row.setBackground(shape(CARD, BORDER, 18));
+        row.addView(settingsCopy(title, getString(hint)), new LinearLayout.LayoutParams(0, WRAP, 1));
+        control.setMinHeight(dp(48));
+        control.setContentDescription(getString(title));
+        row.addView(control, new LinearLayout.LayoutParams(WRAP, WRAP));
+        return row;
+    }
+
+    private View settingsRow(int title, String hint, Runnable open) {
         LinearLayout row = row();
         row.setPadding(dp(16), dp(14), dp(16), dp(14));
         row.setBackground(pressable(CARD, BORDER, 18, 0x25ffffff));
@@ -673,7 +750,7 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private LinearLayout settingsCopy(int title, int hint) {
+    private LinearLayout settingsCopy(int title, String hint) {
         LinearLayout copy = column();
         copy.addView(label(title, 17, CREAM, MEDIUM));
         copy.addView(label(hint, 14, MUTED, Typeface.DEFAULT), marginTop(4));
@@ -681,7 +758,7 @@ public final class MainActivity extends Activity {
     }
 
     private View accessCard(int title, int hint, int cta, Runnable action) {
-        LinearLayout card = settingsCopy(title, hint);
+        LinearLayout card = settingsCopy(title, getString(hint));
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
         card.setBackground(shape(CARD, BORDER, 18));
         Button button = button(cta, false);
@@ -706,6 +783,17 @@ public final class MainActivity extends Activity {
             syncRinging();
         });
         ring.addView(dismiss, marginTop(24));
+        if (alarmClock.snoozeMinutes() > 0) {
+            long occurrence = ringingAt;
+            Button snooze = button(R.string.mo_sleep, false);
+            snooze.setOnClickListener(view -> {
+                if (!alarmClock.snooze(occurrence) && alarmClock.ringingAt() == occurrence) {
+                    Toast.makeText(this, R.string.snooze_failed, Toast.LENGTH_SHORT).show();
+                }
+                syncRinging();
+            });
+            ring.addView(snooze, marginTop(10));
+        }
         content.addView(ring, marginTop(28));
     }
 
@@ -729,7 +817,8 @@ public final class MainActivity extends Activity {
     }
 
     private void requestInitialNotifications() {
-        if (missingRuntimeNotificationPermission() && !appearance.getBoolean(ASKED_NOTIFICATIONS, false)) {
+        if (!alarmClock.isElarm() && missingRuntimeNotificationPermission()
+                && !appearance.getBoolean(ASKED_NOTIFICATIONS, false)) {
             requestNotificationPermission(ASK_NOTIFICATIONS);
         }
     }
@@ -755,6 +844,7 @@ public final class MainActivity extends Activity {
     }
 
     private void correctMath() {
+        if (alarmClock.isElarm()) return;
         alarmClock.correctMath();
         openPage(Page.ALARMS);
         if (alarmClock.canNotifyMath()) {

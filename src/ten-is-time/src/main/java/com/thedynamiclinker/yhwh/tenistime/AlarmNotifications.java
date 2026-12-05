@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.UserManager;
@@ -55,18 +56,25 @@ final class AlarmNotifications {
         }
     }
 
-    Notification ringing(AlarmClock.Alarm alarm) {
+    void dismissMathRebuke() {
+        manager.cancel(MATH_ID);
+    }
+
+    Notification ringing(AlarmClock.Alarm alarm, long when, boolean canSnooze) {
         PendingIntent dismiss = dismissIntent();
         PendingIntent open = activity(context, AlarmClock.ACTION_OPEN_RING, 1, false);
+        Icon actionIcon = Icon.createWithResource(context, R.drawable.ic_notification);
         Notification.Builder notification = alarmBuilder(alarm)
                 .setContentText("Abe. It’s ten. Get up.")
                 .setContentIntent(open)
                 .setDeleteIntent(dismiss)
-                .addAction(new Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_notification),
-                        "Dismiss", dismiss).build())
                 .setOngoing(true)
                 .setOnlyAlertOnce(true);
+        if (canSnooze) {
+            notification.addAction(new Notification.Action.Builder(actionIcon,
+                    context.getString(R.string.mo_sleep), snoozeIntent(when)).build());
+        }
+        notification.addAction(new Notification.Action.Builder(actionIcon, "Dismiss", dismiss).build());
         if (context.getSystemService(UserManager.class).isUserUnlocked()) {
             notification.setFullScreenIntent(
                     activity(context, AlarmClock.ACTION_OPEN_RING, 2, true), true);
@@ -106,6 +114,14 @@ final class AlarmNotifications {
 
     private PendingIntent dismissIntent() {
         Intent intent = new Intent(context, AlarmReceiver.class).setAction(AlarmReceiver.ACTION_DISMISS);
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private PendingIntent snoozeIntent(long when) {
+        Intent intent = new Intent(context, AlarmReceiver.class)
+                .setAction(AlarmReceiver.ACTION_SNOOZE)
+                .setData(Uri.fromParts("ten-is-time-snooze", Long.toString(when), null))
+                .putExtra(AlarmReceiver.EXTRA_WHEN, when);
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
 

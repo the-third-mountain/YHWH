@@ -24,6 +24,7 @@ public final class RingService extends Service {
     private static final long MAX_RING_MILLIS = 5 * 60_000;
     private static final long TONE_INTERVAL_MILLIS = 1_500;
     private static int ringingId;
+    private static long ringingAt;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable timeout = this::stopSelf;
@@ -36,10 +37,15 @@ public final class RingService extends Service {
         return ringingId;
     }
 
+    static long ringingAt() {
+        return ringingAt;
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         AlarmClock clock = new AlarmClock(this);
-        AlarmClock.Alarm alarm = intent == null ? null : clock.activeAlarm(intent.getIntExtra(EXTRA_ID, 0));
+        long when = intent == null ? 0 : intent.getLongExtra(AlarmReceiver.EXTRA_WHEN, 0);
+        AlarmClock.Alarm alarm = when <= 0 ? null : clock.activeAlarm(intent.getIntExtra(EXTRA_ID, 0));
         if (alarm == null || alarm.hour != intent.getIntExtra(EXTRA_HOUR, -1)
                 || alarm.minute != intent.getIntExtra(EXTRA_MINUTE, -1)) {
             if (ringingId == 0) {
@@ -50,7 +56,7 @@ public final class RingService extends Service {
 
         AlarmNotifications notifications = new AlarmNotifications(this);
         try {
-            startForeground(AlarmNotifications.RING_ID, notifications.ringing(alarm));
+            startForeground(AlarmNotifications.RING_ID, notifications.ringing(alarm, when, clock.snoozeMinutes() > 0));
         } catch (IllegalStateException | SecurityException exception) {
             Log.e("TenIsTime", "Android blocked foreground alarm playback", exception);
             notifications.postPlaybackFallback(alarm);
@@ -59,6 +65,7 @@ public final class RingService extends Service {
         }
 
         ringingId = alarm.id;
+        ringingAt = when;
         notifyActivity();
         handler.removeCallbacks(timeout);
         handler.postDelayed(timeout, MAX_RING_MILLIS);
@@ -92,6 +99,7 @@ public final class RingService extends Service {
         }
         if (ringingId != 0) {
             ringingId = 0;
+            ringingAt = 0;
             stopForeground(STOP_FOREGROUND_REMOVE);
             notifyActivity();
         }

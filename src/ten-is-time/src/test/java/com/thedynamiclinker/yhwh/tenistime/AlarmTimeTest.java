@@ -33,6 +33,18 @@ public final class AlarmTimeTest {
     }
 
     @Test
+    public void snoozeIsOneOccurrenceAlongsideTheDailyAlarm() {
+        Instant after = Instant.parse("2026-12-05T00:00:00Z");
+        Instant snooze = Instant.parse("2026-12-05T00:10:37Z");
+        assertEquals(snooze.toEpochMilli(),
+                AlarmTime.nextDelivery(0, 0, snooze.toEpochMilli(), after, ZoneOffset.UTC));
+        assertEquals(Instant.parse("2026-12-06T00:00:00Z").toEpochMilli(),
+                AlarmTime.nextDelivery(0, 0, snooze.toEpochMilli(), snooze, ZoneOffset.UTC));
+        assertEquals(Instant.parse("2026-12-05T00:05:00Z").toEpochMilli(),
+                AlarmTime.nextDelivery(0, 5, snooze.toEpochMilli(), after, ZoneOffset.UTC));
+    }
+
+    @Test
     public void skipsLocalTimesThatDoNotOccurOnTheSpringTransitionDay() {
         ZoneId chicago = ZoneId.of("America/Chicago");
         assertEquals(Instant.parse("2026-03-09T07:30:00Z"),

@@ -16,6 +16,11 @@ final class AlarmTime {
                 && minute >= 0 && minute < 60 && minute != 1;
     }
 
+    static long nextDelivery(int hour, int minute, long snoozedUntil, Instant after, ZoneId zone) {
+        long daily = next(hour, minute, after, zone).toEpochMilli();
+        return snoozedUntil > after.toEpochMilli() ? Math.min(snoozedUntil, daily) : daily;
+    }
+
     static Instant next(int hour, int minute, Instant after, ZoneId zone) {
         ZoneRules rules = zone.getRules();
         for (LocalDate day = after.atZone(zone).toLocalDate(); ; day = day.plusDays(1)) {

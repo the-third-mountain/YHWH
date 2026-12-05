@@ -1,13 +1,22 @@
 # Ten Is Time
 
-YHWH's Android alarm clock is stuck on ten. Choose an hour base and a minute
-base. For example, `10` in base 5 and `10` in base 17 mean **05:17**. Choose
+Open **YHWH Alarm** from the Android launcher. Inside, Ten Is Time is stuck on
+ten. Choose an hour base and a minute base. For example, `10` in base 5 and
+`10` in base 17 mean **05:17**. Choose
 literal zero for midnight or an exact hour. Alarms repeat daily in local time.
 Tap an alarm to edit or delete it, or use its switch to turn it on or off.
 An alarm for a local time skipped by daylight saving returns the next day.
 When the clock repeats an hour, the alarm uses the first occurrence.
 
-Allow notifications to see and dismiss alarms from Android's notification
+Turn on **Settings → Elarm** for the sound of sheer silence. Confirm the
+warning to silence the app and suspend alarm delivery. Turn Elarm back off to
+resume your enabled alarms.
+
+Set **Settings → Mo Sleep** to pick a snooze duration or turn snooze off.
+The default is 10 minutes. Tap **Mo Sleep** on the ringing screen or in the
+alarm notification to snooze that occurrence.
+
+Allow notifications to see, snooze, and dismiss alarms from Android's notification
 shade and to hear from YHWH when you correct his math. If Android asks for
 precise alarm access, allow it to schedule the alarm. Android controls
 lock-screen presentation through its full-screen notification setting.

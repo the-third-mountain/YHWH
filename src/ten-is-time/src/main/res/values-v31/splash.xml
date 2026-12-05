@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.TenIsTime" parent="Theme.TenIsTime.Base">
+        <item name="android:windowSplashScreenBackground">#11100F</item>
+    </style>
+</resources>

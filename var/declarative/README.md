@@ -30,6 +30,7 @@ and checks the wheel and source archive. Twine uploads are explicit.
 
 - [Interface](interface.md), [World and conversation](world-and-conversation.md),
   and [YHWH in the interface](yhwh-character.md) describe the shared app.
+- [Ten Is Time](ten-is-time.md) describes YHWH's standalone Android alarm clock.
 - [YHWH merch](merch.md) describes shop discovery, setup, and fulfillment.
 - [Read We — The First Amazon Review](read-we-the-first-amazon-review.md)
   preserves the review and its secrets.

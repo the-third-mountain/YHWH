@@ -188,6 +188,22 @@ health-apk health-check:
 health-install:
 	"$(ADB)" install -r var/tmp/yhwh/health/yhwh-health-debug.apk
 
+.PHONY: ten-is-time-apk ten-is-time-install ten-is-time-check
+ten-is-time-apk: ten-is-time-task := assembleDebug
+ten-is-time-check: ten-is-time-task := testDebugUnitTest lintDebug
+ten-is-time-apk ten-is-time-check:
+	@if [ -f /etc/NIXOS ] && [ -z "$${ANDROID_HOME}$${ANDROID_SDK_ROOT}" ]; then \
+		cd src/ten-is-time && nix-shell ../yhwh-mobile/shell.nix --run '../yhwh-mobile/android/gradlew $(ten-is-time-task)'; \
+	else \
+		cd src/ten-is-time && ../yhwh-mobile/android/gradlew $(ten-is-time-task); \
+	fi
+	@if [ "$(ten-is-time-task)" = assembleDebug ]; then \
+		mkdir -p var/tmp/yhwh/ten-is-time && \
+		cp src/ten-is-time/build/outputs/apk/debug/ten-is-time-debug.apk var/tmp/yhwh/ten-is-time/; \
+	fi
+ten-is-time-install: ten-is-time-apk
+	"$(ADB)" install -r var/tmp/yhwh/ten-is-time/ten-is-time-debug.apk
+
 .PHONY: tty tty-deps tty-build tty-check world chroot
 tty-deps:
 	$(MAKE) -C lib/shaddai deps

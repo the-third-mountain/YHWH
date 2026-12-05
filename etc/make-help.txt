@@ -15,6 +15,9 @@ make ios             Sync and open the iOS project in Xcode (requires macOS)
 make health-apk      Build the standalone YHWH Health Android APK
 make health-install  Install the built YHWH Health APK on an adb-connected device
 make health-check    Test the walking notification cadence
+make ten-is-time-apk      Build the standalone Ten Is Time Android APK
+make ten-is-time-install  Build and install Ten Is Time on an adb-connected Android device
+make ten-is-time-check    Run Ten Is Time alarm tests and Android lint
 make run             Open the built default interface
 make tty             Open the Shaddai terminal workspace (OPEN=PATH, F1 for help)
 make tty-check       Run the Shaddai terminal tests

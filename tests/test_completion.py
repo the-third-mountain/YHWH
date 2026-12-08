@@ -25,7 +25,8 @@ class CompletionTests(unittest.TestCase):
         suggestions = self.complete()
         self.assertTrue({"value\tcd", "value\tconfig", "value\tcustom", "value\tel",
                          "value\tshdi", "value\tshaddai"} <= suggestions)
-        self.assertFalse({"value\tbaal", "value\tdesktop", "value\t@-set", "value\t--unix"} & suggestions)
+        self.assertFalse({"value\tbaal", "value\tdesktop", "value\t@-set"} & suggestions)
+        self.assertEqual(self.complete(current="-"), {"value\t-h", "value\t--help", "value\t--version"})
 
     def test_open_separates_interface_and_path_completion(self):
         suggestions = self.complete("open")

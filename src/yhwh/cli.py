@@ -209,11 +209,6 @@ def dispatch(args, commands):
         return open_interface(rest, commands)
     if name == "cd":
         return change_directory(rest)
-    if name == "--unix":
-        executable = shutil.which(os.environ.get("YHWH_UNIX", "yhwh-unix"))
-        if not executable:
-            raise ValueError("install yhwh-unix or set YHWH_UNIX.")
-        os.execv(executable, [executable, *rest])
     spoken = name.removesuffix(":")
     if name in commands or name in ALIASES:
         return launch(name, rest, commands)

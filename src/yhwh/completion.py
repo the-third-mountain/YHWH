@@ -144,7 +144,7 @@ def complete(args, commands, apps, builtins, aliases, legacy, *, android=()):
     interfaces = names - builtins - android - {"android", "eve", "os", "wnix"}
     command, *rest = words or [""]
     if not command:
-        suggestions = _values(HELP | {"--version", "--unix"} if current.startswith("-") else names)
+        suggestions = _values(HELP | {"--version"} if current.startswith("-") else names)
     elif command == "install":
         suggestions = _options(rest, {"--prefix": "directory", "--list": None})
         if rest[-1:] != ["--prefix"] and not HELP.intersection(rest) and "--list" not in rest:

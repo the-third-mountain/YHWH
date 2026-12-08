@@ -1,0 +1,14 @@
+function __yhwh_candidates
+    set -l args (commandline --current-process --tokenize --cut-at-cursor)
+    command yhwh _complete --shell $args[2..-1] 2>/dev/null | while read -l -d \t kind value
+        switch $kind
+            case value
+                printf '%s\n' "$value"
+            case directory
+                __fish_complete_directories (commandline --current-token)
+            case file
+                __fish_complete_path (commandline --current-token)
+        end
+    end
+end
+complete -c yhwh -f -a '(__yhwh_candidates)'

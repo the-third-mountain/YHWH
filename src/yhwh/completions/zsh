@@ -1,0 +1,32 @@
+#compdef yhwh
+
+_yhwh() {
+    local kind value
+    local -a choices previous
+    local -i files=0 directories=0
+    if (( CURRENT > 2 )); then
+        previous=("${words[@]:1:CURRENT-2}")
+    fi
+    while IFS=$'\t' read -r kind value; do
+        case $kind in
+            value) choices+=("$value") ;;
+            directory) directories=1 ;;
+            file) files=1 ;;
+        esac
+    done < <(command yhwh _complete --shell "${previous[@]}" 2>/dev/null)
+    if (( $#choices )); then
+        compadd -a choices
+    fi
+    if (( directories )); then
+        _files -/
+    elif (( files )); then
+        _files
+    fi
+}
+if [[ $zsh_eval_context[-1] == loadautofunc ]]; then
+    _yhwh "$@"
+else
+    autoload -Uz compinit
+    (( $+functions[compdef] )) || compinit
+    compdef _yhwh yhwh
+fi

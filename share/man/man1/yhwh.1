@@ -1,0 +1,79 @@
+.TH YHWH 1
+.SH NAME
+yhwh \- open and install YHWH interfaces
+.SH SYNOPSIS
+.B yhwh
+.RI [ command
+.RI [ arguments ]]
+.br
+.B yhwh open
+.RI [ interface ]
+.RI [ path ]
+.br
+.B yhwh install
+.RI [ --prefix\ directory ]
+.IR interface ...
+.br
+.B yhwh help
+.RI [ command ]
+.br
+.B yhwh completion
+.RI [ --install | --print ]
+.RI [ bash | zsh | fish ]
+.SH DESCRIPTION
+The Python package installs the launcher, El, Shaddai, and Three.
+Running
+.B yhwh
+with no arguments opens El.
+An executable named
+.BI yhwh- command
+on
+.B PATH
+provides a command and receives its arguments.
+.SH COMMANDS
+.TP
+.B commands
+List available commands.
+.TP
+.B install
+Clone each
+.BI yhwh- interface
+Git repository and run
+.B make install
+in its checkout. Use
+.B --list
+to list known interfaces.
+.TP
+.B help
+Open this manual or the interface's manual. If a command has no installed
+manual, invoke it with
+.BR --help .
+.TP
+.B completion
+Install tab completions for the current shell. Use
+.B --print
+to write the script to standard output.
+.SH ENVIRONMENT
+.TP
+.B YHWH_REPO_BASE
+Git hosting base or a local directory of repositories used by
+.BR "yhwh install" .
+.TP
+.B YHWH_INTERFACE
+Default interface for
+.BR "yhwh open" .
+.TP
+.B PREFIX
+Override the interface installation prefix. The default is the active Python
+virtual environment or
+.IR ~/.global .
+.TP
+.B XDG_DATA_HOME
+Directory containing the
+.I yhwh/src
+checkouts. Defaults to
+.IR ~/.local/share .
+.SH SEE ALSO
+.BR yhwh-el (1),
+.BR yhwh-shaddai (1),
+.BR yhwh-three (1)

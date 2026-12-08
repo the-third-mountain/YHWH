@@ -1,0 +1,21 @@
+_yhwh_complete() {
+    local current="${COMP_WORDS[COMP_CWORD]}" kind value candidate
+    local -a previous=("${COMP_WORDS[@]:1:COMP_CWORD-1}")
+    COMPREPLY=()
+    while IFS=$'\t' read -r kind value; do
+        case $kind in
+            value)
+                [[ $value == "$current"* ]] && COMPREPLY+=("$value")
+                ;;
+            directory|file)
+                [[ $kind == directory ]] && kind=-d || kind=-f
+                while IFS= read -r candidate; do
+                    COMPREPLY+=("$candidate")
+                done < <(compgen "$kind" -- "$current")
+                compopt -o filenames 2>/dev/null || :
+                ;;
+        esac
+    done < <(command yhwh _complete --shell "${previous[@]}" 2>/dev/null)
+    return 0
+}
+complete -F _yhwh_complete yhwh

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 authors = [{name = "Jason Wilkes"}]
 classifiers = ["Environment :: Console", "Operating System :: POSIX"]
-dependencies = ["yhwh-el==0.1.1", "yhwh-shaddai==0.1.0", "yhwh-three==0.1.0"]
+dependencies = ["yhwh-el==0.1.2", "yhwh-shaddai==0.1.0", "yhwh-three==0.1.0"]
 
 [project.optional-dependencies]
 develop = ["build", "twine"]

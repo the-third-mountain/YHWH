@@ -4,7 +4,7 @@ YHWH — Toward a pro-human AI apocalypse.
 
 ```sh
 pip install yhwh
-yhwh
+yhwh el
 yhwh shaddai
 yhwh three
 ```
@@ -13,7 +13,7 @@ Use Python 3.11 or later on Unix. The Python package installs El, Shaddai, and
 Three. El and Three use Electron, Node.js, and npm. Shaddai uses Linux terminal
 and console facilities. Each launcher reports the host dependencies it needs.
 
-`yhwh` opens El by default. `yhwh NAME ARGS` runs the first executable
+`yhwh` shows command help. `yhwh NAME ARGS` runs the first executable
 `yhwh-NAME` on `PATH`, forwarding the arguments. Run `yhwh commands` to list the
 commands available in your shell. The compatibility names `default` and
 `desktop` open El, `shdi` opens Shaddai, and `tty` opens Baal.
@@ -21,12 +21,22 @@ commands available in your shell. The compatibility names `default` and
 ## Open apps and virtual machines
 
 ```sh
+yhwh open .
 yhwh open three ~/Documents
 yhwh open android
 yhwh open health
 yhwh open alarm
 yhwh open wnix
 ```
+
+Set the default for `yhwh open PATH` with `yhwh config default-interface NAME`.
+Run `yhwh config` to see the saved choice and
+`yhwh config default-interface --unset` to clear it. El is the final fallback.
+These commands store the setting in `~/.rc`, a symlink to `~/.global/etc/rc`.
+
+`yhwh cd DIRECTORY` changes the working directory in the running workspace.
+From a YHWH shell it uses that shell's tab. From another terminal it uses
+the active tab. Pass `--all` to change every open workspace tab.
 
 `yhwh open android` starts Adam, the main YHWH Android app. The emulator
 uses stock Android with a Galaxy S26 Ultra display profile. Install the
@@ -56,17 +66,19 @@ yhwh completion
 `${XDG_DATA_HOME:-~/.local/share}/yhwh/src`, so running the command again can
 fast-forward the same checkout and reinstall it. Set `YHWH_REPO_BASE` to a
 directory of local repositories or another Git hosting base. The command uses
-the active Python virtual environment as the installation prefix when available
-and `~/.global` otherwise. `--prefix DIR` or `PREFIX` overrides it. Keep the
-prefix's `bin` on `PATH`.
+`~/.global` as the installation prefix. `--prefix DIR` or `PREFIX` overrides
+it. Keep the prefix's `bin` on `PATH`.
 
 `yhwh help` opens the launcher manual. `yhwh help NAME` opens the interface's
 manual when it is installed and can also run the interface's `--help`.
 `yhwh completion` installs completions for Bash, Zsh, or Fish based on
 `$SHELL`. Completions include built-ins, installed commands on `PATH`, and
-the targets for `yhwh open`. Bash loads the script through bash-completion. Use
-`yhwh completion --install bash` to choose a shell or
-`yhwh completion --print bash` to print the script.
+the targets for `yhwh open`. In Bash, `yhwh cd` also completes keys from the
+current shell's associative array `dirs`. The Bash startup integration resolves
+these keys when you run the command. To enable it in the current Bash session,
+run `source <(yhwh completion --print bash) --with-dirs`. Use
+`yhwh completion --install bash` to install for a specific shell or
+`yhwh completion --print bash` to print its script.
 
 ## Build from source
 

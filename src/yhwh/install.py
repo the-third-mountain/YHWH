@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 
+from .config import default_prefix
+
 
 def install(args, aliases, apps):
     parser = argparse.ArgumentParser(
@@ -17,7 +19,7 @@ def install(args, aliases, apps):
         description="Clone yhwh-NAME and run make install in its checkout.",
     )
     parser.add_argument("names", nargs="*", metavar="NAME")
-    parser.add_argument("--prefix", type=Path, help="Installation prefix passed to Make")
+    parser.add_argument("--prefix", type=Path, help="Installation prefix passed to Make (default: ~/.global)")
     parser.add_argument("--list", action="store_true", help="List known interfaces")
     options = parser.parse_args(args)
     if options.list:
@@ -35,8 +37,7 @@ def install(args, aliases, apps):
         tools[program] = shutil.which(program)
         if not tools[program]:
             raise ValueError(f"install {program} and add it to PATH before running yhwh install.")
-    default = Path(sys.prefix) if sys.prefix != sys.base_prefix else Path.home() / ".global"
-    prefix = (options.prefix or Path(os.environ.get("PREFIX") or default)).expanduser().resolve()
+    prefix = (options.prefix or Path(os.environ.get("PREFIX") or default_prefix())).expanduser().resolve()
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     sources = data.expanduser().resolve() / "yhwh" / "src"
     sources.mkdir(parents=True, exist_ok=True)

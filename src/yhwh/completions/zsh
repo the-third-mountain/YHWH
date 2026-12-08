@@ -13,7 +13,7 @@ _yhwh() {
             directory) directories=1 ;;
             file) files=1 ;;
         esac
-    done < <(command yhwh _complete --shell "${previous[@]}" 2>/dev/null)
+    done < <(command yhwh _complete --shell --current "$PREFIX" "${previous[@]}" 2>/dev/null)
     if (( $#choices )); then
         compadd -a choices
     fi

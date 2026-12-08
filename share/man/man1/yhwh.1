@@ -18,6 +18,14 @@ yhwh \- open and install YHWH interfaces
 .B yhwh open wnix
 .RI [ --iso\ file ]
 .br
+.B yhwh config
+.RI [ default-interface
+.RI [ interface | --unset ]]
+.br
+.B yhwh cd
+.RI [ -a | --all ]
+.RI [ directory ]
+.br
 .B yhwh install
 .RI [ --prefix\ directory ]
 .IR interface ...
@@ -32,7 +40,9 @@ yhwh \- open and install YHWH interfaces
 The Python package installs the launcher, El, Shaddai, and Three.
 Running
 .B yhwh
-with no arguments opens El.
+with no arguments shows command help. Use
+.B "yhwh el"
+to launch El.
 An executable named
 .BI yhwh- command
 on
@@ -46,6 +56,22 @@ Open a native interface, an Android app, or Wnix. Use
 for the main Android app. The default virtual device uses stock Android
 and a Galaxy S26 Ultra display profile. The Wnix target boots its graphical
 ISO in QEMU with a disposable disk.
+.TP
+.B cd
+Change the working directory of the running workspace tab. Use
+.B --all
+to change every open workspace tab. With no directory, use the home directory.
+.TP
+.B config
+Read or set the default native interface for
+.BR "yhwh open" .
+The setting lives in
+.IR ~/.rc ,
+a symlink to
+.IR ~/.global/etc/rc .
+Use
+.B "yhwh config default-interface --unset"
+to clear the saved value.
 .TP
 .B commands
 List available commands.
@@ -75,12 +101,12 @@ Git hosting base or a local directory of repositories used by
 .BR "yhwh install" .
 .TP
 .B YHWH_INTERFACE
-Default interface for
-.BR "yhwh open" .
+Interface for
+.B "yhwh open"
+when no default is saved in the rc file. El is the final fallback.
 .TP
 .B PREFIX
-Override the interface installation prefix. The default is the active Python
-virtual environment or
+Override the interface installation prefix. The default is
 .IR ~/.global .
 .TP
 .B XDG_DATA_HOME

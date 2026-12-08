@@ -11,6 +11,10 @@ SHELLS = ("bash", "zsh", "fish")
 HELP = {"-h", "--help"}
 ANDROID_FLAGS = {"--apk": "file", "--avd": "text", "--headless": None}
 WNIX_FLAGS = {"--iso": "file", "--memory": "text", "--cpus": "text", "--headless": None}
+BASH_STARTUP = """if [[ -r ${BASH_SOURCE[0]%/*}/../completions/yhwh ]]; then
+    source "${BASH_SOURCE[0]%/*}/../completions/yhwh" --with-dirs
+fi
+"""
 
 
 def completion(args):
@@ -39,7 +43,17 @@ def completion(args):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(script)
     print(f"Installed {path}")
-    if shell == "zsh":
+    if shell == "bash":
+        startup = path.parent.parent / "startup" / "yhwh.bash"
+        startup.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with startup.open("x") as stream:
+                stream.write(BASH_STARTUP)
+        except FileExistsError:
+            pass
+        else:
+            print(f"Installed {startup}")
+    elif shell == "zsh":
         quoted = str(path.parent).replace("'", "'\"'\"'")
         setup = f"fpath=('{quoted}' $fpath)"
         rc = Path(os.environ.get("ZDOTDIR") or home) / ".zshrc"
@@ -73,10 +87,14 @@ def _delegate(args, commands):
         os.execv(executable, [executable, "--workspace-cli", "_complete", *args])
 
 
-def _open(words, commands, apps, aliases, android):
+def _open(words, current, interfaces, aliases, android):
     if not words:
-        names = (apps.keys() | commands.keys() | aliases | android | {"android", "wnix", "os"}) - {"eve"}
-        return _values(names | HELP) + [("file", "")]
+        names = interfaces | android | {"android", "wnix"}
+        if current.startswith("-"):
+            return _values(HELP | {"--"})
+        if current and not any(name.startswith(current) for name in names):
+            return [("file", "")]
+        return _values(names)
     target, *rest = words
     if target in HELP or target == "eve":
         return []
@@ -92,9 +110,25 @@ def _open(words, commands, apps, aliases, android):
         return _options(rest, WNIX_FLAGS)
     if target == "--":
         return [] if rest else [("file", "")]
-    if target not in commands or target in apps or target in aliases:
-        _delegate(["--shell", "open", *words], commands)
-    return [] if HELP.intersection(rest) else _values(HELP) + [("file", "")]
+    if aliases.get(target, target) in interfaces and not rest:
+        return _values(HELP) if current.startswith("-") else [("file", "")]
+    return []
+
+
+def _cd(words, current):
+    flags = {"-a", "--all"}
+    if HELP.intersection(words):
+        return []
+    if "--" in words:
+        last = words.index("--")
+        if words[last + 1:]:
+            return []
+        words = words[:last]
+    elif current.startswith("-"):
+        return _values(HELP if flags.intersection(words) else HELP | flags | {"--"})
+    if any(word not in flags for word in words):
+        return []
+    return [("directory", ""), ("directory-key", "")]
 
 
 def complete(args, commands, apps, builtins, aliases, legacy, *, android=()):
@@ -102,26 +136,22 @@ def complete(args, commands, apps, builtins, aliases, legacy, *, android=()):
         _delegate(args, commands)
         return 0
     words = args[1:]
-    open_aliases = {name for name, target in aliases.items() if target in apps or target in commands}
-    names = apps.keys() | commands.keys() | builtins | open_aliases
-    if "el" in commands:
-        names |= legacy
-    if not words:
-        for value in sorted(names | HELP | {"--version", "--unix"}):
-            print(f"value\t{value}")
-        return 0
-    command, *rest = words
+    current = ""
+    if words[:1] == ["--current"] and len(words) > 1:
+        current, *words = words[1:]
     android = set(android)
-    if command == "install":
+    names = (apps.keys() | commands.keys() | builtins) - aliases.keys()
+    interfaces = names - builtins - android - {"android", "eve", "os", "wnix"}
+    command, *rest = words or [""]
+    if not command:
+        suggestions = _values(HELP | {"--version", "--unix"} if current.startswith("-") else names)
+    elif command == "install":
         suggestions = _options(rest, {"--prefix": "directory", "--list": None})
         if rest[-1:] != ["--prefix"] and not HELP.intersection(rest) and "--list" not in rest:
             selected = {aliases.get(name, name) for name in rest}
-            choices = apps.keys() | {name for name, target in aliases.items() if target in apps}
-            if "--" in rest:
-                choices = apps.keys()
-            suggestions += _values({name for name in choices if aliases.get(name, name) not in selected})
+            suggestions += _values(apps.keys() - selected)
     elif command == "help":
-        suggestions = _values(names | HELP | {"yhwh", "dict", "nsh"}) if not rest else []
+        suggestions = _values(names | HELP | {"yhwh"}) if not rest else []
     elif command == "completion":
         flags = {} if {"--install", "--print"}.intersection(rest) else {"--install": None, "--print": None}
         suggestions = _options(rest, flags)
@@ -129,8 +159,14 @@ def complete(args, commands, apps, builtins, aliases, legacy, *, android=()):
             suggestions += _values(SHELLS)
     elif command == "commands":
         suggestions = _values({"--help"}) if not rest else []
+    elif command == "config":
+        suggestions = _values({"default-interface"} | HELP) if not rest else []
+        if rest == ["default-interface"]:
+            suggestions = _values(interfaces | {"--unset"})
+    elif command == "cd":
+        suggestions = _cd(rest, current)
     elif command == "open":
-        suggestions = _open(rest, commands, apps, open_aliases, android)
+        suggestions = _open(rest, current, interfaces, aliases, android)
     elif command == "os":
         if rest[:1] == ["open"]:
             suggestions = _options(rest[1:], WNIX_FLAGS)
@@ -140,9 +176,10 @@ def complete(args, commands, apps, builtins, aliases, legacy, *, android=()):
         suggestions = _values(HELP | {"--device"}) if not rest else []
     elif command == "eve":
         suggestions = _values(HELP | {"--simulator"}) if not rest else []
-    elif command in names or command.removesuffix(":") in legacy:
-        _delegate(args, commands)
-        suggestions = _values(HELP) + [("file", "")] if command in commands and not HELP.intersection(rest) else []
+    elif aliases.get(command, command) in commands or command.removesuffix(":") in legacy:
+        _delegate(["--shell", *words], commands)
+        installed = aliases.get(command, command) in commands
+        suggestions = _values(HELP) + [("file", "")] if installed and not HELP.intersection(rest) else []
     else:
         suggestions = []
     for kind, value in suggestions:

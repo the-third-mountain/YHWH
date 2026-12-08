@@ -11,7 +11,9 @@ import sys
 
 from .android import APPS as ANDROID_APPS, open_android
 from .completion import complete, completion
+from .config import DEFAULT_INTERFACE, config, configured_interface, default_prefix
 from .install import install
+from .tab_navigation import change_directory
 
 
 APPS = {
@@ -30,9 +32,9 @@ APPS = {
     "eve": "Build the iOS workspace.",
 }
 ALIASES = {"default": "el", "desktop": "el", "shdi": "shaddai", "tty": "baal"}
-BUILTINS = {"open", "install", "help", "completion", "commands"}
+BUILTINS = {"open", "install", "help", "completion", "commands", "config", "cd"}
 LEGACY = {
-    "add", "append", "ask", "begin", "cd", "code", "commit", "config", "create",
+    "add", "append", "ask", "begin", "code", "commit", "create",
     "cvnt", "do", "ex", "gen", "get", "go", "inbox", "internals", "keys", "ld",
     "list", "lm", "mk", "move", "name", "names", "nm", "nsh", "nu", "prefix",
     "prepend", "ps", "rc", "read", "rename", "review", "run", "search", "set",
@@ -85,7 +87,7 @@ def manual(args, commands):
     name = ALIASES.get(args[0], args[0]) if args else "yhwh"
     executable = commands.get(name)
     page = "yhwh" if not args or name == "yhwh" else f"yhwh-{name}"
-    prefixes = [Path(sys.prefix), Path(site.USER_BASE), Path.home() / ".global"]
+    prefixes = [default_prefix(), Path(sys.prefix), Path(site.USER_BASE)]
     if executable:
         prefixes.insert(0, executable.parent.parent)
     if man := shutil.which("man"):
@@ -114,12 +116,14 @@ Usage: yhwh [COMMAND [ARGUMENTS]]
        yhwh open [TARGET [ARGUMENTS]]
 
   open         Open a desktop interface, an Android app, or Wnix
+  cd           Change the working directory of the running app
+  config       Read or set the default interface in ~/.rc
   install      Clone and install an interface with Git and Make
   help         Read the manual for a command
   completion   Install shell tab completion
   commands     List available command names
 
-Running yhwh with no arguments opens El.""")
+Use 'yhwh el' to launch El or 'yhwh open .' to open this directory.""")
     if commands:
         print("\nInstalled commands on PATH")
         for name in sorted(commands):
@@ -141,9 +145,10 @@ def open_interface(args, commands):
        yhwh open wnix [--iso PATH]
 
 Open a native interface, an Android app in the emulator, or Wnix in QEMU.
-The default native interface is El. Android uses a Galaxy S26 Ultra-style
-virtual device with stock Android. Use 'yhwh open -- PATH' for a path that
-matches an interface name.""")
+For paths, use the interface set by 'yhwh config default-interface', or El
+when a default has not been set. Use 'yhwh open -- PATH' for a path that
+matches an interface name. Android uses a Galaxy S26 Ultra-style virtual
+device with stock Android.""")
         return 0
 
     target, *rest = args or [""]
@@ -158,13 +163,13 @@ matches an interface name.""")
     selected = ALIASES.get(target, target)
     if selected in APPS or selected in commands:
         return launch(selected, rest, commands)
-    default = os.environ.get("YHWH_INTERFACE", "el")
+    default = configured_interface() or os.environ.get("YHWH_INTERFACE") or DEFAULT_INTERFACE
     return launch(default, rest if target == "--" else args, commands)
 
 
 def dispatch(args, commands):
     if not args:
-        return launch("el", [], commands)
+        return show_help(commands)
     name, *rest = args
     if name in {"-h", "--help"}:
         return show_help(commands)
@@ -189,10 +194,15 @@ def dispatch(args, commands):
         return completion(rest)
     if name == "install":
         return install(rest, ALIASES, APPS)
+    if name == "config":
+        interfaces = (APPS.keys() | commands.keys()) - ANDROID_APPS.keys() - {"os", "eve", "wnix", "android"}
+        return config(rest, interfaces, ALIASES)
     if name == "help":
         return manual(rest, commands)
     if name == "open":
         return open_interface(rest, commands)
+    if name == "cd":
+        return change_directory(rest)
     if name == "--unix":
         executable = shutil.which(os.environ.get("YHWH_UNIX", "yhwh-unix"))
         if not executable:

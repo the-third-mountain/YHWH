@@ -40,10 +40,50 @@ class OpenTests(unittest.TestCase):
             launch.assert_called_once_with("three", ["android"], self.commands)
 
     def test_bare_command_shows_help(self):
+        installed = {**self.commands, "baal": Path("/bin/yhwh-baal"), "custom": Path("/bin/yhwh-custom")}
         with redirect_stdout(StringIO()) as output, patch("yhwh.cli.launch") as launch:
-            self.assertEqual(dispatch([], self.commands), 0)
+            self.assertEqual(dispatch([], installed), 0)
         launch.assert_not_called()
-        self.assertIn("Usage: yhwh", output.getvalue())
+        help_text = output.getvalue()
+        self.assertIn("Usage: yhwh", help_text)
+        forms = help_text.split("\n\n", 3)[2]
+        self.assertEqual([line.split()[0] for line in forms.splitlines()],
+                         ["el", "shdi", "shaddai", "obsidian", "benammon", "sinammon", "three", "qde", "os"])
+        self.assertNotIn("  baal ", help_text)
+        self.assertIn("  custom ", help_text)
+
+    def test_restored_terminal_names_select_separate_entrypoints(self):
+        commands = {
+            "shdi": Path("/bin/yhwh-shdi"),
+            "shaddai": Path("/bin/yhwh-shaddai"),
+            "baal": Path("/bin/yhwh-baal"),
+        }
+        with patch("yhwh.cli.os.execv") as execute:
+            dispatch(["shdi", "--text", "my document.md"], commands)
+            execute.assert_called_once_with(commands["shdi"], ["/bin/yhwh-shdi", "--text", "my document.md"])
+            execute.reset_mock()
+            dispatch(["open", "shaddai", "my document.md"], commands)
+            execute.assert_called_once_with(commands["shaddai"], ["/bin/yhwh-shaddai", "my document.md"])
+            execute.reset_mock()
+            dispatch(["baal", "--help"], commands)
+            execute.assert_called_once_with(commands["shaddai"], ["/bin/yhwh-shaddai", "--help"])
+
+    def test_install_accepts_both_names_for_the_shared_terminal_checkout(self):
+        def run(command, **_options):
+            if command[:2] == ["/bin/git", "clone"]:
+                Path(command[-1]).mkdir()
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict("os.environ", {"HOME": directory, "XDG_DATA_HOME": directory, "YHWH_REPO_BASE": directory}),
+            patch("yhwh.install.shutil.which", side_effect=lambda command: f"/bin/{command}"),
+            patch("yhwh.install.subprocess.run", side_effect=run) as execute,
+            redirect_stdout(StringIO()),
+        ):
+            self.assertEqual(dispatch(["install", "shdi", "shaddai"], self.commands), 0)
+            clone, build = execute.call_args_list
+            self.assertEqual(Path(clone.args[0][-2]), Path(directory) / "yhwh-shaddai")
+            self.assertEqual(build.kwargs["cwd"], Path(directory) / "yhwh/src/yhwh-shaddai")
 
     def test_config_preserves_legacy_settings_and_sets_open_interface(self):
         with tempfile.TemporaryDirectory() as directory:

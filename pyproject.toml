@@ -23,7 +23,6 @@ Source = "https://github.com/the-third-mountain/yhwh"
 yhwh = "yhwh.cli:main"
 yhwh-default = "yhwh.cli:main"
 yhwh-desktop = "yhwh.cli:main"
-yhwh-shdi = "yhwh.cli:main"
 yhwh-tty = "yhwh.cli:main"
 
 [tool.setuptools.package-data]

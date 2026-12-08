@@ -16,22 +16,25 @@ from .install import install
 from .tab_navigation import change_directory
 
 
+FORMS = {
+    "el": "yhwh El(ectron) app, the new world shell (default).",
+    "shdi": "yhwh TTY interface. From שדי, bc TTYs.",
+    "shaddai": "yhwh TTY interface, but different.",
+    "obsidian": "yhwh Obsidian community plugin.",
+    "benammon": "yhwh GTK desktop app.",
+    "sinammon": "yhwh GTK window manager and desktop environment.",
+    "three": "yhwh 3D interface.",
+    "qde": "yhwh KDE window manager and desktop environment.",
+    "os": "yhwh bootable operating system (Wnix).",
+}
 APPS = {
-    "el": "YHWH — Toward a pro-human AI apocalypse.",
-    "shaddai": "Open the Shaddai terminal workspace.",
-    "three": "Open the spatial filesystem interface.",
-    "baal": "Open the alternate terminal workspace.",
-    "obsidian": "YHWH · a normal Obsidian community plugin.",
-    "benammon": "Open the Cinnamon desktop workspace.",
-    "sinammon": "Open the Sinammon GTK shell.",
-    "qde": "Open the YHWH Plasma desktop.",
-    "os": "Build Wnix, the bootable YHWH operating system.",
+    **FORMS,
     "adam": "Build the Android workspace.",
     "health": "Build YHWH Health for Android.",
     "alarm": "Build the Ten Is Time Android alarm.",
     "eve": "Build the iOS workspace.",
 }
-ALIASES = {"default": "el", "desktop": "el", "shdi": "shaddai", "tty": "baal"}
+ALIASES = {"default": "el", "desktop": "el", "tty": "shaddai", "baal": "shaddai"}
 BUILTINS = {"open", "install", "help", "completion", "commands", "config", "cd"}
 LEGACY = {
     "add", "append", "ask", "begin", "code", "commit", "create",
@@ -110,11 +113,16 @@ def manual(args, commands):
 
 
 def show_help(commands):
-    print("""YHWH — Toward a pro-human AI apocalypse.
+    print("""YHWH appears in many forms.
 
-Usage: yhwh [COMMAND [ARGUMENTS]]
+Usage: yhwh [NAME [ARGUMENTS]]
        yhwh open [TARGET [ARGUMENTS]]
+""")
+    for name, description in FORMS.items():
+        print(f"  {name:<12} {description}")
 
+    print("""
+Commands
   open         Open a desktop interface, an Android app, or Wnix
   cd           Change the working directory of the running app
   config       Read or set the default interface in ~/.rc
@@ -124,16 +132,14 @@ Usage: yhwh [COMMAND [ARGUMENTS]]
   commands     List available command names
 
 Use 'yhwh el' to launch El or 'yhwh open .' to open this directory.""")
-    if commands:
-        print("\nInstalled commands on PATH")
-        for name in sorted(commands):
-            if name in ALIASES:
-                continue
-            description = APPS.get(name, f"Run yhwh {name} --help.")
-            print(f"  {name:<12} {description}")
-    available = sorted(APPS.keys() - commands.keys())
+    additional = sorted(commands.keys() - FORMS.keys() - ALIASES.keys())
+    if additional:
+        print("\nMore installed commands")
+        for name in additional:
+            print(f"  {name:<12} {APPS.get(name, f'Run yhwh {name} --help.')}")
+    available = sorted(APPS.keys() - FORMS.keys() - commands.keys())
     if available:
-        print(f"\nAvailable via yhwh install\n  {' '.join(available)}")
+        print(f"\nMore interfaces via yhwh install\n  {' '.join(available)}")
     return 0
 
 
@@ -183,7 +189,7 @@ def dispatch(args, commands):
         if rest:
             raise ValueError("usage: yhwh commands")
         names = BUILTINS | (commands.keys() - ALIASES.keys())
-        names |= {alias for alias, target in ALIASES.items() if target in commands}
+        names |= {alias for alias, target in ALIASES.items() if alias != "baal" and target in commands}
         if "el" in commands:
             names |= LEGACY
         print("\n".join(sorted(names)))

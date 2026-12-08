@@ -16,7 +16,7 @@ from .config import default_prefix
 def install(args, aliases, apps):
     parser = argparse.ArgumentParser(
         prog="yhwh install",
-        description="Clone yhwh-NAME and run make install in its checkout.",
+        description="Clone the interface repository and run make install in its checkout.",
     )
     parser.add_argument("names", nargs="*", metavar="NAME")
     parser.add_argument("--prefix", type=Path, help="Installation prefix passed to Make (default: ~/.global)")
@@ -43,8 +43,8 @@ def install(args, aliases, apps):
     sources.mkdir(parents=True, exist_ok=True)
     base = os.environ.get("YHWH_REPO_BASE") or "https://github.com/the-third-mountain"
     local = Path(base).expanduser()
-    for name in names:
-        repo = f"yhwh-{name}"
+    repositories = dict.fromkeys(f"yhwh-{'shaddai' if name == 'shdi' else name}" for name in names)
+    for repo in repositories:
         url = str(local.resolve() / repo) if local.is_dir() else f"{base.rstrip('/')}/{repo}.git"
         checkout = sources / repo
         with (sources / f".{repo}.lock").open("a") as lock:

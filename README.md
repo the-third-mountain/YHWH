@@ -5,18 +5,20 @@ YHWH — Toward a pro-human AI apocalypse.
 ```sh
 pip install yhwh
 yhwh el
+yhwh shdi
 yhwh shaddai
 yhwh three
 ```
 
-Use Python 3.11 or later on Unix. The Python package installs El, Shaddai, and
-Three. El and Three use Electron, Node.js, and npm. Shaddai uses Linux terminal
-and console facilities. Each launcher reports the host dependencies it needs.
+Use Python 3.11 or later on Unix. The Python package installs El, Three, and
+the two terminal layouts. El and Three use Electron, Node.js, and npm. Shdi
+brings the El-style workspace to Linux terminals and consoles. Shaddai opens
+the framed workspace. Each launcher reports the host dependencies it needs.
 
 `yhwh` shows command help. `yhwh NAME ARGS` runs the first executable
 `yhwh-NAME` on `PATH`, forwarding the arguments. Run `yhwh commands` to list the
 commands available in your shell. The compatibility names `default` and
-`desktop` open El, `shdi` opens Shaddai, and `tty` opens Baal.
+`desktop` open El, and `tty` opens Shaddai.
 
 ## Open apps and virtual machines
 
@@ -62,7 +64,8 @@ yhwh completion
 ```
 
 `yhwh install NAME` clones the interface's `yhwh-NAME` repository from
-`the-third-mountain` with Git and runs its `make install`. The source stays in
+`the-third-mountain` with Git and runs its `make install`. Either `shdi` or
+`shaddai` installs both terminal layouts from `yhwh-shaddai`. The source stays in
 `${XDG_DATA_HOME:-~/.local/share}/yhwh/src`, so running the command again can
 fast-forward the same checkout and reinstall it. Set `YHWH_REPO_BASE` to a
 directory of local repositories or another Git hosting base. The command uses

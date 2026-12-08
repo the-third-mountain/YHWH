@@ -14,6 +14,7 @@ class CompletionTests(unittest.TestCase):
         commands = {
             "el": Path("/bin/yhwh-el"),
             "desktop": Path("/bin/yhwh-desktop"),
+            "baal": Path("/bin/yhwh-baal"),
             "custom": Path("/bin/yhwh-custom"),
         }
         with redirect_stdout(output):
@@ -22,8 +23,9 @@ class CompletionTests(unittest.TestCase):
 
     def test_top_level_lists_canonical_commands(self):
         suggestions = self.complete()
-        self.assertTrue({"value\tcd", "value\tconfig", "value\tcustom", "value\tel"} <= suggestions)
-        self.assertFalse({"value\tdesktop", "value\t@-set", "value\t--unix"} & suggestions)
+        self.assertTrue({"value\tcd", "value\tconfig", "value\tcustom", "value\tel",
+                         "value\tshdi", "value\tshaddai"} <= suggestions)
+        self.assertFalse({"value\tbaal", "value\tdesktop", "value\t@-set", "value\t--unix"} & suggestions)
 
     def test_open_separates_interface_and_path_completion(self):
         suggestions = self.complete("open")

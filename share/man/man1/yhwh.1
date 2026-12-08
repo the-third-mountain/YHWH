@@ -37,12 +37,16 @@ yhwh \- open and install YHWH interfaces
 .RI [ --install | --print ]
 .RI [ bash | zsh | fish ]
 .SH DESCRIPTION
-The Python package installs the launcher, El, Shaddai, and Three.
+The Python package installs the launcher, El, Shdi, Shaddai, and Three.
 Running
 .B yhwh
 with no arguments shows command help. Use
 .B "yhwh el"
-to launch El.
+to launch El,
+.B "yhwh shdi"
+for its terminal layout, or
+.B "yhwh shaddai"
+for the framed terminal workspace.
 An executable named
 .BI yhwh- command
 on
@@ -83,7 +87,8 @@ Git repository and run
 .B make install
 in its checkout. Use
 .B --list
-to list known interfaces.
+to list known interfaces. Either terminal name installs both layouts from
+.BR yhwh-shaddai .
 .TP
 .B help
 Open this manual or the interface's manual. If a command has no installed
@@ -116,5 +121,6 @@ checkouts. Defaults to
 .IR ~/.local/share .
 .SH SEE ALSO
 .BR yhwh-el (1),
+.BR yhwh-shdi (1),
 .BR yhwh-shaddai (1),
 .BR yhwh-three (1)

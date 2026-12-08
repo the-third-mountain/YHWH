@@ -10,6 +10,14 @@ yhwh \- open and install YHWH interfaces
 .RI [ interface ]
 .RI [ path ]
 .br
+.B yhwh open
+.RI { adam | health | alarm }
+.RI [ --avd\ name ]
+.RI [ --apk\ file ]
+.br
+.B yhwh open wnix
+.RI [ --iso\ file ]
+.br
 .B yhwh install
 .RI [ --prefix\ directory ]
 .IR interface ...
@@ -31,6 +39,13 @@ on
 .B PATH
 provides a command and receives its arguments.
 .SH COMMANDS
+.TP
+.B open
+Open a native interface, an Android app, or Wnix. Use
+.B "yhwh open android"
+for the main Android app. The default virtual device uses stock Android
+and a Galaxy S26 Ultra display profile. The Wnix target boots its graphical
+ISO in QEMU with a disposable disk.
 .TP
 .B commands
 List available commands.

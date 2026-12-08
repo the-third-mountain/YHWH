@@ -5,7 +5,7 @@ _yhwh() {
     local -a choices previous
     local -i files=0 directories=0
     if (( CURRENT > 2 )); then
-        previous=("${words[@]:1:CURRENT-2}")
+        previous=("${(@)words[2,$(( CURRENT - 1 ))]}")
     fi
     while IFS=$'\t' read -r kind value; do
         case $kind in

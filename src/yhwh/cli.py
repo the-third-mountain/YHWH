@@ -9,6 +9,7 @@ import site
 import subprocess
 import sys
 
+from .android import APPS as ANDROID_APPS, open_android
 from .completion import complete, completion
 from .install import install
 
@@ -110,8 +111,9 @@ def show_help(commands):
     print("""YHWH — Toward a pro-human AI apocalypse.
 
 Usage: yhwh [COMMAND [ARGUMENTS]]
-       yhwh open [INTERFACE] [PATH]
+       yhwh open [TARGET [ARGUMENTS]]
 
+  open         Open a desktop interface, an Android app, or Wnix
   install      Clone and install an interface with Git and Make
   help         Read the manual for a command
   completion   Install shell tab completion
@@ -129,6 +131,35 @@ Running yhwh with no arguments opens El.""")
     if available:
         print(f"\nAvailable via yhwh install\n  {' '.join(available)}")
     return 0
+
+
+def open_interface(args, commands):
+    if args and args[0] in {"-h", "--help"}:
+        print("""Usage: yhwh open [INTERFACE] [PATH]
+       yhwh open {adam,health,alarm} [--avd NAME] [--apk PATH] [--headless]
+       yhwh open android [adam|health|alarm] [OPTIONS]
+       yhwh open wnix [--iso PATH]
+
+Open a native interface, an Android app in the emulator, or Wnix in QEMU.
+The default native interface is El. Android uses a Galaxy S26 Ultra-style
+virtual device with stock Android. Use 'yhwh open -- PATH' for a path that
+matches an interface name.""")
+        return 0
+
+    target, *rest = args or [""]
+    if target == "android":
+        target = rest.pop(0) if rest and rest[0] in ANDROID_APPS else "adam"
+    if target in ANDROID_APPS:
+        return open_android(target, rest, commands)
+    if target in {"wnix", "os"}:
+        return launch("os", ["open", *rest], commands)
+    if target == "eve":
+        raise ValueError("Emulated mobile launches currently support Android. Run 'yhwh eve' to build Eve.")
+    selected = ALIASES.get(target, target)
+    if selected in APPS or selected in commands:
+        return launch(selected, rest, commands)
+    default = os.environ.get("YHWH_INTERFACE", "el")
+    return launch(default, rest if target == "--" else args, commands)
 
 
 def dispatch(args, commands):
@@ -153,7 +184,7 @@ def dispatch(args, commands):
         print("\n".join(sorted(names)))
         return 0
     if name == "_complete":
-        return complete(rest, commands, APPS, BUILTINS, ALIASES, LEGACY)
+        return complete(rest, commands, APPS, BUILTINS, ALIASES, LEGACY, android=ANDROID_APPS)
     if name == "completion":
         return completion(rest)
     if name == "install":
@@ -161,13 +192,7 @@ def dispatch(args, commands):
     if name == "help":
         return manual(rest, commands)
     if name == "open":
-        if rest in (["--help"], ["-h"]):
-            print("Usage: yhwh open [INTERFACE] [PATH]\nOpen El or select an interface.")
-            return 0
-        selected = ALIASES.get(rest[0], rest[0]) if rest else None
-        if selected in APPS or selected in commands:
-            return launch(selected, rest[1:], commands)
-        return launch(os.environ.get("YHWH_INTERFACE", "el"), rest, commands)
+        return open_interface(rest, commands)
     if name == "--unix":
         executable = shutil.which(os.environ.get("YHWH_UNIX", "yhwh-unix"))
         if not executable:
@@ -189,7 +214,7 @@ def main():
         args = [alias, *args]
     try:
         return dispatch(args, discover())
-    except (OSError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         print(f"yhwh: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

@@ -18,6 +18,31 @@ and console facilities. Each launcher reports the host dependencies it needs.
 commands available in your shell. The compatibility names `default` and
 `desktop` open El, `shdi` opens Shaddai, and `tty` opens Baal.
 
+## Open apps and virtual machines
+
+```sh
+yhwh open three ~/Documents
+yhwh open android
+yhwh open health
+yhwh open alarm
+yhwh open wnix
+```
+
+`yhwh open android` starts Adam, the main YHWH Android app. The emulator
+uses stock Android with a Galaxy S26 Ultra display profile. Install the
+Android SDK Platform Tools, Emulator, and an Android 16 (API 36) system
+image for your host. Set `ANDROID_HOME` to your SDK if it lives outside its
+usual location. The launcher can use a nearby app checkout or an APK installed
+by `yhwh install adam`, `yhwh install health`, or `yhwh install alarm`.
+Use `--avd NAME` to select another Android virtual device or `--apk FILE` to
+run a particular build.
+
+`yhwh open wnix` runs the graphical Wnix ISO in QEMU with a disposable disk.
+Install it with `yhwh install os` and install `qemu-system-x86_64` and
+`qemu-img` on the host. The launcher uses an existing ISO when it finds one.
+Use `--iso FILE` to select another image or `--headless` to use the serial
+console.
+
 ```sh
 yhwh install --list
 yhwh install obsidian
@@ -38,7 +63,8 @@ prefix's `bin` on `PATH`.
 `yhwh help` opens the launcher manual. `yhwh help NAME` opens the interface's
 manual when it is installed and can also run the interface's `--help`.
 `yhwh completion` installs completions for Bash, Zsh, or Fish based on
-`$SHELL`. Bash loads the script through bash-completion. Use
+`$SHELL`. Completions include built-ins, installed commands on `PATH`, and
+the targets for `yhwh open`. Bash loads the script through bash-completion. Use
 `yhwh completion --install bash` to choose a shell or
 `yhwh completion --print bash` to print the script.
 

@@ -100,3 +100,11 @@ from that environment. `make install-man` and `make uninstall-man` accept
 `MANDIR` and `DESTDIR` to manage the standalone manual. `make pypi` builds and
 validates the source distribution and wheel. Install the `develop` extra for
 the release tools.
+
+## Publish Android APKs
+
+Run `bin/publish-yhwh-apk APP FILE.apk` from a checkout to publish to the
+existing Android download routes. Run it with `--help` to list the app names.
+Check out [The Third Mountain publishing tools](https://github.com/the-third-mountain/the-third-mountain)
+beside this repository or put its `bin` on `PATH`. Authenticate Wrangler to
+the Cloudflare account that manages the downloads.

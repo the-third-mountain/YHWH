@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Publish one Android APK through its Cloudflare download route."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+
+
+HOST = "thedynamiclinker.com"
+APPS = {
+    "adam": "yhwh-android.apk",
+    "files": "yhwh-files.apk",
+    "health": "yhwh-health.apk",
+    "alarm": "yhwh-alarm.apk",
+    "weboard": "weboard.apk",
+    "weather": "yhwh-weather.apk",
+}
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", choices=APPS)
+    parser.add_argument("apk", type=Path)
+    args = parser.parse_args()
+
+    sibling = Path(__file__).resolve().parents[2] / "the-third-mountain/bin/publish-apk"
+    publisher = str(sibling) if os.access(sibling, os.X_OK) else shutil.which("publish-apk")
+    if not publisher:
+        parser.error("check out the-third-mountain/the-third-mountain beside this repository "
+                     "or put its bin/publish-apk on PATH")
+
+    url = f"https://{HOST}/yhwh/android/{APPS[args.app]}"
+    os.execv(publisher, [publisher, "--name", f"yhwh-apk-{args.app}", "--", str(args.apk), url])
+
+
+if __name__ == "__main__":
+    main()

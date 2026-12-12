@@ -22,10 +22,17 @@ def main():
     parser.add_argument("apk", type=Path)
     args = parser.parse_args()
 
-    sibling = Path(__file__).resolve().parents[2] / "the-third-mountain/bin/publish-apk"
-    publisher = str(sibling) if os.access(sibling, os.X_OK) else shutil.which("publish-apk")
+    owner = Path(__file__).resolve().parents[2]
+    candidates = (
+        owner.parent / "thedynamiclinker/the-third-mountain/bin/publish-apk",
+        owner / "the-third-mountain/bin/publish-apk",
+    )
+    publisher = next(
+        (str(path) for path in candidates if path.is_file() and os.access(path, os.X_OK)),
+        None,
+    ) or shutil.which("publish-apk")
     if not publisher:
-        parser.error("check out the-third-mountain/the-third-mountain beside this repository "
+        parser.error("check out thedynamiclinker/the-third-mountain under src/ "
                      "or put its bin/publish-apk on PATH")
 
     url = f"https://{HOST}/yhwh/android/{APPS[args.app]}"
